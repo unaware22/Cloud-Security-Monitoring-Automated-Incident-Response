@@ -133,6 +133,8 @@ export default function AdminIpControlPage() {
     await runAction('block', ipAddress.trim(), reason.trim());
   };
 
+  const liftedAt = liftedAtByAction(data.history);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
@@ -334,7 +336,7 @@ export default function AdminIpControlPage() {
                     <BlockModeBadge mode={item.blockMode} action={item.action} />
                   </td>
                   <td className="py-3 min-w-44">
-                    <ExpiryLabel item={item} now={now} compact />
+                    <ExpiryLabel item={item} now={now} compact liftedAt={liftedAt.get(item.id)} />
                   </td>
                   <td className="py-3 text-neutral-400">{item.actor}</td>
                   <td className="py-3 text-neutral-300 max-w-sm">{item.reason || '-'}</td>
@@ -422,17 +424,45 @@ function BlockModeBadge({
   );
 }
 
+// For each block in the history, the time a later successful unblock of the
+// same IP lifted it. Without this the history kept counting down a block that
+// the admin (or Wazuh) had already lifted.
+function liftedAtByAction(history: IpControlAction[]): Map<string, string> {
+  const lifted = new Map<string, string>();
+  for (const item of history) {
+    if (item.action !== 'block') continue;
+    const created = new Date(item.createdAt).getTime();
+    const unblock = history
+      .filter(
+        (other) =>
+          other.action === 'unblock' &&
+          other.status === 'unblocked' &&
+          other.ipAddress === item.ipAddress &&
+          new Date(other.createdAt).getTime() > created
+      )
+      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())[0];
+    if (unblock) lifted.set(item.id, unblock.updatedAt);
+  }
+  return lifted;
+}
+
 function ExpiryLabel({
   item,
   now,
   compact = false,
+  liftedAt,
 }: {
   item: IpControlAction;
   now: number | null;
   compact?: boolean;
+  liftedAt?: string;
 }) {
   if (item.action === 'unblock' || item.status === 'unblocked') {
     return <span className="text-emerald-400">Sudah dibuka</span>;
+  }
+
+  if (liftedAt) {
+    return <span className="text-emerald-400">Dibuka {formatDate(liftedAt)}</span>;
   }
 
   if (item.blockMode === 'permanent') {

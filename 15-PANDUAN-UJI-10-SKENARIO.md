@@ -146,7 +146,7 @@ File rule lengkap ada di repo: **`konfigurasi-wazuh/saladinshop_rules.xml`** (31
 | S07 Voucher dan manipulasi harga | 110520, 110521, 110524 | 110700, 110701, 110702 |
 | S08 XSS | 110110 | 110800 |
 | S09 Webhook pembayaran | 110530, 110531 | 110900, 110901 |
-| S10 Enumerasi akun | 110540–110543 | 111000–111003 |
+| S10 Reset password abuse | 110540, 110541 (110542/110543 pendaftaran tidak dipakai lagi) | 111000–111003 (111002 dan 111003 baru: token reset palsu) |
 | Lintas skenario (perangkat/akun) | 110601–110604 | 111100–111103 |
 | Hasil tindakan agent | 120000 | 120000 |
 | Rule lama voucher race/guess | 110522, 110523 | **dihapus** |
@@ -181,17 +181,19 @@ Di `/var/ossec/etc/ossec.conf`:
 1. **Active Response (blokir IP 30 menit).** Satukan semua rule yang memblokir dalam **satu blok** `<timeout>1800</timeout>`:
 
    ```xml
-   <rules_id>110100,110301,110303,110400,110401,110501,110702,110800,111102</rules_id>
+   <rules_id>110100,110301,110303,110400,110401,110501,110603,110702,110800,110900,110901,111003,111102</rules_id>
    <timeout>1800</timeout>
    ```
 
-   Karena nomor rule disusun ulang, **ganti seluruh isi** `<rules_id>`, jangan menambahkan ke daftar lama. Ini sekaligus menaikkan timeout SQLi (110100) dari 600 ke 1800 detik, sesuai keputusan di dokumen 22. Pastikan blok lama ber-timeout 600 dihapus atau tidak lagi memuat 110100. **Jangan** memasukkan rule S06, S09, S10, dan rule voucher 110700/110701 ke Active Response. Pengecualiannya **110702** (manipulasi harga S07): tampilan toko tidak pernah mengirim kolom harga, jadi kejadian ini pasti disengaja dan layak diblokir.
+   Karena nomor rule disusun ulang, **ganti seluruh isi** `<rules_id>`, jangan menambahkan ke daftar lama. Ini sekaligus menaikkan timeout SQLi (110100) dari 600 ke 1800 detik, sesuai keputusan di dokumen 22. Pastikan blok lama ber-timeout 600 dihapus atau tidak lagi memuat 110100. Yang diblokir hanya serangan yang **butuh keahlian dan alat peretasan** (mengubah permintaan, memakai skrip, memalsukan webhook), yang dikenali dari jejak teknisnya: **110603** (3 checkout tanpa token Turnstile), **110702** (kolom diskon/harga diubah), **110900/110901** (webhook palsu), dan **111003** (3 token reset palsu). **Jangan** memasukkan 110600–110602, 110700/110701, 111000–111002, dan rule S02 ke Active Response.
+
+   **Wajib sebelum S09:** tambahkan IP notifikasi Midtrans (`konfigurasi-wazuh/midtrans-notification-ips.txt`) dan **IP publik EC2 App** ke daftar pengecualian skrip `saladinshop-ip-control.py`. Tanpa ini, blokir S09 bisa mengenai Midtrans (kalau server key salah konfigurasi) atau EC2 App sendiri (varian B dikirim dari EC2 App). Cari bagian pengecualiannya dengan: `sudo grep -n -i -E 'allow|exclu|whitelist|ignore|private' /var/ossec/active-response/bin/saladinshop-ip-control.py` lalu kirim hasilnya untuk disesuaikan.
 
 2. **Integrasi n8n.** Karena nomor rule disusun ulang, **ganti seluruh isi** `<rule_id>` blok `<integration>` custom-n8n menjadi:
-   `110100,110200,110201,110202,110301,110303,110400,110401,110501,110601,110603,110701,110702,110800,110900,110901,111001,111003,111100,111101,111102,111103,120000`.
+   `110100,110200,110201,110202,110301,110303,110400,110401,110501,110603,110702,110800,110900,110901,111003,111102,120000`.
    Hapus nomor lama yang masih tertinggal (misalnya 110401 versi lama untuk brute force sekarang dipakai credential stuffing, jadi pastikan daftarnya persis seperti di atas).
 
-   **Mengapa tidak semua rule dikirim ke Telegram:** rule kejadian tunggal **110600** (satu penolakan checkout), **110602** (satu checkout tanpa CAPTCHA), **110700** (satu voucher ditolak), **111000** (satu reset ditolak), dan **111002** (satu pendaftaran dengan email yang sudah ada) sengaja **tidak** dimasukkan ke integrasi. Kejadiannya tetap tercatat dan terlihat di dashboard Wazuh, tetapi tidak mengirim pesan. Telegram hanya untuk **pola berulang** (110601, 110603, 111003) dan **kejadian yang jelas mencurigakan** (110701 pakai ulang voucher, 111001 banjir reset, serangan yang memblokir). Tujuannya supaya admin tidak kebanjiran notifikasi dan tidak terbiasa mengabaikannya (*alert fatigue*).
+   **Mengapa tidak semua rule dikirim ke Telegram:** Telegram hanya untuk (1) **serangan yang memblokir** (S01, S03–S10, dan 111102 untuk varian VPN), dan (2) **S02** (file penting berubah), yang berdampak tinggi walaupun tidak diblokir. Rule yang bisa dipicu pelanggan biasa (110600–110602, 110700/110701, 111000–111002, rule tunggal S03/S05) serta pemberitahuan ban perangkat/akun 111100, 111101, 111103 **tidak** dikirim: aplikasi sudah menahan perbuatannya, dan pemberitahuan ban hanya mengulang alert serangan yang menyebabkannya. Semuanya tetap tercatat di dashboard Wazuh. Tujuannya supaya admin tidak kebanjiran notifikasi dan tidak terbiasa mengabaikannya (*alert fatigue*).
 
 ```bash
 sudo cp /var/ossec/etc/ossec.conf /var/ossec/etc/ossec.conf.backup-skenario
@@ -208,11 +210,11 @@ sudo grep -F 'saladinshop-ip-control' /var/ossec/etc/shared/ar.conf
   2. Di **Options** → **Fallback Output** → pilih **Extra Output**, beri nama `Alert`. Sambungkan ke **Send a text message**.
   3. **Publish** ulang workflow.
   4. Pastikan `<rule_id>` di blok integrasi custom-n8n pada EC2 Wazuh berisi **semua** rule yang boleh mengirim Telegram, ditambah 120000:
-     `110100,110200,110201,110202,110301,110303,110400,110401,110501,110601,110603,110701,110702,110800,110900,110901,111001,111003,111100,111101,111102,111103,120000`.
-     Rule kejadian tunggal (110500, 110600, 110602, 110700, 111000, 111002) sengaja **tidak** dimasukkan.
+     `110100,110200,110201,110202,110301,110303,110400,110401,110501,110603,110702,110800,110900,110901,111003,111102,120000`.
+     Rule yang bisa dipicu pelanggan biasa, rule tunggal S03/S05, dan pemberitahuan ban 111100/111101/111103 sengaja **tidak** dimasukkan.
   5. Uji: kirim satu SQLi → harus masuk Telegram; lakukan satu unblock dari dashboard → eksekusi harus lewat output `Hasil tindakan`.
 
-  Kalau tetap ingin satu output per rule, nama output yang disarankan: `110800 — XSS Attempt`, `110601 — Repeated Checkout Limit`, `110603 — Repeated Bot Orders`, `110701 — Voucher Reuse`, `110702 — Price Tampering`, `110900 — Fake Payment Webhook`, `110901 — Payment Amount Mismatch`, `111001 — Reset Flood`, `111003 — Repeated Existing-Email Registration`, `111102 — Banned Device Returned`. Output lama yang tidak lagi punya rule (misalnya *Voucher Race* dan *Voucher Guess*) dihapus.
+  Kalau tetap ingin satu output per rule, nama output yang disarankan: `110800 — XSS Attempt`, `110702 — Price Tampering`, `110900 — Fake Payment Webhook`, `110901 — Payment Amount Mismatch`, `111102 — Banned Device Returned`. Output lama yang tidak lagi punya rule (misalnya *Voucher Race* dan *Voucher Guess*) dihapus.
 - **Workflow kedua** (kontrol IP dari dashboard): node `HTTP Request1` memakai `"command": "!saladinshop-ip-control.py"`.
 
 ---
@@ -224,7 +226,7 @@ sudo grep -F 'saladinshop-ip-control' /var/ossec/etc/shared/ar.conf
 | **Peran** | **PENGUJI**: Kali atau perangkat lain dengan IP publik. **ADMIN**: Anda, dengan dashboard dan SSH ke EC2 App dan EC2 Wazuh |
 | **Jam** | Sinkronkan jam laptop. Selisih jam membuat waktu di lembar uji tidak cocok dengan log server |
 | **Pengulangan** | Varian inti diulang **10 kali**, ditambah **traffic normal** di endpoint yang sama untuk menghitung false positive |
-| **Skenario yang memblokir** (S01, S03, S04, S05, S07 manipulasi harga, S08) | **Jangan membuka blokir manual** di antara percobaan. Script respons mengabaikan blokir baru (`duplicate_ignored`) bila timer lama masih berjalan. Tunggu `unblocked` oleh `wazuh:auto-expire` (30 menit) atau pakai IP lain. Lalu buka ban perangkat di dashboard (**Device & Akun Ban**) |
+| **Skenario yang memblokir** (semua kecuali S02) | **Jangan membuka blokir manual** di antara percobaan. Script respons mengabaikan blokir baru (`duplicate_ignored`) bila timer lama masih berjalan. Tunggu `unblocked` oleh `wazuh:auto-expire` (30 menit) atau pakai IP lain. Lalu buka ban perangkat di dashboard (**Device & Akun Ban**) |
 | **Lembar uji** | Test ID, versi konfigurasi, waktu serangan, HTTP, event aplikasi, waktu alert Wazuh, waktu Telegram, waktu blokir, akses setelahnya. Contoh ID: `S08-V2-03` |
 | **Kode pesanan** | Tulis **tanpa tanda `#`**, misalnya `ORD-G4MHN2Z5` |
 
@@ -257,11 +259,11 @@ Metrik yang dihitung: detection rate, false positive, waktu deteksi (serangan �
 | S03 Brute force | ● | ○ | ○ | — | ● | — |
 | S04 Credential stuffing | ● | — | ○ | — | ● | — |
 | S05 BOLA | ● | — | ● | — | ● | — |
-| S06 Fake order | ● | — | ○ | — | ○ | — |
-| S07 Voucher | ● | — | ○ | — | ● (manipulasi harga) | — |
+| S06 Fake order (bot) | ● | — | ○ | — | ● | — |
+| S07 Voucher (diskon diubah) | ● | — | ○ | — | ● | — |
 | S08 XSS | ● | ● | ○ | — | ● | — |
-| S09 Webhook | ● | ● | — | — | — | — |
-| S10 Enumeration | ● | ○ | ○ | — | ○ | — |
+| S09 Webhook | ● | ● | — | — | ● | — |
+| S10 Reset password abuse | ● | ○ | ● | — | ● | — |
 
 **Contoh jawaban untuk dosen (S05 BOLA).** “Layer 4 membuka koneksi HTTPS agar browser bisa sampai ke layanan. Pada fungsi sesi (layer 5), aplikasi tahu akun mana yang sedang login. Pada layer 7, aplikasi mencocokkan ID akun itu dengan pemilik pesanan dan menolak jika tidak cocok. Saya memeriksa status 404, bahwa data pesanan tidak muncul, serta event akses ditolak. Jika kemudian ada tindakan blokir, saya periksa IP dan waktu berlakunya pada bagian jaringan. Nginx yang menegakkan penolakan HTTP berdasarkan IP.”
 
@@ -674,14 +676,14 @@ Baris 3 dan 4 menjelaskan kenapa ada **lapis ketiga (akun)**: cookie dan IP bisa
 | **Sebab** | Checkout membuat pesanan tanpa mewajibkan pembayaran di awal, dan setiap pesanan menahan stok serta membuat transaksi di gateway |
 | **Yang dilakukan penyerang** | Membuat banyak pesanan tanpa membayar, secara manual atau dengan bot |
 | **Akibat bila tidak dijaga** | Stok tertahan sehingga pembeli sah kehabisan, dan gateway terbebani |
-| **Titik pemutus di sistem ini** | Batas pesanan menunggu bayar (3 per akun, 5 per IP), kedaluwarsa 15 menit, Turnstile, dan pembatas laju Nginx. Wazuh hanya memberi tahu, karena pelanggan biasa pun bisa lupa membayar |
+| **Titik pemutus di sistem ini** | Batas pesanan menunggu bayar (3 per akun, 5 per IP), kedaluwarsa 15 menit, Turnstile, dan pembatas laju Nginx. Checkout berulang **tanpa token Turnstile** hanya mungkin dari skrip, jadi pola itu diblokir; penolakan karena batas pesanan hanya dicatat karena pelanggan biasa pun bisa lupa membayar |
 
 **Di balik layar saat uji.**
 
 | Langkah uji | Yang terjadi di dalam sistem | Bukti |
 |---|---|---|
 | Pesanan ke-4 | `findPendingCheckoutLimit` menghitung 3 pesanan pending yang masih aktif, lalu menolak | **429** `ACTIVE_PENDING_LIMIT` |
-| Pencatatan | Event `checkout_abuse` | Alert rule **110600** (tercatat di Wazuh). Telegram baru dikirim saat penolakan berulang 3 kali dalam 10 menit (rule **110601**) |
+| Pencatatan | Event `checkout_abuse` | Alert rule **110600** (tercatat di Wazuh). Penolakan berulang 3 kali dalam 10 menit memicu rule **110601**, juga hanya tercatat |
 | Tanpa CAPTCHA | Verifikasi Turnstile gagal sebelum pesanan dibuat | 400, event `bot_order_attempt`, rule **110602** |
 | Setelah 15 menit | Worker mengubah pesanan tak dibayar menjadi `expired` | Log worker |
 
@@ -698,17 +700,31 @@ Baris 3 dan 4 menjelaskan kenapa ada **lapis ketiga (akun)**: cookie dan IP bisa
 | Lapisan | Tools | Parameter |
 |---|---|---|
 | Pencegahan | Turnstile; **batas pesanan menunggu bayar** 3 per akun dan 5 per IP; pesanan tak dibayar kedaluwarsa 15 menit; Nginx `checkout_limit` | 429 `ACTIVE_PENDING_LIMIT`; 10 request per menit, burst 5 |
-| Deteksi | `checkout_abuse` → **110600**; `bot_order_attempt` → **110602**. Notifikasi Telegram hanya untuk pola berulang dari IP yang sama: **110601** (3 penolakan checkout dalam 10 menit) dan **110603** (3 checkout tanpa CAPTCHA dalam 5 menit) | `frequency=3`, `timeframe=600` dan `300`, `same_field ip_address` |
-| Respons | **Batasi + notifikasi, tanpa blokir** (pelanggan biasa juga bisa lupa bayar) | — |
+| Deteksi | `checkout_abuse` → **110600**; `bot_order_attempt` → **110602**. Pola berulang dari IP yang sama: **110601** (3 penolakan checkout dalam 10 menit, hanya tercatat) dan **110603** (3 checkout tanpa CAPTCHA dalam 5 menit: **blokir IP + Telegram**) | `frequency=3`, `timeframe=600` dan `300`, `same_field ip_address` |
+| Respons | **110603: blokir IP 30 menit + Telegram** (bot). Batas pesanan menunggu bayar: dibatasi + dicatat | Active Response timeout 1800 |
 
-**Langkah uji (varian inti: pesanan ke-4 ditolak).**
+**Langkah uji (varian inti, 10×): pesanan oleh bot tanpa token Turnstile.** Jalankan dari **IP uji** (Kali), karena varian ini memblokir IP selama 30 menit.
+
+```bash
+for i in 1 2 3; do
+  curl -s -o /dev/null -w "%{http_code}\n" -H 'Content-Type: application/json' \
+    -d '{"product_id":"GANTI_SLUG","quantity":1,"customer_name":"Bot Uji","customer_email":"bot.uji@example.com","customer_phone":"081200000000","payment_method":"va_bca"}' \
+    https://saladinshop.duckdns.org/api/orders
+  sleep 5
+done
+curl -s -o /dev/null -w "akses setelahnya: %{http_code}\n" https://saladinshop.duckdns.org/
+```
+
+**Hasil:** tiga kali **400** tanpa pesanan (alert **110602** ×3), lalu **110603**, Telegram, dan Active Response memblokir IP uji. Akses setelahnya **403**. ADMIN: `grep -F 'bot_order_attempt' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 3 | cut -c1-230` dan `sudo tail -n 3 /var/ossec/logs/saladinshop-active-response.log`. Tunggu blokir berakhir sendiri (30 menit) sebelum ulangan berikutnya.
+
+**Bukti tambahan (1×): batas pesanan menunggu bayar (tercatat, tanpa blokir).**
 
 1. Login akun uji C. Buat **3 pesanan** Sandbox lewat halaman checkout (CAPTCHA diselesaikan), **jangan dibayar**.
 2. Buat pesanan **ke-4** → alert di halaman, Network `POST /api/orders` → **429** `ACTIVE_PENDING_LIMIT`. Riwayat tetap 3 pending.
 3. ADMIN: `grep -F '"event_type":"checkout_abuse"' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 1 | cut -c1-230`. Alert **110600** tercatat di Wazuh, **tanpa** Telegram untuk satu kejadian. Akun C **tetap bisa** membuka website.
-4. **Uji notifikasi pola berulang:** ulangi pesanan ke-4 **dua kali lagi** (total 3 penolakan dalam 10 menit). Hasil: alert **110601** dan **satu** pesan Telegram, bukan tiga.
+4. **Uji pola berulang:** ulangi pesanan ke-4 **dua kali lagi** (total 3 penolakan dalam 10 menit). Hasil: alert **110601** tercatat di Wazuh, **tanpa** pesan Telegram.
 5. Setelah ±15 menit ketiga pesanan `expired` dan akun C bisa checkout lagi.
-6. **Bukti tambahan (1×), tanpa CAPTCHA:**
+6. Checkout tanpa CAPTCHA sudah diuji di varian inti di atas.
 
    ```bash
    curl -s -w "\n%{http_code}\n" -H 'Content-Type: application/json' \
@@ -716,11 +732,11 @@ Baris 3 dan 4 menjelaskan kenapa ada **lapis ketiga (akun)**: cookie dan IP bisa
      https://saladinshop.duckdns.org/api/orders
    ```
 
-   **Hasil:** **400**, tidak ada pesanan, alert **110602** (tercatat). Jalankan perintah itu **3 kali dalam 5 menit** untuk memicu **110603** dan **satu** pesan Telegram.
+   **Hasil:** **400**, tidak ada pesanan, alert **110602** (tercatat). Jalankan perintah itu **3 kali dalam 5 menit** untuk memicu **110603** (tercatat, tanpa Telegram).
 
 Untuk 10 percobaan, pakai beberapa akun uji bergantian atau tunggu 15 menit agar pesanan kedaluwarsa. Banjir request ditahan Nginx (request ke-7 sudah ditolak), tidak diuji sebagai varian terpisah.
 
-**Penjelasan untuk dosen.** "Fake order memanfaatkan checkout yang tidak mewajibkan bayar di awal. Sistem membatasi pesanan menunggu bayar per akun dan per IP, serta memakai CAPTCHA. Wazuh hanya memberi notifikasi, tidak memblokir, karena pelanggan biasa juga bisa lupa membayar."
+**Penjelasan untuk dosen.** "Fake order oleh bot memanfaatkan checkout yang tidak mewajibkan bayar di awal. Browser pelanggan yang sah selalu membawa token Turnstile, jadi tiga checkout tanpa token dalam 5 menit dari IP yang sama pasti skrip: IP-nya diblokir 30 menit dan admin diberi tahu lewat Telegram. Batas pesanan menunggu bayar tetap ada, tetapi penolakannya hanya dicatat karena pelanggan biasa juga bisa lupa membayar."
 
 ---
 
@@ -758,9 +774,9 @@ Untuk 10 percobaan, pakai beberapa akun uji bergantian atau tunggu 15 menit agar
 |---|---|---|
 | Pencegahan | Validasi di server (login, masa berlaku, minimal belanja, sekali pakai per akun); diskon dihitung server; **kunci transaksi per voucher+akun** (`pg_advisory_xact_lock`) menutup race condition; request yang membawa field harga (`total_amount`, `discount_amount`, dll.) **ditolak** | Voucher seed HEMAT5K: Rp5.000, minimal Rp30.000, kuota 100 penukaran untuk semua akun |
 | Deteksi | `voucher_abuse_attempt` (`reason=reuse`) → **110700** dan **110701**; manipulasi harga → **110702** | — |
-| Respons | Pemakaian ulang voucher: **tolak + notifikasi, tanpa blokir**. Manipulasi harga (110702): **tolak + blokir IP 30 menit + notifikasi** | Active Response timeout 1800 |
+| Respons | **Manipulasi nilai diskon (110702): tolak + blokir IP 30 menit + Telegram.** Pemakaian ulang voucher: tolak + catat | Active Response timeout 1800 |
 
-**Langkah uji (varian inti: pakai ulang voucher).**
+**Bukti tambahan: pakai ulang voucher (tercatat, tanpa blokir).**
 
 1. Login **akun D** (belum pernah memakai HEMAT5K). Checkout produk ≥ Rp30.000 dengan HEMAT5K → diskon Rp5.000 diterapkan, pesanan dibuat. Bayar via Sandbox agar pemakaian berlaku permanen, atau biarkan pending (≤ 15 menit).
 2. **Lewat tampilan:** terapkan HEMAT5K lagi → ditolak "sudah pernah digunakan" (400).
@@ -783,7 +799,7 @@ Untuk 10 percobaan, pakai beberapa akun uji bergantian atau tunggu 15 menit agar
    ```
 
    **Hasil:** **400** "sudah pernah Anda gunakan", tanpa pesanan baru.
-4. ADMIN: `grep -F 'reason=reuse' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 2 | cut -c1-230`. Dua event `reason=reuse`, alert **110701**, Telegram.
+4. ADMIN: `grep -F 'reason=reuse' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 2 | cut -c1-230`. Dua event `reason=reuse`, alert **110701** tercatat di Wazuh, tanpa Telegram.
 5. Kontrol normal: akun yang belum pernah memakai voucher → diskon diterapkan, tanpa event.
 6. **Uji kuota voucher (1×).** HEMAT5K dibatasi **100 penukaran** untuk semua akun. Yang dihitung adalah pesanan yang sudah dibayar **dan** pesanan menunggu bayar yang belum kedaluwarsa; pesanan yang kedaluwarsa atau batal mengembalikan kuotanya. Supaya tidak perlu membuat 100 pesanan, turunkan kuota sementara sama dengan jumlah penukaran yang ada sekarang, lalu kembalikan. Di **EC2 App**:
 
@@ -815,9 +831,9 @@ Untuk 10 percobaan, pakai beberapa akun uji bergantian atau tunggu 15 menit agar
 
    Kuota ini **tidak menghasilkan event keamanan**, karena voucher yang habis adalah keadaan normal, bukan serangan. Jika kuota hampir habis dan banyak orang checkout bersamaan, kuncian transaksi memastikan penukaran tidak melebihi 100: yang kalah berebut menerima 409 "Kuota voucher HEMAT5K sudah habis".
 
-**Varian blokir: manipulasi harga (rule 110702).** Jalankan dari **IP uji** (bukan IP admin), karena varian ini memblokir IP selama 30 menit.
+**Langkah uji (varian inti, 10×): manipulasi nilai diskon voucher (rule 110702).** Jalankan dari **IP uji** (bukan IP admin), karena varian ini memblokir IP selama 30 menit.
 
-1. Di halaman checkout akun uji (CAPTCHA diselesaikan, jangan klik bayar), jalankan potongan `fetch` di langkah 3, tetapi **tanpa voucher** dan dengan tambahan kolom harga, misalnya `total_amount: 1000` setelah `payment_method`.
+1. Di halaman checkout akun uji (CAPTCHA diselesaikan, jangan klik bayar), jalankan potongan `fetch` di langkah 3 dengan `voucher_code: 'HEMAT5K'` dan tambahan kolom diskon sebesar harga produk, misalnya `discount_amount: 35000` (diskon 100%). Varian lain: kirim `total_amount: 0`.
 2. **Hasil:** permintaan ditolak tanpa pesanan baru. Event `checkout_tampering_attempt` tercatat, lalu alert **110702**, Telegram, dan Active Response memblokir IP uji.
 3. Muat ulang halaman toko dari IP uji: **403** oleh Nginx. Halaman IP Response menampilkan IP uji dengan masa berlaku 30 menit.
 4. ADMIN: `grep -F 'checkout_tampering_attempt' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 1 | cut -c1-230` dan `sudo tail -n 3 /var/ossec/logs/saladinshop-active-response.log`.
@@ -825,7 +841,7 @@ Untuk 10 percobaan, pakai beberapa akun uji bergantian atau tunggu 15 menit agar
 
 **Temuan (cukup disebut di pembahasan, tidak diuji 10×):** race condition pada pemakaian voucher ditutup dengan kunci transaksi. Manipulasi harga dari klien pada uji 3 November 2026 (total tetap Rp196.108, bukan Rp1.000) sekarang ditolak, dicatat sebagai `checkout_tampering_attempt`, dan memicu blokir IP melalui rule 110702.
 
-**Penjelasan untuk dosen.** "Penyalahgunaan voucher adalah serangan pada logika bisnis, bukan pada kode. Aturan sekali pakai dipaksakan di server dan dikunci per transaksi, sehingga request langsung maupun checkout bersamaan tidak bisa memakai voucher dua kali. Percobaannya tercatat dan diberitahukan ke admin."
+**Penjelasan untuk dosen.** "Penyalahgunaan voucher adalah serangan pada logika bisnis, bukan pada kode. Aturan sekali pakai dipaksakan di server dan dikunci per transaksi, sehingga request langsung maupun checkout bersamaan tidak bisa memakai voucher dua kali. Yang diblokir adalah upaya mengubah nilai diskon dari browser: tampilan toko tidak pernah mengirim kolom diskon atau harga, jadi permintaan seperti itu pasti disengaja. Diskon selalu dihitung ulang di server, jadi diskon 100% tidak pernah berlaku. Pakai ulang voucher hanya dicatat karena pelanggan bisa lupa."
 
 ---
 
@@ -941,9 +957,9 @@ Kaitan dengan XSS: cookie `sv_did` berstatus `HttpOnly`, sehingga skrip yang dis
 | Keutuhan data | `gross_amount` harus sama dengan total pesanan di database | Beda → 400 |
 | Pengiriman ganda | Pesanan diklaim `paid` hanya sekali (atomik) | Replay tidak mengirim produk dua kali |
 | Deteksi | `invalid_payment_callback` → **110900** (tanda tangan), **110901** (nominal) | — |
-| Respons | **Tolak + alert prioritas tinggi, tanpa blokir otomatis**, supaya IP Midtrans tidak ikut terblokir bila terjadi salah konfigurasi | — |
+| Respons | **Tolak + blokir IP 30 menit + Telegram.** IP notifikasi Midtrans dan IP publik EC2 App dikecualikan dari blokir, jadi pengirim sah tidak pernah ikut terblokir | Active Response timeout 1800; daftar pengecualian di skrip |
 
-**Persiapan.** Buat satu **pesanan uji pending** (jangan dibayar) dan catat kodenya **tanpa `#`** (mis. `ORD-G4MHN2Z5`) beserta totalnya. Di **EC2 App**, siapkan fungsi tanda tangan (server key tidak ditampilkan):
+**Persiapan.** Pastikan IP notifikasi Midtrans dan IP publik EC2 App sudah ada di daftar pengecualian skrip (bagian 2.4). Buat satu **pesanan uji pending** (jangan dibayar) dan catat kodenya **tanpa `#`** (mis. `ORD-G4MHN2Z5`) beserta totalnya. Di **EC2 App**, siapkan fungsi tanda tangan (server key tidak ditampilkan):
 
 ```bash
 cd ~/ecommerce-security
@@ -962,7 +978,7 @@ curl -i -H 'Content-Type: application/json' \
   https://saladinshop.duckdns.org/api/payments/midtrans/webhook
 ```
 
-**Hasil:** **403** "Invalid signature key". Pesanan tetap pending. Alert **110900**, Telegram.
+**Hasil:** **403** "Invalid signature key". Pesanan tetap pending. Alert **110900**, Telegram, dan IP Kali **diblokir 30 menit** (akses berikutnya 403).
 
 **Varian B: tanda tangan sah, nominal dimanipulasi** (dari **EC2 App**, karena hanya di sana ada server key untuk membuat tanda tangan sah):
 
@@ -974,7 +990,7 @@ curl -i -H 'Content-Type: application/json' \
   "$WEBHOOK"
 ```
 
-**Hasil:** **400** "Payment amount mismatch". Pesanan tetap pending. Alert **110901**, Telegram.
+**Hasil:** **400** "Payment amount mismatch". Pesanan tetap pending. Alert **110901** dan Telegram. IP EC2 App **tidak** diblokir karena ada di daftar pengecualian (cek log Active Response: status `rejected`/dilewati).
 
 > Jika hasilnya **200 OK "Webhook processed"**, kode pesanan tidak ditemukan (ada tanda `#`, salah ketik, atau pesanan sudah dihapus). Webhook sengaja menjawab 200 untuk pesanan tak dikenal agar Midtrans berhenti mengulang, dan tidak ada yang berubah.
 
@@ -989,96 +1005,60 @@ p.order.findUnique({ where: { orderCode: process.argv[1] }, select: { paymentSta
 
 **Hasil:** `paymentStatus: 'pending'`, `paidAt: null`. Kontrol normal: bayar satu pesanan lewat simulator Sandbox → webhook asli diterima, produk terkirim sekali, tanpa event.
 
-**Penjelasan untuk dosen.** "Webhook harus publik, jadi server wajib memastikan pengirimnya asli. Tanda tangan SHA-512 memakai kunci rahasia yang hanya diketahui Midtrans dan toko. Varian A menguji notifikasi tanpa tanda tangan sah, ditolak. Varian B menguji tanda tangan sah tetapi nominal dimanipulasi, tetap ditolak karena nominal dicocokkan dengan database."
+**Penjelasan untuk dosen.** "Webhook harus publik, jadi server wajib memastikan pengirimnya asli. Tanda tangan SHA-512 memakai kunci rahasia yang hanya diketahui Midtrans dan toko. Varian A menguji notifikasi tanpa tanda tangan sah, ditolak. Varian B menguji tanda tangan sah tetapi nominal dimanipulasi, tetap ditolak karena nominal dicocokkan dengan database. Pengirim pemberitahuan palsu diblokir karena pelanggan tidak pernah mengirim webhook; IP resmi Midtrans dikecualikan supaya pembayaran sah tidak pernah ikut terblokir."
 
 ---
 
-### S10 — Account Enumeration (Lupa Password, Daftar, dan Kirim Ulang Verifikasi)
+### S10 — Reset Password Abuse (pembajakan akun lewat token reset)
 
-**Apa dan kenapa bisa terjadi.** *Account enumeration* adalah upaya **mencari tahu email mana yang sudah punya akun**. Caranya dengan membandingkan jawaban website untuk email yang terdaftar dan yang tidak. Ada tiga "pintu" yang biasa dipakai:
-
-| Pintu | Jawaban yang membocorkan (sebelum diperbaiki) |
-|---|---|
-| **Lupa Password** | "Email tidak ditemukan" untuk email tidak terdaftar, atau jawaban yang lebih lambat untuk email terdaftar |
-| **Daftar (register)** | "Email sudah terdaftar" (HTTP 409) untuk email yang sudah punya akun |
-| **Kirim Ulang Verifikasi** | Tiga pesan berbeda: email tidak ada, email sudah terverifikasi, atau tautan berhasil dikirim |
-
-Daftar email yang valid lalu dipakai untuk credential stuffing (S04) dan phishing. Akar masalahnya: **respons yang membedakan**, baik isi pesannya maupun waktunya.
+**Apa dan kenapa bisa terjadi.** Fitur lupa password mengirim tautan berisi token ke email pemilik akun. Siapa pun yang memegang token sah bisa mengganti password. Penyerang mencoba **memalsukan atau menebak token** pada tautan `/reset-password?token=...`, atau membanjiri korban dengan email reset. Kalau token lemah, bisa ditebak, atau tautannya bisa dibelokkan, akun pelanggan berikut produk digitalnya bisa diambil alih.
 
 **Rantai sebab-akibat.**
 
 | Tahap | Penjelasan |
 |---|---|
-| **Sebab** | Respons berbeda (isi atau waktu) untuk email terdaftar dan tidak terdaftar di salah satu dari tiga pintu |
-| **Yang dilakukan penyerang** | Mengirim daftar email ke pintu-pintu itu lalu membandingkan jawaban dan waktunya |
-| **Akibat bila tidak dijaga** | Penyerang mendapat daftar akun yang valid untuk credential stuffing (S04) dan phishing |
-| **Titik pemutus di sistem ini** | Ketiga pintu menjawab **pesan yang sama** dalam **waktu yang mirip** (minimal sekitar 0,9 detik ditambah jitter). Pemilik akun yang asli diberi tahu lewat email. Ditambah batas permintaan dan Turnstile |
+| **Sebab** | Token reset adalah "kunci cadangan" akun. Kalau bisa ditebak, dipakai ulang, atau tautannya dibuat dari header permintaan, penyerang bisa mendapatkannya |
+| **Yang dilakukan penyerang** | Mengirim token palsu atau tebakan ke halaman reset; membanjiri permintaan lupa password |
+| **Akibat bila tidak dijaga** | Password korban diganti, akun dan produk digitalnya dikuasai |
+| **Titik pemutus di sistem ini** | Token acak 32 byte (disimpan sebagai hash), berlaku 1 jam, sekali pakai, semua sesi dicabut setelah reset; tautan dibuat dari `APP_BASE_URL`; Turnstile; pembatas laju; Wazuh mengenali token palsu berulang dan memblokir IP |
 
 **Di balik layar saat uji.**
 
 | Langkah uji | Yang terjadi di dalam sistem | Bukti |
 |---|---|---|
-| Lupa Password, email terdaftar | Server membuat token reset dan mencatat audit, lalu mengirim email reset | Respons 200, email reset masuk |
-| Lupa Password, email tidak terdaftar | Server tidak mengirim apa pun, tetapi menunggu sampai batas waktu minimum yang sama | Respons 200 dengan pesan yang sama |
-| Daftar, email baru | Akun dibuat, tautan verifikasi dikirim | Respons 200 "Registrasi berhasil! Tautan verifikasi telah dikirim…" |
-| Daftar, email yang sudah terdaftar | **Tidak ada akun baru.** Server tetap menghitung hash password (beban yang sama), mengirim email pemberitahuan ke pemilik asli (atau tautan verifikasi baru jika akunnya belum terverifikasi), mencatat event `registration_existing_email`, lalu menjawab dengan **respons yang sama persis** | Respons 200 yang sama, email pemberitahuan masuk ke pemilik asli, alert rule **111002** (tercatat, tanpa Telegram) |
-| Kirim Ulang Verifikasi | Hanya akun yang belum terverifikasi yang dikirimi tautan. Semua kasus mendapat pesan yang sama | Respons 200 "Jika email terdaftar dan belum terverifikasi…" |
-| Banjir permintaan | Pembatas laju menolak | **429**, alert rule **111001** (lupa password) |
+| Kirim token palsu | Pembatas laju dan Turnstile lolos, server mencari hash token di database, tidak ditemukan | **400**, event `user_password_reset_abuse` dengan `reason=unknown_token`, rule **111002** |
+| Token palsu ke-3 dalam 15 menit | Korelasi 3 kejadian 111002 dari IP yang sama | Rule **111003**, Telegram, Active Response, akses berikutnya **403** |
+| Klik tautan lama (kontrol) | Token ditemukan tetapi kedaluwarsa atau sudah dipakai | **410/400**, `reason=expired_token`/`used_token`, rule **111000** saja |
 
 **Pemetaan 7 lapisan, tools, dan parameter.**
 
 | Lapisan | Peran di skenario ini | Tools yang terlibat | Parameter |
 |---|---|---|---|
-| 7 Application | Menyamakan respons di tiga pintu dan membatasi permintaan | Route forgot-password, register, resend-verification; `response-timing` (waktu minimum); pembatas request; Turnstile; email pemberitahuan; Wazuh 111000/111001/111002/111003 | Pesan identik; waktu minimum sekitar 0,9–1,1 detik; lupa password 5 per 10 menit; daftar 5 per 15 menit; kirim ulang 5 per 10 menit per email |
-| 6 Presentation | Token reset dan verifikasi tidak bisa dibaca atau diulang | Token disimpan sebagai hash | Reset berlaku 1 jam, verifikasi 5 menit, sekali pakai |
-| 5 Session | Sesi lama dicabut setelah reset berhasil | `sessionVersion` | Naik satu setiap reset |
-| 3 Network | Batas permintaan per IP (tanpa blokir) | Pembatas request aplikasi | Lihat lapisan 7 |
+| 7 Application | Memvalidasi token dan mengenali token palsu | Route `reset-password`, `auth-tokens.ts`, Turnstile, Wazuh 111002/111003 | Token 32 byte, berlaku 1 jam, sekali pakai; 3 token palsu dalam 900 detik |
+| 5 Session | Sesi lama dicabut setelah reset berhasil | `sessionVersion` | Semua sesi lama tidak berlaku |
+| 3 Network | Memblokir IP penebak token | Active Response + Nginx `deny` | Blokir 1800 detik |
 
 **Yang menutup akar masalah.**
 
 | Lapisan | Tools | Parameter |
 |---|---|---|
-| Pencegahan | **Pesan respons identik** di Lupa Password, Daftar, dan Kirim Ulang Verifikasi; **waktu respons minimum** yang sama; pembatas request; Turnstile; pemilik akun diberi tahu lewat email bila emailnya dipakai mendaftar | Waktu minimum 900 ms + jitter 0–200 ms |
-| Deteksi | `user_password_reset_abuse` → **111000**; banjir lupa password → **111001**; pendaftaran dengan email yang sudah ada → **111002**; berulang 3 kali dalam 15 menit dari IP yang sama → **111003** | Telegram hanya untuk 111001 dan 111003 |
-| Respons | **Batasi + notifikasi, tanpa blokir** | — |
+| Pencegahan | Token acak `crypto.randomBytes(32)` disimpan sebagai hash; kedaluwarsa 1 jam; sekali pakai (atomik); semua sesi dicabut; tautan dari `APP_BASE_URL` (kebal *Host header poisoning*); Turnstile; pembatas laju; pesan lupa password sama untuk semua email | Pembatas 5 permintaan per 10 menit per IP (lupa password dan reset dihitung bersama) |
+| Deteksi | Token tidak dikenal → **111002**; 3 kali dalam 15 menit dari IP yang sama → **111003**; tautan kedaluwarsa/sudah dipakai → **111000**; banjir lupa password → **111001** | `frequency=3`, `timeframe=900`, `same_field ip_address` |
+| Respons | **111003: blokir IP 30 menit + Telegram.** Lainnya dicatat | Active Response timeout 1800 |
 
-**Langkah uji (varian inti: enumeration di tiga pintu, 10×).**
+**Langkah uji (varian inti, 10×): token reset palsu.** Jalankan dari **IP uji** (Kali), karena varian ini memblokir IP selama 30 menit.
 
-Siapkan **akun R** (terdaftar dan terverifikasi, emailnya bisa Anda buka) dan **email X** yang tidak terdaftar (mis. `tidakada.s10@example.com`). Buka DevTools → tab **Network** sebelum mengirim. Selesaikan CAPTCHA setiap kali, dan muat ulang halaman (F5) di antara pengiriman agar CAPTCHA baru.
+1. Buat token palsu 64 karakter hex: `openssl rand -hex 32`.
+2. Buka `https://saladinshop.duckdns.org/reset-password?token=TOKEN_PALSU`, isi password baru, selesaikan CAPTCHA, kirim. **Hasil:** **400** "Tautan reset kata sandi tidak valid atau telah digunakan sebelumnya." Alert **111002**.
+3. Ulangi langkah 1–2 dengan **dua token palsu lain** dalam 15 menit. **Hasil:** setelah token ke-3 muncul alert **111003**, Telegram, dan IP uji diblokir. Muat ulang toko: **403**.
+4. ADMIN: `grep -F 'reason=unknown_token' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 3 | cut -c1-230` dan `sudo tail -n 3 /var/ossec/logs/saladinshop-active-response.log`.
+5. Tunggu blokir berakhir sendiri (30 menit) sebelum ulangan berikutnya. Pembatas 5 permintaan per 10 menit per IP masih cukup untuk 3 percobaan.
 
-**A. Lupa Password**
-1. Kirim email R, catat **Status**, **Time**, dan `message` dari `POST /api/auth/forgot-password`.
-2. Kirim email X, catat hal yang sama.
-3. **Hasil:** keduanya **200** dengan `message` sama persis ("Jika alamat email Anda terdaftar…"), waktu keduanya sekitar 0,9–1,2 detik. Hanya akun R yang menerima email reset.
+**Kontrol normal.** Pemilik akun membuka tautan reset lama dari emailnya (sudah lewat 1 jam atau sudah dipakai). **Hasil:** 410/400, rule **111000** tercatat, **tidak** diblokir. Pemilik akun yang meminta reset baru menerima email dan bisa mengganti password.
 
-**B. Daftar (register)**
-1. Di halaman **Daftar**, isi nama, **email R** (sudah terdaftar), dan password baru yang memenuhi syarat. Kirim. Catat Status, Time, dan `message` dari `POST /api/auth/register`.
-2. Ulangi dengan **email baru** yang belum terdaftar (mis. `baru.s10+1@example.com`, ganti angkanya tiap percobaan).
-3. **Hasil:** keduanya **200** dengan `message` sama persis ("Registrasi berhasil! Tautan verifikasi telah dikirim ke email Anda…"), dan halaman menampilkan layar "cek email" yang sama. Waktu keduanya mirip. **Tidak ada akun baru** untuk email R. Kotak masuk akun R menerima email **"Percobaan pendaftaran dengan email Anda"** yang menyarankan masuk atau Lupa Kata Sandi.
-4. ADMIN: `grep -F 'registration_existing_email' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 1 | cut -c1-230`. Event ada (tanpa email asli, hanya `account_ref`), alert **111002** tercatat di Wazuh.
+**Bukti tambahan (1×): banjir permintaan lupa password.** Kirim permintaan lupa password 7 kali berturut-turut. **Hasil:** permintaan ke-6 dan ke-7 dijawab **429**, alert **111001** tercatat (tanpa Telegram), dan respons untuk email terdaftar maupun tidak tetap sama.
 
-**C. Kirim Ulang Verifikasi**
-1. Setelah langkah B (layar "cek email"), klik **Kirim ulang**. Lakukan untuk email R (sudah terverifikasi) dan email baru dari langkah B2 (belum terverifikasi).
-2. **Hasil:** keduanya menampilkan pesan sama, "Jika email terdaftar dan belum terverifikasi, tautan verifikasi baru (berlaku 5 menit) telah dikirimkan." Hanya email yang belum terverifikasi yang benar-benar menerima tautan.
-
-**Kuota dan pengulangan.** Lupa password 5 per 10 menit per IP (dihitung bersama halaman reset), daftar 5 per 15 menit per IP. Satu percobaan memakai satu pasang permintaan per pintu, jadi beri jeda atau pakai IP lain bila tertahan 429. Catat waktu tiap permintaan, lalu hitung rata-rata kelompok email terdaftar dan tidak terdaftar per pintu. Kesimpulan aman bila pesannya selalu sama dan selisih rata-rata kecil serta tidak konsisten.
-
-**Bukti tambahan (1×): banjir permintaan lupa password** (setelah jeda 10 menit):
-
-```bash
-for i in $(seq 1 7); do
-  curl -s -o /dev/null -w "R-$i: %{http_code}\n" -H 'Content-Type: application/json' \
-    -d '{"email":"tidakada.s10@example.com"}' https://saladinshop.duckdns.org/api/auth/forgot-password
-done
-```
-
-**Hasil:** R-1..5 **403** (tanpa CAPTCHA), R-6..7 **429**. Alert **111001**, Telegram, website tetap bisa diakses.
-
-**Kontrol normal.** Pengguna baru mendaftar → menerima tautan verifikasi dan bisa login setelah verifikasi. Pengguna lupa password → menerima email reset. Pengguna yang lupa sudah punya akun lalu mendaftar lagi → menerima email pemberitahuan berisi tautan Masuk dan Lupa Kata Sandi.
-
-**Batasan.** Waktu respons minimum mengurangi, tetapi tidak menghilangkan seluruh sinyal waktu (variasi jaringan dan beban server), sehingga dinilai dari beberapa percobaan. Login dengan Google tidak termasuk dalam uji ini. Pembatas request disimpan di memori aplikasi dan direset saat container di-restart.
-
-**Penjelasan untuk dosen.** "Enumeration adalah upaya mencari email yang sudah punya akun dengan membandingkan jawaban website. Ada tiga pintu: lupa password, daftar, dan kirim ulang verifikasi. Di sistem ini ketiganya menjawab pesan yang sama dalam waktu yang mirip, jadi penyerang tidak bisa membedakan email terdaftar dan tidak. Pemilik akun yang asli tetap diberi tahu lewat email kalau ada yang mencoba mendaftar dengan emailnya."
+**Penjelasan untuk dosen.** "Reset password abuse adalah upaya mengambil alih akun lewat fitur lupa password. Tautan reset yang sah selalu berisi token yang diterbitkan server, jadi token yang tidak dikenal hanya muncul kalau seseorang mengetik atau menebak token sendiri. Tiga token palsu dalam 15 menit dari IP yang sama diblokir 30 menit dan dilaporkan lewat Telegram. Pelanggan yang membuka tautan lama hanya dicatat. Tokennya sendiri 256 bit, sekali pakai, dan berlaku 1 jam, jadi tidak bisa ditebak; tautannya juga tidak bisa dibelokkan karena dibuat dari alamat aplikasi."
 
 ---
 
@@ -1091,13 +1071,13 @@ done
 | S03 | Brute force | 5 password salah ke 1 akun | 110301 / 110303 | **Blokir** IP + ban perangkat |
 | S04 | Credential stuffing | 5 email berbeda dari 1 IP | 110400 | **Blokir** IP + ban perangkat |
 | S05 | BOLA | Akun B membuka pesanan akun A | 110500 / 110501 | **Blokir** IP + ban perangkat dan akun |
-| S06 | Fake order | Pesanan pending ke-4 | 110600 / 110602 (Telegram: 110601 / 110603) | Batasi + notifikasi pola berulang |
-| S07 | Voucher abuse | Pakai ulang voucher sekali-pakai; manipulasi harga | 110700 / 110701; 110702 | Pakai ulang: tolak + notifikasi. Manipulasi harga: **Blokir** IP |
+| S06 | Fake order oleh bot | 3 checkout tanpa token Turnstile dalam 5 menit | 110602 → 110603 | **Blokir** IP + Telegram |
+| S07 | Voucher abuse (manipulasi diskon) | Kolom diskon diubah sampai 100% | 110702 | **Blokir** IP + Telegram |
 | S08 | XSS | `<script>` di URL halaman | 110800 | **Blokir** IP + ban perangkat |
-| S09 | Webhook palsu | Tanda tangan palsu dan nominal salah | 110900 / 110901 | Tolak + alert prioritas tinggi |
-| S10 | Enumeration | Lupa password, daftar, dan kirim ulang verifikasi: email terdaftar vs tidak | 111000 / 111001 / 111002 (Telegram: 111001 / 111003) | Batasi + notifikasi |
+| S09 | Webhook palsu | Tanda tangan palsu dan nominal salah | 110900 / 110901 | **Blokir** IP + Telegram (IP Midtrans dikecualikan) |
+| S10 | Reset password abuse | 3 token reset palsu dalam 15 menit | 111002 → 111003 | **Blokir** IP + Telegram |
 
-**Dasar kebijakan respons bertingkat:** serangan teknis yang jelas berniat jahat diblokir, perilaku yang juga bisa dilakukan pelanggan biasa dibatasi dan dilaporkan, dan webhook pembayaran ditolak tanpa blokir otomatis supaya IP Midtrans tidak ikut terblokir bila terjadi salah konfigurasi.
+**Dasar kebijakan respons bertingkat:** serangan yang butuh keahlian dan alat peretasan (dikenali dari jejak teknisnya) diblokir dan dilaporkan, perilaku yang juga bisa dilakukan pelanggan biasa hanya dibatasi dan dicatat, dan perubahan file oleh orang dalam (S02) dilaporkan lalu dipulihkan karena blokir IP tidak menghentikannya.
 
 ---
 

@@ -33,9 +33,8 @@ const BASE_RULES: Record<string, string> = {
   xss_attempt: '110800',
   // S09 payment webhook
   invalid_payment_callback: '110900',
-  // S10 account enumeration
+  // S10 reset password abuse
   user_password_reset_abuse: '111000',
-  registration_existing_email: '111002',
   // Device and account bans (across scenarios)
   device_banned: '111100',
   account_banned: '111101',
@@ -52,6 +51,7 @@ const CHILD_RULES: Array<{ eventType: string; pattern: RegExp; ruleId: string }>
     pattern: /Exceeded rate limit for forgot_password/,
     ruleId: '111001',
   },
+  { eventType: 'user_password_reset_abuse', pattern: /reason=unknown_token/, ruleId: '111002' },
 ];
 
 export function wazuhRulesForEvent(eventType: string, payloadSnippet?: string | null): string[] {

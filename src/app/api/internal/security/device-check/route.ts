@@ -24,5 +24,8 @@ export async function GET(req: NextRequest) {
     banned: true,
     expiresAt: penalty.expiresAt.toISOString(),
     deviceRef: penalty.subjectRef,
+    // IP the device was banned from, so the middleware can tell a real IP/VPN
+    // change apart from the same visitor coming back on the same IP.
+    banIp: penalty.ipAddress,
   });
 }

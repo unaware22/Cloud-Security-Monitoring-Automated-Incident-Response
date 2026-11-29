@@ -40,6 +40,8 @@ const DEVICE_ONLY_EVENT_TYPES = new Set<string>([
 const EVENT_THRESHOLDS: Record<string, number> = {
   unauthorized_object_access_attempt: 3,
   unauthorized_order_access: 3,
+  // Check Order: a customer can mistype the order code or e-mail a few times.
+  order_enumeration_attempt: 5,
 };
 const THRESHOLD_WINDOW_MS = 10 * 60 * 1000;
 const thresholdCounters = new Map<string, { count: number; resetAt: number }>();

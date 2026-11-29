@@ -58,7 +58,7 @@ function internalUrl(path: string): URL {
 // token-protected internal endpoint and cached briefly per process.
 const DEVICE_CACHE_TTL_MS = 10_000;
 const BANNED_LOG_THROTTLE_MS = 60_000;
-const deviceBanCache = new Map<string, { banned: boolean; expiresAt?: string; checkedAt: number }>();
+const deviceBanCache = new Map<string, { banned: boolean; expiresAt?: string; banIp?: string; checkedAt: number }>();
 const bannedLogThrottle = new Map<string, number>();
 
 async function lookupDeviceBan(
@@ -66,7 +66,7 @@ async function lookupDeviceBan(
   deviceId: string,
   ip: string,
   relayToken: string | null
-): Promise<{ banned: boolean; expiresAt?: string }> {
+): Promise<{ banned: boolean; expiresAt?: string; banIp?: string }> {
   const now = Date.now();
   const cached = deviceBanCache.get(deviceId);
   if (cached && now - cached.checkedAt < DEVICE_CACHE_TTL_MS) {
@@ -85,8 +85,13 @@ async function lookupDeviceBan(
       cache: 'no-store',
     });
     if (!response.ok) return { banned: false };
-    const result = (await response.json()) as { banned?: boolean; expiresAt?: string };
-    const entry = { banned: Boolean(result.banned), expiresAt: result.expiresAt, checkedAt: now };
+    const result = (await response.json()) as { banned?: boolean; expiresAt?: string; banIp?: string };
+    const entry = {
+      banned: Boolean(result.banned),
+      expiresAt: result.expiresAt,
+      banIp: result.banIp,
+      checkedAt: now,
+    };
     deviceBanCache.set(deviceId, entry);
     if (deviceBanCache.size > 5000) deviceBanCache.clear();
     return entry;
@@ -153,8 +158,13 @@ export async function middleware(req: NextRequest) {
         ? Math.max(1, Math.ceil((new Date(ban.expiresAt).getTime() - Date.now()) / 1000))
         : 1800;
 
+      // Rule 111102 blocks the new IP, so the event is written only when the
+      // banned device really comes back from another IP (VPN, mobile data). The
+      // same visitor on the same IP (e.g. after an admin lifted only the IP
+      // block) is still refused with 403 here, but its IP is not re-blocked.
+      const ipChanged = !ban.banIp || ban.banIp !== ip;
       const lastLogged = bannedLogThrottle.get(deviceId) ?? 0;
-      if (Date.now() - lastLogged > BANNED_LOG_THROTTLE_MS) {
+      if (ipChanged && Date.now() - lastLogged > BANNED_LOG_THROTTLE_MS) {
         bannedLogThrottle.set(deviceId, Date.now());
         if (bannedLogThrottle.size > 5000) bannedLogThrottle.clear();
         try {

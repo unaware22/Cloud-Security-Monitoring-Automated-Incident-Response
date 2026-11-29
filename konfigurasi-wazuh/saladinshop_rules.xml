@@ -177,9 +177,10 @@
 
 
 <!-- =====================================================================
-     S06 - CHECKOUT ABUSE (pesanan palsu)
-     Respons: dibatasi aplikasi, tanpa blokir IP.
-     Telegram hanya untuk pola berulang (110601 dan 110603).
+     S06 - CHECKOUT ABUSE (pesanan palsu oleh bot)
+     Fokus pengujian: checkout berulang oleh skrip tanpa token Turnstile.
+     Respons: 110603 Blokir IP + Telegram.
+     110600, 110601, 110602 hanya dicatat (bisa dipicu pelanggan biasa).
      ===================================================================== -->
 <group name="saladinshop,web_security,checkout_abuse,">
 
@@ -207,7 +208,7 @@
     <group>bot,fake_order,</group>
   </rule>
 
-  <!-- 3 checkout tanpa token dari IP yang sama dalam 300 detik -->
+  <!-- 3 checkout tanpa token dari IP yang sama dalam 300 detik: bot (blokir) -->
   <rule id="110603" level="10" frequency="3" timeframe="300">
     <if_matched_sid>110602</if_matched_sid>
     <same_field>ip_address</same_field>
@@ -219,10 +220,10 @@
 
 
 <!-- =====================================================================
-     S07 - VOUCHER ABUSE DAN MANIPULASI HARGA
-     Respons: 110701 Telegram tanpa blokir (pemakaian ulang voucher).
-              110702 Blokir IP + Telegram (manipulasi harga).
-     110700 hanya dicatat.
+     S07 - VOUCHER ABUSE (manipulasi nilai diskon)
+     Fokus pengujian: mengubah nilai diskon voucher pada permintaan checkout.
+     Respons: 110702 Blokir IP + Telegram.
+     110700 dan 110701 hanya dicatat (aplikasi sudah menolak voucher).
      ===================================================================== -->
 <group name="saladinshop,web_security,voucher_abuse,">
 
@@ -272,8 +273,10 @@
 
 <!-- =====================================================================
      S09 - MANIPULASI WEBHOOK PEMBAYARAN
-     Respons: ditolak + Telegram prioritas tinggi, tanpa blokir IP
-     (supaya IP Midtrans tidak ikut terblokir bila salah konfigurasi).
+     Respons: 110900 dan 110901 Blokir IP + Telegram.
+     IP notifikasi resmi Midtrans (konfigurasi-wazuh/midtrans-notification-ips.txt)
+     dan IP publik EC2 aplikasi wajib ada di daftar pengecualian skrip
+     saladinshop-ip-control.py, supaya Midtrans tidak pernah ikut terblokir.
      ===================================================================== -->
 <group name="saladinshop,web_security,payment,">
 
@@ -298,13 +301,16 @@
 
 
 <!-- =====================================================================
-     S10 - ENUMERASI AKUN (lupa password, daftar, kirim ulang verifikasi)
-     Respons: dibatasi aplikasi, tanpa blokir IP.
-     Telegram hanya untuk 111001 dan 111003.
+     S10 - RESET PASSWORD ABUSE (pembajakan akun lewat token reset)
+     Tautan reset yang sah selalu berisi token yang diterbitkan server.
+     Token yang tidak dikenal (reason=unknown_token) hanya muncul bila token
+     diketik, diubah, atau ditebak sendiri.
+     Respons: 111003 Blokir IP + Telegram (3 token palsu dari IP yang sama
+     dalam 15 menit). 111000, 111001, 111002 hanya dicatat.
      ===================================================================== -->
-<group name="saladinshop,web_security,account_enumeration,">
+<group name="saladinshop,web_security,password_reset,">
 
-  <!-- Permintaan lupa password ditolak (dicatat) -->
+  <!-- Permintaan reset ditolak: tautan kedaluwarsa, sudah dipakai, atau palsu (dicatat) -->
   <rule id="111000" level="5">
     <decoded_as>json</decoded_as>
     <field name="event_type" type="pcre2">^user_password_reset_abuse$</field>
@@ -312,7 +318,7 @@
     <group>authentication,password_reset,</group>
   </rule>
 
-  <!-- Banjir permintaan lupa password -->
+  <!-- Banjir permintaan lupa password, sudah ditahan pembatas laju (dicatat) -->
   <rule id="111001" level="8">
     <if_sid>111000</if_sid>
     <field name="payload_snippet" type="pcre2">Exceeded rate limit for forgot_password</field>
@@ -320,20 +326,23 @@
     <group>authentication,password_reset,reset_flood,</group>
   </rule>
 
-  <!-- Pendaftaran dengan email yang sudah terdaftar (dicatat) -->
-  <rule id="111002" level="3">
-    <decoded_as>json</decoded_as>
-    <field name="event_type" type="pcre2">^registration_existing_email$</field>
-    <description>SALADINSHOP: Registration attempted with an existing email from $(ip_address)</description>
-    <group>authentication,account_enumeration,</group>
+  <!-- Token reset yang tidak pernah diterbitkan server (dicatat) -->
+  <rule id="111002" level="8">
+    <if_sid>111000</if_sid>
+    <field name="payload_snippet" type="pcre2">reason=unknown_token</field>
+    <description>SALADINSHOP: Forged or guessed password reset token from $(ip_address)</description>
+    <group>authentication,password_reset,forged_reset_token,</group>
   </rule>
 
-  <!-- 3 pendaftaran dengan email terdaftar dari IP yang sama dalam 900 detik -->
-  <rule id="111003" level="8" frequency="3" timeframe="900">
+  <!-- 3 token reset palsu dari IP yang sama dalam 900 detik: pembajakan akun (blokir) -->
+  <rule id="111003" level="12" frequency="3" timeframe="900">
     <if_matched_sid>111002</if_matched_sid>
     <same_field>ip_address</same_field>
-    <description>SALADINSHOP: Repeated registrations with existing emails from $(ip_address)</description>
-    <group>authentication,account_enumeration,repeated_abuse,</group>
+    <description>SALADINSHOP: Password reset token guessing (account takeover attempt) from $(ip_address)</description>
+    <group>authentication,password_reset,account_takeover,</group>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
   </rule>
 
 </group>
@@ -342,7 +351,8 @@
 <!-- =====================================================================
      LINTAS SKENARIO - PEMBATASAN PERANGKAT DAN AKUN OLEH APLIKASI
      Dipakai bersama S01, S03, S04, S05, S08 dan varian ganti IP (VPN).
-     Respons: 111102 Blokir IP baru + Telegram; lainnya Telegram.
+     Respons: 111102 Blokir IP baru + Telegram; 111100, 111101, 111103 hanya dicatat
+     (mengulang alert serangan yang menyebabkannya).
      ===================================================================== -->
 <group name="saladinshop,web_security,device_account_ban,">
 
@@ -392,7 +402,7 @@
     <decoded_as>json</decoded_as>
     <field name="event_type" type="pcre2">^ip_response_action$</field>
     <action type="pcre2">^(block|unblock)$</action>
-    <status type="pcre2">^(blocked|unblocked|rejected|failed)$</status>
+    <status type="pcre2">^(blocked|unblocked|already_blocked|already_unblocked|rejected|failed)$</status>
     <description>SALADINSHOP: IP response $(action) $(status) for $(ip_address)</description>
     <group>containment,ip_control,</group>
   </rule>
