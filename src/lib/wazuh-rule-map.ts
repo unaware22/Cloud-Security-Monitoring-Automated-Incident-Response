@@ -1,39 +1,56 @@
 // Maps an application security event to the Wazuh rule(s) configured to match
-// it (see 15-PANDUAN-UJI-10-SKENARIO.md). This is the configured mapping, not proof
-// that Wazuh fired: the admin Security Events page reads the app database, not
-// Wazuh alerts. Correlation rules that fire on a series of events (e.g. 110131,
-// 110501) are not listed per event.
+// it (see konfigurasi-wazuh/saladinshop_rules.xml). This is the configured
+// mapping, not proof that Wazuh fired: the admin Security Events page reads the
+// app database, not Wazuh alerts.
+//
+// Rule IDs are grouped per test scenario: 1100xx..1110xx = S01..S10, 1111xx =
+// device/account bans used across scenarios, 120000 = agent action results.
+// Correlation rules that fire on a series of events (e.g. 110501, 110601) are
+// not listed per event, except where the app writes its own event at the same
+// moment the correlation fires (the brute-force events below).
 
 const BASE_RULES: Record<string, string> = {
+  // S01 SQL injection
   sql_injection_attempt: '110100',
-  sensitive_path_scan: '110130',
-  xss_attempt: '110110',
-  user_bruteforce_attempt: '110401',
-  admin_bruteforce_attempt: '110411',
-  credential_stuffing_attempt: '110420',
-  account_takeover_attempt: '110421',
+  // S03 brute force: each failure is 110300/110302; the app writes the
+  // *_bruteforce_attempt event on the 5th failure, when 110301/110303 fire.
+  user_login_failed: '110300',
+  user_bruteforce_attempt: '110301',
+  admin_login_failed: '110302',
+  admin_bruteforce_attempt: '110303',
+  // S04 credential stuffing
+  credential_stuffing_attempt: '110400',
+  account_takeover_attempt: '110401',
+  // S05 BOLA
   unauthorized_object_access_attempt: '110500',
-  checkout_abuse: '110510',
-  bot_order_attempt: '110512',
-  voucher_abuse_attempt: '110520',
-  checkout_tampering_attempt: '110524',
-  invalid_payment_callback: '110530',
-  user_password_reset_abuse: '110540',
-  registration_existing_email: '110542',
-  device_banned: '110601',
-  account_banned: '110602',
-  banned_device_request: '110603',
-  banned_account_request: '110604',
+  // S06 checkout abuse
+  checkout_abuse: '110600',
+  bot_order_attempt: '110602',
+  // S07 voucher abuse and price tampering
+  voucher_abuse_attempt: '110700',
+  checkout_tampering_attempt: '110702',
+  // S08 XSS
+  xss_attempt: '110800',
+  // S09 payment webhook
+  invalid_payment_callback: '110900',
+  // S10 account enumeration
+  user_password_reset_abuse: '111000',
+  registration_existing_email: '111002',
+  // Device and account bans (across scenarios)
+  device_banned: '111100',
+  account_banned: '111101',
+  banned_device_request: '111102',
+  banned_account_request: '111103',
 };
 
 // Child rules that refine the base rule from the payload snippet.
 const CHILD_RULES: Array<{ eventType: string; pattern: RegExp; ruleId: string }> = [
-  { eventType: 'voucher_abuse_attempt', pattern: /reason=reuse/, ruleId: '110521' },
-  { eventType: 'invalid_payment_callback', pattern: /gross_amount=/, ruleId: '110531' },
+  { eventType: 'voucher_abuse_attempt', pattern: /reason=reuse/, ruleId: '110701' },
+  { eventType: 'invalid_payment_callback', pattern: /gross_amount=/, ruleId: '110901' },
   {
     eventType: 'user_password_reset_abuse',
     pattern: /Exceeded rate limit for forgot_password/,
-    ruleId: '110541',
+    ruleId: '111001',
   },
 ];
 

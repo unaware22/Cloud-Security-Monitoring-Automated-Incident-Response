@@ -297,7 +297,7 @@ Tabel 3.7. Perilaku sistem terhadap upaya penghindaran blokir.
 | Tindakan penyerang setelah diblokir | IP | Cookie perangkat | Akun | Hasil yang diharapkan |
 |---|---|---|---|---|
 | Tetap di browser yang sama tanpa VPN | Sama | Sama | Sama | Ditolak Nginx (403) |
-| Browser yang sama dengan VPN | Berubah | Sama | Sama | Ditolak *middleware* (403); rule 110603 terpicu dan IP baru ikut diblokir |
+| Browser yang sama dengan VPN | Berubah | Sama | Sama | Ditolak *middleware* (403); rule 111102 terpicu dan IP baru ikut diblokir |
 | Browser lain dengan VPN, login ke akun yang sama | Berubah | Baru | Sama | Ditolak karena akun dibatasi (403) |
 | Browser lain tanpa VPN | Sama | Baru | — | Ditolak Nginx karena IP masih diblokir |
 | Browser lain, mode *incognito*, atau cookie dihapus, dengan VPN dan tanpa login | Berubah | Baru | — | Lolos dan dianggap pengunjung baru (batasan penelitian) |
@@ -333,7 +333,7 @@ Tabel 3.9. Perbandingan pilihan durasi blokir otomatis.
 | 60 menit | Efek jera lebih kuat | Pelanggan yang salah terblokir menunggu lebih lama | Dipakai hanya untuk pelanggaran berulang dalam 24 jam pada pembatasan perangkat dan akun |
 | Permanen | IP tertutup selamanya | IP bukan identitas tetap, mudah berpindah tangan, dan penyerang cukup mengganti IP | Hanya dapat dilakukan administrator secara manual |
 
-Selain lama blokir, kebijakan penguncian memerlukan dua angka lain, yaitu jumlah kegagalan yang memicu tindakan (*lockout threshold*) dan rentang waktu penghitungan kegagalan tersebut (*observation window*) [25]. Jumlah kegagalan ditetapkan lima kali, lebih ketat dari batas paling banyak sepuluh kali pada PCI DSS 8.3.4 [20]. Rentang waktu penghitungan ditetapkan 15 menit, sesuai nilai *Reset account lockout counter after* yang direkomendasikan *Windows security baseline* [26]. Pedoman yang sama mensyaratkan rentang penghitungan tidak lebih panjang dari lama penguncian [26]. Syarat ini terpenuhi karena rentang 15 menit lebih singkat dari blokir 30 menit, sehingga hitungan kegagalan selalu habis sebelum masa blokir berakhir. Rentang ini dipakai oleh detektor *brute force* dan *credential stuffing* pada aplikasi serta rule 110401 dan 110411 pada Wazuh.
+Selain lama blokir, kebijakan penguncian memerlukan dua angka lain, yaitu jumlah kegagalan yang memicu tindakan (*lockout threshold*) dan rentang waktu penghitungan kegagalan tersebut (*observation window*) [25]. Jumlah kegagalan ditetapkan lima kali, lebih ketat dari batas paling banyak sepuluh kali pada PCI DSS 8.3.4 [20]. Rentang waktu penghitungan ditetapkan 15 menit, sesuai nilai *Reset account lockout counter after* yang direkomendasikan *Windows security baseline* [26]. Pedoman yang sama mensyaratkan rentang penghitungan tidak lebih panjang dari lama penguncian [26]. Syarat ini terpenuhi karena rentang 15 menit lebih singkat dari blokir 30 menit, sehingga hitungan kegagalan selalu habis sebelum masa blokir berakhir. Rentang ini dipakai oleh detektor *brute force* dan *credential stuffing* pada aplikasi serta rule 110301 dan 110303 pada Wazuh.
 
 Kebijakan yang dipakai adalah blokir IP otomatis selama 1800 detik (30 menit), serta pembatasan perangkat dan akun selama 30 menit yang naik menjadi 60 menit apabila pelanggaran berulang dalam 24 jam. Kenaikan durasi ini sejalan dengan prinsip waktu tunggu yang bertambah pada NIST SP 800-63B-4 [19]. Keputusan jangka panjang, termasuk blokir permanen, diserahkan kepada administrator setelah meninjau alert, sesuai dengan prinsip penanganan insiden yang menempatkan keputusan penahanan pada analisis petugas [5].
 
@@ -499,15 +499,15 @@ Tabel 3.18. Rancangan rule Wazuh.
 |---|---|---|---|
 | S01 | `sql_injection_attempt` | 110100 tunggal (level 12) | Blokir otomatis; Telegram |
 | S02 | Perubahan file penting yang dipantau FIM (mode *whodata*) | 110200 file diubah, 110201 file ditambah, dan 110202 file dihapus (level 12), hanya untuk path pada Tabel 3.17; alert memuat pengguna dan proses | Telegram, tanpa blokir; pemulihan dan pencabutan akses oleh administrator |
-| S03 | `user_login_failed`, `admin_login_failed` | Pelanggan: 110400 tunggal (level 5) dan 110401 korelasi, 5 kegagalan pada akun yang sama dalam 900 detik (level 12). Admin: 110410 tunggal (level 6) dan 110411 korelasi, 5 kegagalan dari IP yang sama dalam 900 detik (level 13) | Blokir otomatis; Telegram |
-| S04 | `credential_stuffing_attempt`, `account_takeover_attempt` | 110420 *credential stuffing* (level 13); 110421 pengambilalihan akun (level 13) | Blokir otomatis; Telegram |
+| S03 | `user_login_failed`, `admin_login_failed` | Pelanggan: 110300 tunggal (level 5) dan 110301 korelasi, 5 kegagalan pada akun yang sama dalam 900 detik (level 12). Admin: 110302 tunggal (level 6) dan 110303 korelasi, 5 kegagalan dari IP yang sama dalam 900 detik (level 13) | Blokir otomatis; Telegram |
+| S04 | `credential_stuffing_attempt`, `account_takeover_attempt` | 110400 *credential stuffing* (level 13); 110401 pengambilalihan akun (level 13) | Blokir otomatis; Telegram |
 | S05 | `unauthorized_object_access_attempt` | 110500 tunggal (level 8); 110501 korelasi, 3 kejadian dalam 300 detik (level 12) | Blokir otomatis dan Telegram oleh 110501 |
-| S06 | `checkout_abuse`, `bot_order_attempt` | 110510 dan 110512 tunggal (level 6); 110511 korelasi 3 dalam 600 detik (level 10); 110513 korelasi 3 dalam 300 detik (level 10) | Telegram hanya oleh 110511 dan 110513 |
-| S07 | `voucher_abuse_attempt`, `checkout_tampering_attempt` | 110520 voucher ditolak (level 5); 110521 pemakaian ulang (level 8); 110524 manipulasi harga (level 10) | Telegram oleh 110521; blokir otomatis dan Telegram oleh 110524 |
-| S08 | `xss_attempt` | 110110 (level 10) | Blokir otomatis; Telegram |
-| S09 | `invalid_payment_callback` | 110530 tanda tangan salah (level 12); 110531 nominal tidak cocok (level 13) | Telegram prioritas tinggi, tanpa blokir |
-| S10 | `user_password_reset_abuse`, `registration_existing_email` | 110540 (level 5) dan 110542 (level 3) tunggal; 110541 banjir permintaan (level 8); 110543 korelasi 3 dalam 900 detik (level 8) | Telegram hanya oleh 110541 dan 110543 |
-| Lintas skenario | Pembatasan perangkat dan akun | 110601 dan 110602 (level 10); 110604 (level 8); 110603 perangkat terblokir kembali dari IP baru (level 12) | Blokir otomatis oleh 110603; Telegram |
+| S06 | `checkout_abuse`, `bot_order_attempt` | 110600 dan 110602 tunggal (level 6); 110601 korelasi 3 dalam 600 detik (level 10); 110603 korelasi 3 dalam 300 detik (level 10) | Telegram hanya oleh 110601 dan 110603 |
+| S07 | `voucher_abuse_attempt`, `checkout_tampering_attempt` | 110700 voucher ditolak (level 5); 110701 pemakaian ulang (level 8); 110702 manipulasi harga (level 10) | Telegram oleh 110701; blokir otomatis dan Telegram oleh 110702 |
+| S08 | `xss_attempt` | 110800 (level 10) | Blokir otomatis; Telegram |
+| S09 | `invalid_payment_callback` | 110900 tanda tangan salah (level 12); 110901 nominal tidak cocok (level 13) | Telegram prioritas tinggi, tanpa blokir |
+| S10 | `user_password_reset_abuse`, `registration_existing_email` | 111000 (level 5) dan 111002 (level 3) tunggal; 111001 banjir permintaan (level 8); 111003 korelasi 3 dalam 900 detik (level 8) | Telegram hanya oleh 111001 dan 111003 |
+| Lintas skenario | Pembatasan perangkat dan akun | 111100 dan 111101 (level 10); 111103 (level 8); 111102 perangkat terblokir kembali dari IP baru (level 12) | Blokir otomatis oleh 111102; Telegram |
 | — | Hasil tindakan agent | 120000 (level 12) | Sinkronisasi ke dasbor |
 
 Tindakan setelah rule terpicu diatur pada konfigurasi Wazuh Manager dengan parameter yang ditunjukkan pada Tabel 3.19.
@@ -519,13 +519,13 @@ Tabel 3.19. Parameter respons pada Wazuh Manager.
 | `<command>` | `name` dan `executable` | saladinshop-ip-control, `saladinshop-ip-control.py` | Skrip blokir yang dijalankan agent |
 | `<command>` | `timeout_allowed` | yes | Skrip dapat dipanggil ulang untuk membuka blokir |
 | `<active-response>` | `location` | local | Skrip dijalankan oleh agent yang mengirim kejadian, yaitu agent EC2 aplikasi |
-| `<active-response>` | `rules_id` | 110100, 110110, 110401, 110411, 110420, 110421, 110501, 110524, 110603 | Rule yang memicu blokir otomatis (tingkat "blokir" pada Tabel 3.8) |
+| `<active-response>` | `rules_id` | 110100, 110301, 110303, 110400, 110401, 110501, 110702, 110800, 111102 | Rule yang memicu blokir otomatis (tingkat "blokir" pada Tabel 3.8) |
 | `<active-response>` | `timeout` | 1800 | Blokir dibuka otomatis setelah 30 menit |
 | `<integration>` | `name` | custom-n8n | Skrip integrasi yang mengirim alert ke n8n |
 | `<integration>` | `alert_format` | json | Alert dikirim utuh dalam format JSON |
 | `<integration>` | `rule_id` | Rule serangan, rule pola berulang, dan 120000 | Rule yang diteruskan ke n8n dan Telegram |
 
-Rule kejadian tunggal, yaitu 110500, 110510, 110512, 110520, 110540, dan 110542, sengaja tidak dimasukkan ke `<integration>`. Rule tersebut tetap tercatat dan dapat dilihat pada Wazuh Dashboard, tetapi tidak mengirim pesan, agar administrator tidak menerima terlalu banyak notifikasi. Rule S02, S06, S09, dan S10, serta rule pemakaian ulang voucher pada S07, juga tidak dimasukkan ke `<active-response>`. Rule S02 tidak dimasukkan karena pelakunya berada di dalam server, sedangkan rule lainnya hanya memerlukan pembatasan oleh aplikasi dan notifikasi. Sebaliknya, rule 110524 dimasukkan karena kolom harga seperti `total_amount` dan `discount_amount` tidak pernah dikirim oleh tampilan toko, sehingga kejadian ini hanya dapat ditimbulkan oleh permintaan yang sengaja diubah.
+Rule kejadian tunggal, yaitu 110500, 110600, 110602, 110700, 111000, dan 111002, sengaja tidak dimasukkan ke `<integration>`. Rule tersebut tetap tercatat dan dapat dilihat pada Wazuh Dashboard, tetapi tidak mengirim pesan, agar administrator tidak menerima terlalu banyak notifikasi. Rule S02, S06, S09, dan S10, serta rule pemakaian ulang voucher pada S07, juga tidak dimasukkan ke `<active-response>`. Rule S02 tidak dimasukkan karena pelakunya berada di dalam server, sedangkan rule lainnya hanya memerlukan pembatasan oleh aplikasi dan notifikasi. Sebaliknya, rule 110702 dimasukkan karena kolom harga seperti `total_amount` dan `discount_amount` tidak pernah dikirim oleh tampilan toko, sehingga kejadian ini hanya dapat ditimbulkan oleh permintaan yang sengaja diubah.
 
 #### e. Rancangan alur kerja n8n
 
@@ -591,14 +591,14 @@ Tabel 3.21. Skenario pengujian.
 |---|---|---|---|
 | S01 SQL injection | Pola SQL pada kolom pencarian produk | Deteksi pola setelah URL di-*decode*, lalu ditolak 400; *query* terparameter melalui Prisma | Rule 110100; blokir IP 30 menit oleh Nginx dan perangkat 30 menit oleh *middleware* |
 | S02 *Web defacement* oleh orang dalam | Akun pengelola kedua (V1) mengubah konfigurasi Nginx sehingga halaman utama menampilkan promosi judi online; (V2) mengganti kunci Midtrans pada `.env` dengan kunci milik pelaku | Akun Linux dan kunci SSH terpisah untuk setiap pengelola; izin file `.env` terbatas | FIM 110200 dengan *whodata*; Telegram memuat file, pengguna, dan proses; pemulihan file dan pencabutan akses oleh administrator; tanpa blokir IP |
-| S03 *Brute force* | Lima login gagal pada satu akun dalam 15 menit | Pembatas login (pelanggan 30 per 15 menit; admin 5 per 15 menit dan Nginx 5 per menit); Turnstile | Rule 110401 (pelanggan) dan 110411 (admin); blokir IP dan perangkat 30 menit; akun korban tidak dibatasi |
-| S04 *Credential stuffing* | Login ke lima akun berbeda dari satu IP dalam 15 menit | Login berikutnya dari IP itu ditolak 429 walaupun kata sandi benar | Rule 110420; blokir IP dan perangkat 30 menit |
+| S03 *Brute force* | Lima login gagal pada satu akun dalam 15 menit | Pembatas login (pelanggan 30 per 15 menit; admin 5 per 15 menit dan Nginx 5 per menit); Turnstile | Rule 110301 (pelanggan) dan 110303 (admin); blokir IP dan perangkat 30 menit; akun korban tidak dibatasi |
+| S04 *Credential stuffing* | Login ke lima akun berbeda dari satu IP dalam 15 menit | Login berikutnya dari IP itu ditolak 429 walaupun kata sandi benar | Rule 110400; blokir IP dan perangkat 30 menit |
 | S05 BOLA | Akun B membuka, memeriksa, membatalkan, dan memverifikasi pesanan milik akun A | Setiap *query* pesanan mensyaratkan pemilik sama dengan akun yang login; akun lain menerima 404 | Rule 110500 dan 110501; blokir IP 30 menit; perangkat dan akun dibatasi setelah 3 kejadian dalam 10 menit |
-| S06 *Checkout abuse* | Membuat pesanan keempat saat tiga pesanan belum dibayar; *checkout* tanpa token Turnstile | Maksimal 3 pesanan belum dibayar per akun dan 5 per IP, kedaluwarsa 15 menit; Turnstile | Rule 110510–110513; ditolak 429/400; Telegram hanya untuk pola berulang |
-| S07 *Voucher abuse* | Memakai voucher sekali pakai dua kali; mengubah nilai diskon; melebihi kuota | Diskon dihitung server; satu kali per akun; kuota total 100 penukaran dengan penguncian transaksi | Rule 110520 dan 110521: ditolak 400, Telegram untuk pemakaian ulang. Rule 110524: manipulasi harga ditolak, blokir IP 30 menit oleh Nginx, dan Telegram |
-| S08 XSS | Penanda skrip tidak berbahaya pada kolom pencarian | Deteksi pola setelah URL di-*decode*; *output encoding* React | Rule 110110; blokir IP dan perangkat 30 menit |
-| S09 Manipulasi *webhook* | Pemberitahuan palsu dengan tanda tangan salah atau nominal berbeda | Verifikasi tanda tangan SHA-512 dan pencocokan nominal | Rule 110530 dan 110531; ditolak 403/400 dan alert prioritas tinggi, tanpa blokir |
-| S10 Enumerasi akun | Membandingkan email terdaftar dan tidak terdaftar pada lupa kata sandi, pendaftaran, dan kirim ulang verifikasi | Pesan dan kode status yang sama; waktu respons minimum 900 ms ditambah acak 0–200 ms; pembatas laju | Rule 110540–110543; dibatasi 429; Telegram hanya untuk pola berulang |
+| S06 *Checkout abuse* | Membuat pesanan keempat saat tiga pesanan belum dibayar; *checkout* tanpa token Turnstile | Maksimal 3 pesanan belum dibayar per akun dan 5 per IP, kedaluwarsa 15 menit; Turnstile | Rule 110600–110603; ditolak 429/400; Telegram hanya untuk pola berulang |
+| S07 *Voucher abuse* | Memakai voucher sekali pakai dua kali; mengubah nilai diskon; melebihi kuota | Diskon dihitung server; satu kali per akun; kuota total 100 penukaran dengan penguncian transaksi | Rule 110700 dan 110701: ditolak 400, Telegram untuk pemakaian ulang. Rule 110702: manipulasi harga ditolak, blokir IP 30 menit oleh Nginx, dan Telegram |
+| S08 XSS | Penanda skrip tidak berbahaya pada kolom pencarian | Deteksi pola setelah URL di-*decode*; *output encoding* React | Rule 110800; blokir IP dan perangkat 30 menit |
+| S09 Manipulasi *webhook* | Pemberitahuan palsu dengan tanda tangan salah atau nominal berbeda | Verifikasi tanda tangan SHA-512 dan pencocokan nominal | Rule 110900 dan 110901; ditolak 403/400 dan alert prioritas tinggi, tanpa blokir |
+| S10 Enumerasi akun | Membandingkan email terdaftar dan tidak terdaftar pada lupa kata sandi, pendaftaran, dan kirim ulang verifikasi | Pesan dan kode status yang sama; waktu respons minimum 900 ms ditambah acak 0–200 ms; pembatas laju | Rule 111000–111003; dibatasi 429; Telegram hanya untuk pola berulang |
 
 Skenario S02 mempertahankan *web defacement* sesuai proposal. Karena perubahan file di server hanya dapat dilakukan oleh pihak yang memiliki akses, pelakunya dimodelkan sebagai orang dalam pada Subbab 3.1. Dua varian dipilih karena dampaknya paling merugikan bagi toko daring. Varian pertama merusak reputasi dengan menampilkan promosi judi online kepada seluruh pengunjung. Varian kedua mengalihkan pembayaran pelanggan ke akun Midtrans milik pelaku tanpa mengubah tampilan toko, sehingga sulit disadari. Halaman judi online pada pengujian adalah halaman tiruan tanpa tautan ke situs judi sungguhan, dan kunci Midtrans pelaku adalah nilai uji atau akun Sandbox kedua. Kontrol normal berupa *deploy* sah melalui `git pull` tidak boleh memicu notifikasi.
 
@@ -661,7 +661,7 @@ Setiap persentase dilaporkan bersama pembilang dan penyebutnya, dan setiap rata-
 
 ## 3.3 Jadwal Penelitian
 
-[isi: ganti Bulan 1–3 dengan bulan sebenarnya. Sumber daya AWS dibuat pada 20 September 2026 dan uji pendahuluan berlangsung sejak 20 September 2026.]
+[isi: ganti Bulan 1–3 dengan bulan sebenarnya. Sumber daya AWS dibuat pada 20 September 2026.]
 
 Tabel 3.24. Jadwal penelitian.
 
@@ -968,7 +968,7 @@ Kecocokan rule diperiksa dengan alat bawaan `wazuh-logtest` pada EC2 Wazuh. Alat
 
 Gambar 4.29. Hasil pengujian rule dengan wazuh-logtest.
 
-Keluaran `wazuh-logtest` terdiri atas tiga tahap. Tahap pertama (*pre-decoding*) membaca baris log mentah. Tahap kedua (*decoding*) memakai *decoder* JSON untuk memecah baris menjadi kolom, termasuk `event_type` dan alamat IP sumber. Tahap ketiga (*filtering*) menunjukkan rule yang terpicu, yaitu rule 110100 dengan level [isi: level] dan deskripsi [isi: deskripsi], diikuti keterangan *Alert to be generated*. Rule berbasis frekuensi, seperti 110401 dan 110501, diuji dengan menempelkan baris yang sama beberapa kali dalam satu sesi `wazuh-logtest` sampai ambang batasnya tercapai. Dengan cara ini, setiap rule dapat diperiksa ulang oleh pihak lain cukup dengan contoh baris log.
+Keluaran `wazuh-logtest` terdiri atas tiga tahap. Tahap pertama (*pre-decoding*) membaca baris log mentah. Tahap kedua (*decoding*) memakai *decoder* JSON untuk memecah baris menjadi kolom, termasuk `event_type` dan alamat IP sumber. Tahap ketiga (*filtering*) menunjukkan rule yang terpicu, yaitu rule 110100 dengan level [isi: level] dan deskripsi [isi: deskripsi], diikuti keterangan *Alert to be generated*. Rule berbasis frekuensi, seperti 110301 dan 110501, diuji dengan menempelkan baris yang sama beberapa kali dalam satu sesi `wazuh-logtest` sampai ambang batasnya tercapai. Dengan cara ini, setiap rule dapat diperiksa ulang oleh pihak lain cukup dengan contoh baris log.
 
 Rule yang terpasang pada manager dan hasil pemeriksaannya ditunjukkan pada Tabel 4.4. Sintaks rule diperiksa dengan `wazuh-analysisd -t`, kecocokannya diperiksa dengan `wazuh-logtest`, dan kolom *Terverifikasi* diisi *Ya* apabila rule menghasilkan alert saat pengujian skenario pada Subbab 4.6.
 
@@ -978,15 +978,15 @@ Tabel 4.4. Hasil pemasangan rule Wazuh.
 |---|---|---|---|---|
 | 110100 | S01 | Ya, 1800 detik | Ya | [isi] |
 | 110200, 110201, 110202 | S02 | Tidak | Ya | [isi] |
-| 110401, 110411 | S03 | Ya, 1800 detik | Ya | [isi] |
-| 110420, 110421 | S04 | Ya, 1800 detik | Ya | [isi] |
+| 110301, 110303 | S03 | Ya, 1800 detik | Ya | [isi] |
+| 110400, 110401 | S04 | Ya, 1800 detik | Ya | [isi] |
 | 110500, 110501 | S05 | Ya (110501) | Ya (110501) | [isi] |
-| 110510–110513 | S06 | Tidak | 110511, 110513 | [isi] |
-| 110520, 110521, 110524 | S07 | Ya (110524), 1800 detik | 110521, 110524 | [isi] |
-| 110110 | S08 | Ya, 1800 detik | Ya | [isi] |
-| 110530, 110531 | S09 | Tidak | Ya | [isi] |
-| 110540–110543 | S10 | Tidak | 110541, 110543 | [isi] |
-| 110601–110604 | Lintas skenario | Ya (110603) | Ya | [isi] |
+| 110600–110603 | S06 | Tidak | 110601, 110603 | [isi] |
+| 110700, 110701, 110702 | S07 | Ya (110702), 1800 detik | 110701, 110702 | [isi] |
+| 110800 | S08 | Ya, 1800 detik | Ya | [isi] |
+| 110900, 110901 | S09 | Tidak | Ya | [isi] |
+| 111000–111003 | S10 | Tidak | 111001, 111003 | [isi] |
+| 111100–111103 | Lintas skenario | Ya (111102) | Ya | [isi] |
 
 ### 4.2.5 Konfigurasi Active Response dan Integrasi n8n
 
@@ -996,9 +996,9 @@ Tindakan setelah rule terpicu diatur pada `/var/ossec/etc/ossec.conf` di EC2 Waz
 
 Gambar 4.30. Konfigurasi Active Response dan integrasi n8n pada Wazuh Manager.
 
-Blok `<command>` mendaftarkan skrip `saladinshop-ip-control.py` dengan `<timeout_allowed>yes</timeout_allowed>`, yang berarti skrip dapat dipanggil ulang untuk membatalkan tindakannya. Blok `<active-response>` menghubungkan skrip tersebut dengan sembilan rule pemicu, yaitu 110100, 110110, 110401, 110411, 110420, 110421, 110501, 110524, dan 110603. Nilai `<location>local</location>` membuat skrip dijalankan oleh agent yang mengirim kejadian, yaitu agent pada EC2 aplikasi. Skrip tersebut menulis `deny IP;` ke daftar blokir Nginx sesuai peran pelaksana pada Tabel 3.6. Nilai `<timeout>1800</timeout>` membuat Wazuh memanggil skrip kembali setelah 1.800 detik untuk menghapus IP dari daftar blokir, sehingga blokir berakhir otomatis setelah 30 menit sesuai Subbab 3.2.3. Rule S02, S06, S09, S10, dan rule pemakaian ulang voucher pada S07 tidak dimasukkan ke blok ini karena tidak memerlukan blokir IP. [isi: cocokkan daftar rule dan nilai timeout dengan tangkapan layar.]
+Blok `<command>` mendaftarkan skrip `saladinshop-ip-control.py` dengan `<timeout_allowed>yes</timeout_allowed>`, yang berarti skrip dapat dipanggil ulang untuk membatalkan tindakannya. Blok `<active-response>` menghubungkan skrip tersebut dengan sembilan rule pemicu, yaitu 110100, 110301, 110303, 110400, 110401, 110501, 110702, 110800, dan 111102. Nilai `<location>local</location>` membuat skrip dijalankan oleh agent yang mengirim kejadian, yaitu agent pada EC2 aplikasi. Skrip tersebut menulis `deny IP;` ke daftar blokir Nginx sesuai peran pelaksana pada Tabel 3.6. Nilai `<timeout>1800</timeout>` membuat Wazuh memanggil skrip kembali setelah 1.800 detik untuk menghapus IP dari daftar blokir, sehingga blokir berakhir otomatis setelah 30 menit sesuai Subbab 3.2.3. Rule S02, S06, S09, S10, dan rule pemakaian ulang voucher pada S07 tidak dimasukkan ke blok ini karena tidak memerlukan blokir IP. [isi: cocokkan daftar rule dan nilai timeout dengan tangkapan layar.]
 
-Blok `<integration>` bernama custom-n8n mengirim alert berformat JSON ke *webhook* n8n melalui jaringan Tailscale. Daftar `<rule_id>` pada blok ini menentukan rule yang dikirim ke n8n. Daftar tersebut berisi rule serangan, rule pola berulang, dan rule 120000 yang membawa hasil tindakan agent. Rule kejadian tunggal, seperti 110500, 110510, dan 110520, sengaja tidak dimasukkan agar administrator tidak menerima terlalu banyak pesan. Rule tersebut tetap tercatat dan dapat dilihat pada Wazuh Dashboard. Alamat *webhook* dan kunci API disamarkan pada gambar.
+Blok `<integration>` bernama custom-n8n mengirim alert berformat JSON ke *webhook* n8n melalui jaringan Tailscale. Daftar `<rule_id>` pada blok ini menentukan rule yang dikirim ke n8n. Daftar tersebut berisi rule serangan, rule pola berulang, dan rule 120000 yang membawa hasil tindakan agent. Rule kejadian tunggal, seperti 110500, 110600, dan 110700, sengaja tidak dimasukkan agar administrator tidak menerima terlalu banyak pesan. Rule tersebut tetap tercatat dan dapat dilihat pada Wazuh Dashboard. Alamat *webhook* dan kunci API disamarkan pada gambar.
 
 ## 4.3 Hasil Implementasi Notifikasi dan Pengendalian IP
 
@@ -1124,7 +1124,7 @@ Gambar 4.48. Halaman Laporan Efektivitas.
 
 ## 4.5 Hasil Pemeriksaan Kesiapan dan Uji Pendahuluan
 
-Sebelum pengujian resmi, sistem diperiksa melalui uji pendahuluan. Pada 20 September 2026, percobaan *brute force* menghasilkan alert 110401. Log Active Response mencatat status *blocked* pada pukul 09.22.15 UTC oleh `wazuh:auto`, lalu status *unblocked* pada pukul 09.24.16 UTC oleh `wazuh:auto-expire`. Selisih kedua catatan sekitar 121 detik, sesuai dengan *timeout* 120 detik yang dipakai pada konfigurasi pengembangan saat itu. Hasil ini menunjukkan bahwa siklus blokir dan buka blokir otomatis berjalan dari awal sampai akhir.
+Sebelum pengujian resmi, sistem diperiksa melalui uji pendahuluan. [isi: hasil uji pendahuluan siklus blokir dan buka blokir otomatis, yaitu tanggal, rule yang terpicu, serta waktu status *blocked* dan *unblocked* pada log Active Response.]
 
 Pada 27 September 2026, agent gagal membuka blokir otomatis karena layanan Nginx sedang tidak aktif ketika perintah buka blokir dijalankan. Blokir tersebut kemudian dibuka secara manual pada 30 September. Kejadian ini menunjukkan bahwa waktu kedaluwarsa yang tampil di dasbor hanyalah jadwal, sehingga keberhasilan pemulihan harus dibuktikan dari log tindakan dan akses sesudahnya.
 
@@ -1184,7 +1184,7 @@ Tabel 4.7. Hasil varian pergantian identitas pada S01.
 | Percobaan | IP | Cookie perangkat | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|---|---|
 | Browser sama tanpa VPN | IP-A | Sama | 403 oleh Nginx | [isi] |
-| Browser sama dengan VPN | IP-B | Sama | 403 oleh *middleware*; rule 110603 | [isi] |
+| Browser sama dengan VPN | IP-B | Sama | 403 oleh *middleware*; rule 111102 | [isi] |
 | Browser lain dengan VPN | IP-B | Baru | Lolos (batasan) | [isi] |
 | Browser lain tanpa VPN | IP-A | Baru | 403 oleh Nginx | [isi] |
 
@@ -1242,12 +1242,12 @@ Tabel 4.10. Hasil pengujian S03.
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
 | Kegagalan ke-1 sampai ke-4 | Login gagal; belum ada blokir | [isi] |
-| Kegagalan ke-5 | Kejadian `user_bruteforce_attempt`; rule 110401 (admin: 110411) | [isi] |
+| Kegagalan ke-5 | Kejadian `user_bruteforce_attempt`; rule 110301 (admin: 110303) | [isi] |
 | Akses penguji berikutnya | Ditolak 403 oleh Nginx | [isi] |
 | Pemilik akun dari jaringan lain | Tetap dapat login | [isi] |
 | Setelah 30 menit | Blokir berakhir otomatis | [isi] |
 
-[Sisipkan tangkapan layar: (a) kejadian di Security Events, (b) alert 110401, (c) log Active Response *blocked* dan *unblocked*.]
+[Sisipkan tangkapan layar: (a) kejadian di Security Events, (b) alert 110301, (c) log Active Response *blocked* dan *unblocked*.]
 
 Gambar 4.51. Bukti deteksi dan respons S03.
 
@@ -1261,19 +1261,19 @@ Gambar 4.51. Bukti deteksi dan respons S03.
 
 **Pelaksanaan.** Penguji mencoba login ke lima akun sintetis berbeda dari satu IP dalam waktu kurang dari 15 menit. Sebagai kontrol normal, satu pengguna salah memasukkan kata sandi pada akunnya sendiri.
 
-**Hasil.** Pada uji pendahuluan 20 September 2026, aplikasi mencatat kejadian `credential_stuffing_attempt` dengan keterangan lima akun berbeda dalam 10 menit dan respons 429. Hasil pengujian resmi ditunjukkan pada Tabel 4.11 dan Gambar 4.52.
+**Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.11 dan Gambar 4.52.
 
 Tabel 4.11. Hasil pengujian S04.
 
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
 | Akun ke-1 sampai ke-4 | Login gagal; belum ada blokir | [isi] |
-| Akun ke-5 | Kejadian `credential_stuffing_attempt`; rule 110420 | [isi] |
+| Akun ke-5 | Kejadian `credential_stuffing_attempt`; rule 110400 | [isi] |
 | Login dengan kata sandi benar dari IP yang sama | Ditolak 429 | [isi] |
 | Akses penguji berikutnya | Ditolak 403 oleh Nginx | [isi] |
 | Kontrol satu akun | Tidak dianggap *credential stuffing* | [isi] |
 
-[Sisipkan tangkapan layar: (a) kejadian dengan jumlah akun berbeda, (b) alert 110420, (c) pesan Telegram.]
+[Sisipkan tangkapan layar: (a) kejadian dengan jumlah akun berbeda, (b) alert 110400, (c) pesan Telegram.]
 
 Gambar 4.52. Bukti deteksi dan respons S04.
 
@@ -1320,12 +1320,12 @@ Tabel 4.13. Hasil pengujian S06.
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
 | Pesanan ke-1 sampai ke-3 | Berhasil dibuat | [isi] |
-| Pesanan ke-4 | Ditolak 429 dengan pesan yang jelas; rule 110510 | [isi] |
-| Penolakan ke-3 dalam 10 menit | Rule 110511; Telegram | [isi] |
-| *Checkout* tanpa Turnstile | Ditolak 400; rule 110512 | [isi] |
+| Pesanan ke-4 | Ditolak 429 dengan pesan yang jelas; rule 110600 | [isi] |
+| Penolakan ke-3 dalam 10 menit | Rule 110601; Telegram | [isi] |
+| *Checkout* tanpa Turnstile | Ditolak 400; rule 110602 | [isi] |
 | Jumlah pesanan belum dibayar | Tetap 3 | [isi] |
 
-[Sisipkan tangkapan layar: (a) pesan penolakan di layar pelanggan, (b) daftar pesanan, (c) pesan Telegram 110511.]
+[Sisipkan tangkapan layar: (a) pesan penolakan di layar pelanggan, (b) daftar pesanan, (c) pesan Telegram 110601.]
 
 Gambar 4.54. Bukti pengendalian S06.
 
@@ -1346,8 +1346,8 @@ Tabel 4.14. Hasil pengujian S07.
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
 | Pemakaian pertama | Diskon diterapkan sesuai syarat | [isi] |
-| Pemakaian kedua oleh akun yang sama | Ditolak 400; rule 110521; Telegram | [isi] |
-| Kolom harga diubah pada permintaan *checkout* | Ditolak; rule 110524; Telegram | [isi] |
+| Pemakaian kedua oleh akun yang sama | Ditolak 400; rule 110701; Telegram | [isi] |
+| Kolom harga diubah pada permintaan *checkout* | Ditolak; rule 110702; Telegram | [isi] |
 | Akses penguji setelah manipulasi harga | 403 oleh Nginx selama 30 menit, lalu pulih otomatis | [isi] |
 | Dua *checkout* bersamaan | Hanya satu yang berhasil | [isi] |
 | Jumlah pemakaian voucher | Bertambah satu | [isi] |
@@ -1372,13 +1372,13 @@ Tabel 4.15. Hasil pengujian S08.
 
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
-| Penanda skrip biasa | Ditolak 400; rule 110110 | [isi] |
+| Penanda skrip biasa | Ditolak 400; rule 110800 | [isi] |
 | Penanda skrip ter-*encode* | Di-*decode* lalu ditolak 400 | [isi] |
 | Akses penguji berikutnya | Ditolak 403 oleh Nginx | [isi] |
 | Browser sama dengan VPN | Ditolak 403 oleh *middleware* | [isi] |
 | Kontrol teks biasa | Tampil normal; tidak ada alert | [isi] |
 
-[Sisipkan tangkapan layar: (a) respons 400, (b) alert 110110, (c) halaman yang menampilkan teks sebagai teks biasa.]
+[Sisipkan tangkapan layar: (a) respons 400, (b) alert 110800, (c) halaman yang menampilkan teks sebagai teks biasa.]
 
 Gambar 4.56. Bukti deteksi dan respons S08.
 
@@ -1398,13 +1398,13 @@ Tabel 4.16. Hasil pengujian S09.
 
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
-| Tanda tangan salah | Ditolak 403; rule 110530; status pesanan tetap | [isi] |
-| Nominal berbeda | Ditolak 400; rule 110531; status pesanan tetap | [isi] |
+| Tanda tangan salah | Ditolak 403; rule 110900; status pesanan tetap | [isi] |
+| Nominal berbeda | Ditolak 400; rule 110901; status pesanan tetap | [isi] |
 | Pembayaran sah | Status lunas; produk terkirim satu kali | [isi] |
 | Pemberitahuan sah dikirim ulang | Produk tidak terkirim dua kali | [isi] |
 | IP pengirim | Tidak diblokir | [isi] |
 
-[Sisipkan tangkapan layar: (a) respons penolakan, (b) status pesanan sebelum dan sesudah, (c) alert 110530 atau 110531.]
+[Sisipkan tangkapan layar: (a) respons penolakan, (b) status pesanan sebelum dan sesudah, (c) alert 110900 atau 110901.]
 
 Gambar 4.57. Bukti pengendalian S09.
 
@@ -1435,7 +1435,7 @@ Tabel 4.17. Hasil pengujian S10.
 
 Gambar 4.58. Bukti pengujian S10.
 
-**Rekap ulangan.** [isi: jumlah permintaan sampai pembatas laju aktif dan hasil rule 110541 atau 110543.]
+**Rekap ulangan.** [isi: jumlah permintaan sampai pembatas laju aktif dan hasil rule 111001 atau 111003.]
 
 **Pembahasan.** Keberadaan akun dapat bocor melalui tiga jalan, yaitu isi pesan, kode status, dan waktu respons. Sebelum perbaikan (Tabel 4.5 nomor 10 dan 11), halaman pendaftaran menjawab "Email sudah terdaftar" dan fitur lupa kata sandi menjawab lebih lambat untuk email terdaftar. Setelah perbaikan, ketiga fitur memberi pesan yang sama dan menunggu minimal 900 milidetik ditambah waktu acak 0–200 milidetik. Pemilik akun tetap diberi tahu melalui email apabila emailnya dipakai untuk mendaftar. [isi: apakah median waktu kedua kelompok email berbeda dan seberapa besar.]
 
