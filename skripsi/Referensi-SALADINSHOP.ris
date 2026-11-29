@@ -1,0 +1,166 @@
+TY  - RPRT
+ID  - SAL-01
+AU  - Verizon Business
+TI  - 2025 Data Breach Investigations Report
+PY  - 2025
+UR  - https://www.verizon.com/business/resources/T5ea/reports/2025-dbir-data-breach-investigations-report.pdf
+PB  - Verizon Business
+ER  -
+
+TY  - RPRT
+ID  - SAL-02
+AU  - Verizon Business
+TI  - 2026 Data Breach Investigations Report
+PY  - 2026
+UR  - https://www.verizon.com/business/resources/Tb2/reports/2026-dbir-data-breach-investigations-report.pdf
+PB  - Verizon Business
+ER  -
+
+TY  - RPRT
+ID  - SAL-03
+AU  - Merchant Risk Council
+AU  - Visa Acceptance Solutions
+AU  - Verifi
+TI  - 2025 Global eCommerce Payments and Fraud Report
+PY  - 2025
+UR  - https://merchantriskcouncil.org/learning/mrc-exclusive-reports/global-payments-and-fraud-report/2025-global-payments-and-fraud-report
+PB  - Merchant Risk Council
+ER  -
+
+TY  - JOUR
+ID  - SAL-04
+AU  - Farrel, Farhan Ibnu
+AU  - Mardianto, Is
+AU  - Qamar, Adrian Sjamsul
+TI  - Implementation of Security Information & Event Management (SIEM) Wazuh with Active Response and Telegram Notification for Mitigating Brute Force Attacks on the GT-I2TI Usakti Information System
+PY  - 2024
+JO  - Intelmatics
+VL  - 4
+IS  - 1
+SP  - 1
+EP  - 7
+DO  - 10.25105/itm.v4i1.18529
+UR  - https://doi.org/10.25105/itm.v4i1.18529
+ER  -
+
+TY  - RPRT
+ID  - SAL-05
+AU  - Nelson, Alexander
+AU  - Rekhi, Sanjay
+AU  - Souppaya, Murugiah
+AU  - Scarfone, Karen
+TI  - Incident Response Recommendations and Considerations for Cybersecurity Risk Management: A CSF 2.0 Community Profile
+PY  - 2025
+DO  - 10.6028/NIST.SP.800-61r3
+UR  - https://doi.org/10.6028/NIST.SP.800-61r3
+PB  - National Institute of Standards and Technology
+M1  - NIST SP 800-61 Rev. 3
+ER  -
+
+TY  - JOUR
+ID  - SAL-06
+AU  - Adnyana, I Gede
+AU  - Hartawan, I Nyoman Buda
+AU  - Arnawan, I Nyoman
+AU  - Aditya, Mahesa Rama
+TI  - SOC Implementation for Cybersecurity Incident Handling Optimization
+PY  - 2026
+JO  - Jurnal Krisnadana
+VL  - 5
+IS  - 3
+SP  - 689
+EP  - 699
+DO  - 10.58982/kjvrk872
+UR  - https://doi.org/10.58982/kjvrk872
+ER  -
+
+TY  - ELEC
+ID  - SAL-07
+AU  - OWASP Foundation
+TI  - API1:2023 Broken Object Level Authorization
+PY  - 2023
+UR  - https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/
+ER  -
+
+TY  - RPRT
+ID  - SAL-08
+AU  - Temoshok, David
+AU  - Fenton, James
+AU  - Choong, Yee-Yin
+AU  - Lefkovitz, Naomi
+AU  - Regenscheid, Andrew
+AU  - Galluzzo, Ryan
+AU  - Richer, Justin
+TI  - Digital Identity Guidelines: Authentication and Authenticator Management
+PY  - 2025
+DO  - 10.6028/NIST.SP.800-63B-4
+UR  - https://doi.org/10.6028/NIST.SP.800-63B-4
+PB  - National Institute of Standards and Technology
+M1  - NIST SP 800-63B-4
+ER  -
+
+TY  - STAND
+ID  - SAL-09
+AU  - PCI Security Standards Council
+TI  - Payment Card Industry Data Security Standard: Requirements and Testing Procedures
+PY  - 2024
+UR  - https://www.pcisecuritystandards.org/document_library/?class=pcidss&doc=pci_dss
+ET  - 4.0.1
+PB  - PCI Security Standards Council
+ER  -
+
+TY  - CONF
+ID  - SAL-10
+AU  - Suryantoro, Tri
+AU  - Purnomosidi D.P., Bambang
+AU  - Andriyani, Widyastuti
+TI  - The Analysis of Attacks Against Port 80 Webserver with SIEM Wazuh Using Detection and OSCAR Methods
+PY  - 2022
+T2  - 2022 5th International Seminar on Research of Information Technology and Intelligent Systems (ISRITI)
+SP  - 1
+EP  - 6
+DO  - 10.1109/ISRITI56927.2022.10052950
+UR  - https://doi.org/10.1109/ISRITI56927.2022.10052950
+CY  - Yogyakarta, Indonesia
+PB  - IEEE
+ER  -
+
+TY  - THES
+ID  - SAL-11
+AU  - Setiawan
+TI  - Implementasi Deteksi Anomali dan Respon Aktif Menggunakan Wazuh SIEM untuk Pencegahan Serangan Siber Berdasarkan Access Log pada Web Server Apache
+PY  - 2024
+UR  - https://digilib.uin-suka.ac.id/id/eprint/68096/
+M3  - Skripsi S-1
+PB  - UIN Sunan Kalijaga
+CY  - Yogyakarta
+ER  -
+
+TY  - JOUR
+ID  - SAL-12
+AU  - Paramaputra, Arya Pandya
+AU  - Suranegara, Galura Muhammad
+AU  - Setyowati, Endah
+TI  - Mitigation of Multi Target Denial of Service (DoS) Attacks Using Wazuh Active Response
+PY  - 2025
+JO  - Journal of Computer Networks, Architecture and High Performance Computing
+VL  - 7
+IS  - 2
+SP  - 483
+EP  - 493
+DO  - 10.47709/cnahpc.v7i2.5755
+UR  - https://doi.org/10.47709/cnahpc.v7i2.5755
+ER  -
+
+TY  - JOUR
+ID  - SAL-13
+AU  - Winkler, Aidan M.
+AU  - Sharma, Prinkle
+TI  - Proactive threat detection in enterprise systems using Wazuh: A MITRE ATT&CK Evaluation
+PY  - 2025
+JO  - Computers & Security
+VL  - 159
+SP  - 104702
+DO  - 10.1016/j.cose.2025.104702
+UR  - https://doi.org/10.1016/j.cose.2025.104702
+ER  -

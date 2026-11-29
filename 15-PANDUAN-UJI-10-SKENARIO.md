@@ -12,6 +12,8 @@ Tiap skenario ditulis dengan urutan yang sama, supaya Anda bisa **menjelaskan, b
 
 Konsep besar yang dipakai semua skenario (siapa yang memblokir, identitas penyerang dan VPN, alasan 30 menit, 7 lapisan OSI, alasan memilih teknologi) ada di `22-BAHAN-BAB-3-KONSEP-SISTEM.md`. Versi lisannya ada di `23-LATIHAN-TANYA-JAWAB-BIMBINGAN-BAB-3.md`.
 
+Jika baru pertama kali membuka DevTools, mulai dari [Lampiran C](#lampiran-c--memeriksa-cookie-di-browser-untuk-demo-dan-penjelasan). Untuk menghubungkan bukti browser ke log EC2 dan dashboard, lanjut ke [Lampiran D](#lampiran-d--prosedur-bukti-identitas-ip-cookie-dan-log-server). Cara menjelaskan tabel OSI ada di [awal Bagian 4](#peta-7-lapisan-untuk-10-skenario).
+
 > **Catatan S02:** S02 di bawah adalah **pemindaian jalur sensitif**, usulan pengganti dari "web defacement/FIM" dan **menunggu persetujuan dosen**. Jika tidak disetujui, kembali ke versi FIM di **Lampiran A**.
 
 ---
@@ -38,7 +40,7 @@ Konsep besar yang dipakai semua skenario (siapa yang memblokir, identitas penyer
 
 ### Mengapa VPN di Chrome yang sama tetap terblokir
 
-VPN hanya mengganti **IP**. Cookie `sv_did` tersimpan di dalam **browser**, bukan di jaringan, jadi tetap terkirim. Server mengenali perangkat yang sama dan menolaknya (403 dari middleware). Kalau penyerang pindah ke browser lain atau incognito tanpa login, cookie-nya baru dan ia lolos. Itu batasan yang ditulis jujur. Jika ia login dengan akun yang sama, ban akun tetap berlaku.
+Perubahan jalur jaringan bisa mengubah **IP yang terlihat server**. Selama profil browser dan situsnya sama serta cookie `sv_did` masih sah, aplikasi tetap bisa mengenali profil tersebut. Ban profil yang masih aktif bisa menghasilkan 403 dari middleware. Profil browser lain punya penyimpanan cookie sendiri. Jika akun yang sama sedang dibatasi, aplikasi memeriksa ban akun secara terpisah. Lihat Lampiran C untuk bukti cookie, lalu Lampiran D untuk bukti bahwa server benar-benar memakai identitas itu saat menolak akses.
 
 ---
 
@@ -265,7 +267,16 @@ sudo grep -F 'saladinshop-ip-control' /var/ossec/etc/shared/ar.conf
 
 ### 2.5 n8n (homelab)
 
-- **Workflow pertama** (Webhook → Edit Fields → Switch → Telegram): tambahkan satu output Switch per rule baru, lalu sambungkan ke **Send a text message**. Nama output yang disarankan: `110110 — XSS Attempt`, `110131 — Repeated Path Scan`, `110511 — Repeated Checkout Limit`, `110513 — Repeated Bot Orders`, `110521 — Voucher Reuse`, `110524 — Price Tampering`, `110530 — Fake Payment Webhook`, `110531 — Payment Amount Mismatch`, `110541 — Reset Flood`, `110543 — Repeated Existing-Email Registration`, `110603 — Banned Device Returned`.
+- **Workflow pertama** (Webhook → Edit Fields → Switch → Telegram/Sync). **Cara yang disarankan: Switch cukup 1 rule + fallback**, karena pemilihan rule mana yang dikirim sudah dilakukan Wazuh di blok `<integration>` (langkah 2 di atas). Dengan begitu daftar rule tidak perlu dirawat di dua tempat.
+  1. Buka node **Switch** → mode **Rules**. Hapus semua rule lama, sisakan **satu rule**: `{{ $json.rule_id }}` **is equal to** `120000`, beri nama output `Hasil tindakan`. Sambungkan ke **Sync IP Response to Dashboard**.
+  2. Di **Options** → **Fallback Output** → pilih **Extra Output**, beri nama `Alert`. Sambungkan ke **Send a text message**.
+  3. **Publish** ulang workflow.
+  4. Pastikan `<rule_id>` di blok integrasi custom-n8n pada EC2 Wazuh berisi **semua** rule yang boleh mengirim Telegram, ditambah 120000:
+     `110100,110110,110131,110200,110201,110401,110411,110420,110421,110501,110511,110513,110521,110524,110530,110531,110541,110543,110601,110602,110603,110604,120000`.
+     Rule kejadian tunggal (110130, 110500, 110510, 110512, 110520, 110540, 110542) sengaja **tidak** dimasukkan.
+  5. Uji: kirim satu SQLi → harus masuk Telegram; lakukan satu unblock dari dashboard → eksekusi harus lewat output `Hasil tindakan`.
+
+  Kalau tetap ingin satu output per rule, nama output yang disarankan: `110110 — XSS Attempt`, `110131 — Repeated Path Scan`, `110511 — Repeated Checkout Limit`, `110513 — Repeated Bot Orders`, `110521 — Voucher Reuse`, `110524 — Price Tampering`, `110530 — Fake Payment Webhook`, `110531 — Payment Amount Mismatch`, `110541 — Reset Flood`, `110543 — Repeated Existing-Email Registration`, `110603 — Banned Device Returned`. Output lama yang tidak lagi punya rule (misalnya *Voucher Race* dan *Voucher Guess*) dihapus.
 - **Workflow kedua** (kontrol IP dari dashboard): node `HTTP Request1` memakai `"command": "!saladinshop-ip-control.py"`.
 
 ---
@@ -289,7 +300,19 @@ Metrik yang dihitung: detection rate, false positive, waktu deteksi (serangan �
 
 ### Peta 7 lapisan untuk 10 skenario
 
-● = lapisan utama tempat serangan atau pertahanan bekerja, ○ = pendukung, — = tidak terlibat.
+**OSI adalah peta untuk menjelaskan bagian komunikasi yang sedang kita periksa.** Satu permintaan web dapat melibatkan beberapa bagian sekaligus. Misalnya, IP menjelaskan asal dan tujuan jaringan, TCP 443 menunjukkan jalur ke layanan HTTPS, dan respons 404 pada detail pesanan menunjukkan keputusan aplikasi soal hak akses. Ketiganya menjawab pertanyaan berbeda. Acuan nama lapisan: [ITU-T X.200](https://www.itu.int/rec/t-rec-x.200-199407-i).
+
+| Layer | Cara mengingat | Di sistem kita diperiksa dengan apa? | Parameter dan bukti yang ditunjukkan |
+|---|---|---|---|
+| **1 · Physical (Fisik)** | Bagaimana sinyal dikirim secara fisik? | Kabel, perangkat fisik, dan radio berada di bawah lingkungan penyedia infrastruktur atau jaringan penguji. Di luar cakupan eksperimen ini. | Tulis “di luar cakupan”. |
+| **2 · Data Link** | Bagaimana data berpindah dalam satu jaringan lokal? | Contohnya pengiriman frame Ethernet dan alamat MAC pada jaringan lokal. Pengujian SALADINSHOP berfokus pada aplikasi dan layanan AWS. | Tulis “di luar cakupan”. Aplikasi tidak memakai MAC pengunjung sebagai identitas. |
+| **3 · Network (Jaringan)** | Dari IP mana dan menuju IP mana? | Diagram VPC/Tailscale, IP yang terlihat server, log Active Response, dan riwayat IP Response. | Sumber/tujuan, IP awal dan IP yang tercatat kemudian, status deny, waktu mulai dan selesai. Nginx adalah reverse proxy yang memakai **alamat IP** sebagai dasar penolakan HTTP. |
+| **4 · Transport** | Layanan mana yang dituju dan lewat port berapa? | Tab inbound/outbound Security Group dan status koneksi layanan yang diizinkan. | TCP **443** untuk HTTPS, **5432** untuk RDS, **1514** untuk komunikasi agent Wazuh, dan **1515** untuk pendaftaran agent melalui Manager. Catat sumber, tujuan, serta apakah koneksi yang diperlukan berhasil. Ini pemeriksaan konfigurasi lintas skenario. |
+| **5 · Session (Sesi)** | Bagaimana aplikasi mengaitkan kunjungan atau request berikutnya dengan profil dan akun? | DevTools → Application, middleware, pemeriksaan sesi, dan **Device & Akun Ban**. | Keberadaan cookie `sv_did`, `device_ref`, sesi sah, ID akun uji, dan masa berlaku penalti. Cookie dan sesi login merupakan mekanisme aplikasi yang dipetakan secara konseptual ke fungsi sesi OSI. |
+| **6 · Presentation (Presentasi)** | Bagaimana data dibaca dan direpresentasikan? | Pemeriksa format atau encoding di Next.js dan validasi data webhook pembayaran. | Contohnya bentuk data yang diterima dan hasil validasi, seperti URL terenkode (S08) atau data webhook dan hasil pemeriksaan tanda tangan (S09). Pemeriksaan tersebut berjalan pada aplikasi dan dipetakan secara konseptual di sini. |
+| **7 · Application (Aplikasi)** | Tindakan apa yang diminta dan apakah aturan bisnis mengizinkannya? | Chrome → Network, aturan Next.js/Prisma, event aplikasi, Wazuh, dan notifikasi yang relevan. | Endpoint, status HTTP, data yang boleh tampil, `request_id`, `rule.id`, dan keputusan sesuai skenario. FIM untuk perubahan file adalah kontrol host pendukung jika S02 memakai varian FIM. |
+
+**Cara membaca matriks di bawah:** ● = bagian utama yang diperiksa, ○ = bagian pendukung, — = tidak dinilai pada skenario tersebut. Kolom dapat berisi beberapa tanda dalam satu baris karena skenario bisa punya pencegahan di aplikasi dan respons berdasarkan IP. Tanda — pada layer 4 berarti port diperiksa terpisah sebagai prasyarat lingkungan.
 
 | Skenario | 7 App | 6 Pres | 5 Sess | 4 Trans | 3 Net | 2–1 |
 |---|---|---|---|---|---|---|
@@ -304,12 +327,9 @@ Metrik yang dihitung: detection rate, false positive, waktu deteksi (serangan �
 | S09 Webhook | ● | ● | — | — | — | — |
 | S10 Enumeration | ● | ○ | ○ | — | ○ | — |
 
-**Catatan cara membaca:**
-- **Alat bersama di semua skenario** (tidak diulang di tiap tabel): Wazuh Agent (membaca log, TCP 1514), Wazuh Manager (mencocokkan rule), n8n, dan Telegram sebagai jalur deteksi dan notifikasi.
-- **Lapisan 4 (Transport)** bukan bagian skenario serangan. Ia diperiksa lewat konfigurasi AWS Security Group: 443 terbuka ke publik, 5432 (RDS) hanya dari Security Group aplikasi, 1514 hanya antar-EC2.
-- **Lapisan 2 dan 1** dikelola AWS (*shared responsibility model*), di luar cakupan.
-- **Blokir IP dicatat di lapisan 3** karena yang diblokir adalah identitas jaringan (alamat IP). Secara teknis Nginx menegakkannya di lapisan aplikasi (membaca IP lalu menolak request), jadi ini penyederhanaan pemetaan, bukan klaim bahwa Nginx bekerja sebagai firewall lapisan 3.
-- **Lapisan 5** mencakup cookie sesi login dan cookie perangkat (`sv_did`), yang dipakai untuk mengenali pengguna di antara request.
+**Contoh jawaban untuk dosen (S05 BOLA).** “Layer 4 membuka koneksi HTTPS agar browser bisa sampai ke layanan. Pada fungsi sesi (layer 5), aplikasi tahu akun mana yang sedang login. Pada layer 7, aplikasi mencocokkan ID akun itu dengan pemilik pesanan dan menolak jika tidak cocok. Saya memeriksa status 404, bahwa data pesanan tidak muncul, serta event akses ditolak. Jika kemudian ada tindakan blokir, saya periksa IP dan waktu berlakunya pada bagian jaringan. Nginx yang menegakkan penolakan HTTP berdasarkan IP.”
+
+**Kalau ditanya alat yang bertanggung jawab.** Sebutkan fungsi yang diukur. Browser menampilkan hasil request. Next.js memutuskan hak akses. Agent mengirim catatan. Wazuh Manager mencocokkan rule. n8n meneruskan notifikasi sesuai workflow. Pada skenario dengan respons IP, Active Response memperbarui deny list dan Nginx menerapkannya. Status HTTP, event, alert, dan tindakan masing-masing membutuhkan bukti sendiri.
 
 
 ### S01 — SQL Injection
@@ -1179,193 +1199,136 @@ sudo grep -F '/fim-test/doc-' /var/ossec/logs/alerts/alerts.json | tail -n 5
 
 ---
 
-## Lampiran B — Uji varian VPN (blokir perangkat dan akun)
+## Lampiran B — Cara menyiapkan pembanding untuk perubahan IP
 
-Dijalankan pada skenario yang memblokir (S01, S03, S04, S05, S08).
+Untuk presentasi, bedakan pertanyaan yang ingin dijawab. V1 (blokir IP) memeriksa apakah IP yang sudah diblokir ditolak. V2 (blokir IP ditambah profil/akun) memeriksa apakah aplikasi juga menolak profil browser atau akun yang sudah memiliki penalti aktif.
 
-1. Setelah terblokir, nyalakan VPN (IP berubah), tunggu ±15 detik.
-2. Buka halaman utama dengan **browser yang sama**. **Hasil:** **403** "Akses perangkat ini dibatasi sementara", event `banned_device_request`, alert **110603**. Dashboard **Device & Akun Ban** menandai "IP berubah, kemungkinan VPN".
-3. Dengan browser lain atau incognito tanpa login, penyerang lolos (cookie baru). Dengan login ke akun yang sama, ban akun berlaku (403 "Akun dibatasi sementara").
-4. Dibandingkan dengan **V1** (hanya blokir IP): penyerang yang ganti IP langsung kembali mengakses.
-
-Versi eksperimen: **V1** = blokir IP saja, **V2** = ditambah ban perangkat dan akun.
+Gunakan dua jenis bukti. Pertama, bandingkan cookie pada kunjungan normal ketika kondisi awal bersih. Kedua, pakai log eksperimen terdahulu atau lingkungan uji terkendali dengan penalti profil uji yang sudah disiapkan. Ikuti Lampiran C untuk Chrome dan Lampiran D untuk pencocokan bukti. Pada skenario yang hanya membatasi IP atau memberi alert, penalti profil bisa tidak ada. Catat lapis kontrol yang memang berlaku.
 
 ---
 
 ## Lampiran C — Memeriksa cookie di browser (untuk demo dan penjelasan)
 
-Cookie adalah bukti paling mudah untuk menjelaskan **kenapa VPN di browser yang sama tetap terblokir**. Tunjukkan langsung ke dosen.
+**Tujuan:** menunjukkan bahwa situs memberi profil browser ID sendiri. Ada tiga hal yang sering tertukar. **IP** adalah alamat jaringan yang dilihat server. **`sv_did`** adalah cookie identitas profil yang dibuat SALADINSHOP. **Cookie sesi** dipakai aplikasi untuk mengenali akun yang sedang login. Nama “Device” pada dashboard merujuk ke profil browser yang membawa cookie tersebut. Browser di komputer yang sama bisa punya penyimpanan cookie berbeda.
 
-### Cara membuka daftar cookie
+### C.1 Menemukan cookie `sv_did` di Chrome pada Windows
 
-| Browser | Langkah |
+1. Buka Chrome dengan profil uji, lalu buka halaman utama situs penelitian lewat HTTPS. Cukup kunjungan normal, tanpa login.
+2. Tekan **F12** atau **Ctrl+Shift+I**. Panel DevTools akan muncul di samping atau di bawah halaman.
+3. Buka tab **Application**. Kalau belum kelihatan, klik **»** di deretan tab untuk melihat tab lain.
+4. Di panel kiri, pada bagian **Storage**, buka **Cookies**, lalu pilih domain situs yang baru dibuka.
+5. Di tabel sebelah kanan, cari baris yang kolom **Name**-nya **`sv_did`**. Klik baris itu jika perlu melihat nilainya untuk perbandingan lokal.
+6. Ambil screenshot nama dan atribut cookie. **Sensor seluruh kolom Value dan panel Cookie Value** sebelum dimasukkan ke laporan. Jika ada baris cookie sesi, sensor nilainya juga.
+
+Jalur singkatnya **Chrome → F12 → Application → Storage → Cookies → pilih domain → cari `sv_did`**. [Dokumentasi Chrome DevTools — Cookies](https://developer.chrome.com/docs/devtools/application/cookies/)
+
+| Yang terlihat | Yang dijelaskan ke dosen |
 |---|---|
-| **Chrome / Edge** | Buka website, tekan **F12**, tab **Application**, menu kiri **Storage → Cookies**, pilih `https://saladinshop.duckdns.org` |
-| **Firefox** | Buka website, tekan **F12**, tab **Storage**, menu kiri **Cookies**, pilih domain website |
-| Cara cepat (Chrome) | Klik ikon gembok di sebelah alamat → **Cookies and site data** → **Manage on-device site data** |
+| **Name = `sv_did`** | Ini nama cookie yang dibuat aplikasi untuk profil browser. |
+| **Value** | Bentuknya `UUID.tanda_tangan`. UUID sebelum titik adalah ID acak. HMAC-SHA256 setelah titik memungkinkan server memeriksa keaslian ID. Pakai label lokal seperti A dan B saat mengajar atau membuat screenshot. |
+| **HttpOnly** | Browser membatasi akses JavaScript ke cookie ini. DevTools tetap bisa memperlihatkannya kepada operator browser. JavaScript biasa tidak dapat membacanya lewat `document.cookie`. |
+| **Secure** | Saat HTTPS dikenali oleh konfigurasi proxy/aplikasi, atribut ini membatasi pengiriman cookie ke koneksi aman. |
+| **SameSite = Lax** | Browser membatasi pengiriman cookie pada sebagian permintaan lintas situs. |
+| **Expires / Max-Age** | Kode menetapkan masa simpan cookie 30 hari. Masa berlaku **ban** tersimpan terpisah pada catatan penalti aplikasi. |
 
-### Kolom yang perlu dilihat
+Jika barisnya belum ada, periksa bahwa domain yang dipilih sama dengan alamat di browser, halaman utama berhasil dimuat, dan cookie situs diizinkan. Muat ulang sekali sambil DevTools terbuka. Jika masih tidak ada, cek apakah deployment menerbitkan cookie perangkat dan apakah kuncinya tersedia. Jangan menampilkan nilai kunci. [Kode cookie](src/lib/device-id.ts) · [Atribut cookie pada middleware](src/middleware.ts)
 
-| Kolom | Arti | Nilai yang diharapkan pada `sv_did` |
-|---|---|---|
-| **Name** | Nama cookie | `sv_did` (perangkat), `customer_session_token` (sesi login customer), `admin_session_token` (sesi admin) |
-| **Value** | Isi cookie | `UUID.tandatangan`, mis. `0e602530-ec94-….DniRtl…` |
-| **HttpOnly** | Tidak bisa dibaca JavaScript | Tercentang |
-| **Secure** | Hanya dikirim lewat HTTPS | Tercentang |
-| **SameSite** | Pembatas pengiriman lintas situs | `Lax` |
-| **Expires** | Masa berlaku | Sekitar 30 hari ke depan untuk `sv_did`; sekitar 7 hari untuk sesi login |
+### C.2 Memastikan cookie disertakan pada permintaan HTTP
 
-Sensor nilai cookie di screenshot untuk laporan. Cookie sesi (`customer_session_token`, `admin_session_token`) adalah kunci masuk akun, **jangan pernah dibagikan**.
+1. Dengan halaman yang sama terbuka, pindah ke tab **Network** dan muat ulang halaman.
+2. Pilih baris permintaan **Document** untuk situs sendiri. Abaikan permintaan foto, font, atau domain luar.
+3. Buka **Headers → General** untuk melihat **Request URL** dan **Status Code**. Untuk membuktikan cookie dikirim, lihat tab **Cookies → Request Cookies** atau **Headers → Request Headers → Cookie**, lalu cari nama `sv_did`.
+4. Catat status HTTP dan waktu. Jika terlihat `x-request-id` di **Response Headers**, simpan untuk pencocokan log. Jika DevTools menampilkan **Remote Address**, itu alamat tujuan yang dihubungi browser. IP sumber penguji diambil dari log layanan yang melihat permintaan tersebut.
+5. Screenshot cukup memperlihatkan nama cookie dan status. Sensor isi header `Cookie`, `Set-Cookie`, dan token. Hindari melampirkan ekspor Network mentah.
 
-### Demo 1: cookie perangkat tetap sama walaupun IP berubah
+Panel **Application** menunjukkan apa yang disimpan. Panel **Network** menunjukkan apa yang dikirim pada permintaan tertentu. [Dokumentasi Chrome DevTools — Network](https://developer.chrome.com/docs/devtools/network/reference/)
 
-1. Buka website di Chrome, lihat `sv_did`, **salin 8 karakter pertama** nilainya (hanya untuk perbandingan).
-2. Buka `https://ifconfig.me` di tab lain, catat IP (IP-A).
-3. Lakukan serangan yang memblokir (mis. S08 XSS). Muat ulang daftar cookie: `sv_did` **tidak berubah**.
-4. Nyalakan VPN, buka `https://ifconfig.me`: IP **berubah** (IP-B).
-5. Buka website lagi, periksa cookie: `sv_did` **masih sama**, dan website menjawab **403**.
+### C.3 Membandingkan profil dan alamat jaringan
 
-Kesimpulan yang bisa disebut: IP berubah, cookie tidak, dan server mengenali perangkat dari cookie.
+- **Pembanding profil.** Dalam kondisi uji normal, buka URL yang sama di Chrome dan di profil uji kedua atau Firefox. Di tiap profil, periksa cookie dengan DevTools masing-masing (Firefox memakai **Storage → Cookies**). Catat “A” dan “B” jika nilainya berbeda. Muat ulang di profil A untuk menunjukkan ID yang tetap. Browser bisa memiliki User-Agent berbeda, tetapi aplikasi mencatat User-Agent sebagai metadata.
+- **Pembanding IP.** Kalau penelitian punya dua jalur jaringan uji yang disetujui, gunakan kunjungan normal dari **profil Chrome dan URL yang sama** pada kedua kondisi. Bandingkan `sv_did` secara lokal dan cocokkan IP yang terlihat di log server pada waktu yang sesuai. Nyatakan perangkat stabil dan IP berubah hanya jika bukti keduanya ada. Uji ini menunjukkan cookie bertahan ketika IP berubah. Untuk membuktikan **penolakan oleh aplikasi**, lanjutkan dengan bukti penalti pada Lampiran D.
 
-### Demo 2: beda browser berarti beda cookie
-
-1. Di Chrome catat 8 karakter pertama `sv_did`.
-2. Buka website yang sama di Firefox atau di jendela incognito, lalu lihat cookie-nya: `sv_did` **berbeda**. Browser lain tidak membawa cookie Chrome.
-3. Dari browser lain itu (tanpa login), website bisa dibuka lagi, selama IP-nya tidak sedang diblokir. Itulah batasan yang ditulis jujur di skripsi.
-
-### Demo 3: menghapus cookie
-
-1. Di daftar cookie, klik kanan `sv_did` → **Delete**, lalu muat ulang halaman.
-2. Muncul `sv_did` **baru dengan nilai berbeda**. Perangkat dianggap baru, sehingga ban perangkat tidak berlaku lagi (kecuali IP-nya masih diblokir atau penyerang login ke akun yang sudah diban).
-
-### Demo 4: `HttpOnly` melindungi cookie dari JavaScript
-
-Di tab **Console** ketik `document.cookie` lalu Enter. `sv_did` dan cookie sesi **tidak muncul** di hasilnya, karena bertanda `HttpOnly`. Artinya, kalaupun ada celah XSS, skrip penyerang tidak bisa membaca cookie tersebut.
-
-### Memeriksa lewat terminal (Kali)
-
-```bash
-# Lihat cookie yang dikirim server (nilai jangan dibagikan)
-curl -sI https://saladinshop.duckdns.org/ | grep -i '^set-cookie'
-
-# Simpan dan pakai ulang cookie, meniru browser yang sama
-curl -s -c /tmp/jar.txt -o /dev/null https://saladinshop.duckdns.org/
-cat /tmp/jar.txt
-```
-
-Perhatikan baris `sv_did` di `jar.txt`. Tanpa `-b /tmp/jar.txt` pada permintaan berikutnya, `curl` dianggap perangkat baru setiap kali.
-
-### Hubungan dengan dashboard
-
-Halaman **Device & Akun Ban** menampilkan referensi 12 karakter (`subjectRef`), yaitu hash dari ID perangkat, **bukan** isi cookie, sehingga tidak bisa dicocokkan langsung dengan nilai di browser. Cocokkan lewat **waktu** kejadian dan **IP awal**.
+**Kalimat untuk dosen:** “Saya melihat cookie `sv_did` yang disimpan di Chrome dan membuktikan bahwa cookie itu dikirim lagi saat halaman dibuka. Profil lain punya penyimpanan sendiri. Jadi istilah *device ban* di penelitian saya merujuk pada identitas profil yang diterbitkan aplikasi.”
 
 ---
 
 ## Lampiran D — Prosedur bukti identitas (IP, cookie, dan log server)
 
-Tujuan: membuktikan dengan data bahwa server mengenali perangkat dari **cookie**, bukan dari IP, sehingga VPN di browser yang sama tetap terblokir sedangkan browser lain lolos.
+Tujuannya menghubungkan **cookie di Chrome → referensi perangkat di server → penolakan yang terlihat di dashboard**. Pakai data pengujian terdahulu yang tercatat, atau gunakan halaman biasa pada lingkungan uji dengan penalti aktif untuk profil penguji yang sudah disiapkan. Sediakan sesi admin terpisah untuk membaca dashboard.
 
-**Persiapan:** Chrome dan Firefox (atau jendela incognito), aplikasi VPN, akses SSH ke EC2 App. Tuliskan hasil di tabel pengamatan di akhir lampiran ini. **Jangan menampilkan nilai cookie penuh** di screenshot; cukup 8 karakter pertama.
+### D.1 Tentukan baris bukti yang akan dicocokkan
 
-### D.0 Cara membuka dan membaca cookie, langkah demi langkah
+1. Buat satu ID uji, misalnya `ID-BROWSER-01`, dan catat waktu pengamatan, domain, serta profil uji.
+2. Pada panel **Network**, catat status HTTP dari halaman milik aplikasi. Untuk penolakan ban profil, catat pesan **“Akses perangkat ini dibatasi sementara”** dan `request_id` dari body JSON bila tersedia. Buka **Response** pada request terpilih untuk melihat body. Jika ID dari header berbeda atau header tidak tersedia, utamakan ID pada body penolakan aplikasi untuk mencari event terkait.
+3. Cocokkan permintaan itu dengan log aplikasi, termasuk `device_ref`. Kalau hanya terlihat 403, periksa sumber penolakannya terlebih dulu. Nginx dan aplikasi sama-sama bisa menghasilkan 403.
 
-Cookie adalah catatan kecil yang disimpan **di dalam browser** untuk setiap website. Server memberi cookie itu, lalu browser mengirimnya kembali di setiap request. Cookie `sv_did` adalah "nomor identitas perangkat" yang diberikan server pada kunjungan pertama.
+### D.2 Opsional: hitung referensi cookie di Windows
 
-**Di Chrome atau Edge**
+Pakai langkah ini jika ingin membuktikan bahwa referensi server berasal dari cookie yang sedang terlihat di Chrome. Dari nilai cookie milik **profil uji sendiri**, ambil UUID lengkap **sebelum tanda titik**. Jalankan PowerShell di laptop Windows dan masukkan bagian tersebut ketika diminta. Simpan hasil referensi 12 karakter saja.
 
-1. Buka website di browser (alamat HTTPS biasa), tunggu halaman termuat.
-2. Tekan **F12** (atau klik kanan di halaman, pilih **Inspect**). Sebuah panel terbuka di samping atau di bawah halaman.
-3. Di deretan tab bagian atas panel (Elements, Console, Sources, Network, ...) klik **Application**. Jika tab itu tidak terlihat, klik tanda **»** di ujung kanan deretan tab.
-4. Di daftar sebelah kiri, cari bagian **Storage**, klik panah di sebelah **Cookies**, lalu klik alamat website (mis. `https://saladinshop.duckdns.org`).
-5. Muncul tabel berisi cookie. Cari baris yang kolom **Name**-nya `sv_did`.
-6. **Klik baris itu.** Di bagian bawah tabel muncul kotak **Cookie Value** yang menampilkan isi lengkapnya.
-7. Isinya berbentuk `UUID.tandatangan`, contoh `0e602530-ec94-402d-b583-511dbbef2475.DniRtlrcMm0Tz...`. **UUID adalah bagian sebelum tanda titik.** Salin bagian itu saja, dan catat 8 karakter pertamanya (mis. `0e602530`).
-8. Lihat juga kolom di sebelah kanan: **HttpOnly** (harus tercentang), **Secure** (tercentang), **SameSite** (`Lax`), dan **Expires** (sekitar 30 hari ke depan). Ambil screenshot tabelnya.
+```powershell
+$deviceUuid = (Read-Host 'UUID uji sebelum titik').Trim()
+$referenceInput = [Text.Encoding]::UTF8.GetBytes("ref:$deviceUuid")
+$referenceHasher = [Security.Cryptography.SHA256]::Create()
+$referenceHex = [BitConverter]::ToString($referenceHasher.ComputeHash($referenceInput)).Replace('-', '').ToLowerInvariant()
+$referenceHex.Substring(0, 12)
+$referenceHasher.Dispose()
+```
 
-**Di Firefox**
+Kode aplikasi memakai cara yang sama: ambil 12 karakter heksadesimal pertama dari SHA-256 atas teks `ref:` yang diikuti UUID. Referensi ini membantu menghubungkan bukti tanpa menyalin nilai cookie bertanda tangan ke laporan. [Fungsi `deviceReference`](src/lib/device-id.ts#L71)
 
-1. Buka website, tekan **F12**.
-2. Klik tab **Storage** (jika tidak terlihat, klik **»**).
-3. Di daftar kiri, buka **Cookies**, lalu klik alamat website.
-4. Cari baris `sv_did`, klik barisnya. Panel di sebelah kanan menampilkan **Value**. Salin UUID sebelum tanda titik.
+### D.3 Cari bukti penolakan di log EC2 App
 
-**Jika baris `sv_did` tidak ada:** muat ulang halaman (F5) sambil panel terbuka, dan pastikan website dibuka lewat HTTPS. Jika tetap tidak ada, cookie diblokir browser, atau server belum diberi kunci rahasia (`CUSTOMER_JWT_SECRET` atau `DEVICE_COOKIE_SECRET` kosong atau kurang dari 32 karakter).
-
-**Membandingkan cookie setelah ganti IP (VPN):**
-
-1. Biarkan panel DevTools tetap terbuka, nyalakan VPN, lalu muat ulang halaman (F5).
-2. Di tab Application, klik tombol **refresh** kecil di atas tabel cookie (Chrome tidak memperbarui tabel otomatis).
-3. Lihat lagi baris `sv_did`: nilainya **sama** dengan sebelumnya. Itulah bukti bahwa VPN hanya mengganti IP, bukan cookie.
-
-**Membandingkan dengan browser lain:** buka website yang sama di Firefox (atau jendela incognito Chrome), lalu baca cookie `sv_did` dengan langkah yang sama. Nilainya **berbeda** karena tiap browser punya tempat penyimpanan cookie sendiri.
-
-**Tes keamanan `HttpOnly`:** di tab **Console** ketik `document.cookie`, tekan Enter. `sv_did` **tidak muncul** di hasilnya karena cookie ber-HttpOnly tidak bisa dibaca JavaScript.
-
-**Catatan privasi:** untuk screenshot laporan, cukup perlihatkan 8 karakter pertama nilai cookie. Cookie sesi login (`customer_session_token`, `admin_session_token`) adalah kunci masuk akun, jangan ditampilkan.
-
-### D.1 Mencatat identitas sebelum serangan
-
-1. Buka `https://ifconfig.me` (tanpa VPN), catat **IP-A**.
-2. Buka website di **Chrome**. Tekan F12, tab **Application**, **Storage → Cookies**, pilih domain website.
-3. Pada baris `sv_did`, salin bagian **sebelum tanda titik** (itu UUID perangkat). Catat 8 karakter pertamanya sebagai **cookie-1**. Perhatikan juga kolom **HttpOnly**, **Secure**, dan **SameSite** (screenshot).
-4. Hitung referensi perangkat dari UUID itu, di terminal mana pun (untuk dicocokkan dengan log server nanti):
-
-   ```bash
-   UUID=tempel-uuid-lengkap-di-sini
-   printf 'ref:%s' "$UUID" | sha256sum | cut -c1-12
-   ```
-
-   Hasil 12 karakter ini disebut **device_ref**. Rumus yang sama dipakai server (SHA-256 dari `ref:` + ID perangkat, diambil 12 karakter heksadesimal pertama).
-
-### D.2 Serangan dan percobaan 1 sampai 4
-
-1. Jalankan serangan sampai penyerang terblokir (sesuai skenario).
-2. Jalankan percobaan 1 sampai 4 pada tabel di skenario. Untuk tiap percobaan catat: **IP** (ifconfig.me), **8 karakter cookie** (F12), dan **status** yang diterima. Untuk percobaan dengan browser lain, buka website di Firefox atau incognito lalu catat cookie barunya (**cookie-2**, nilainya akan berbeda).
-3. Screenshot DevTools (cookie) berdampingan dengan hasil halaman untuk tiap percobaan.
-
-### D.3 Bukti dari sisi server
-
-Di **EC2 App**:
+Di EC2 App, perintah baca di bawah menampilkan field yang diperlukan saja. Ia memfilter kejadian ban profil dan penolakan karena ban. Cocokkan **waktu**, `request_id`, dan `device_ref` dari baris yang relevan.
 
 ```bash
 cd ~/ecommerce-security
-grep -E '"event_type":"(sql_injection_attempt|xss_attempt|user_bruteforce_attempt|credential_stuffing_attempt|unauthorized_object_access_attempt|device_banned|banned_device_request)"' runtime-logs/security_events.log | tail -n 20 \
-  | python3 -c '
-import sys, json
-for line in sys.stdin:
-    e = json.loads(line)
-    print(e["created_at"], e["event_type"], e["ip_address"], e.get("device_ref", "-"))'
+sudo python3 - <<'PY'
+import json
+from collections import deque
+
+events = deque(maxlen=25)
+with open("runtime-logs/security_events.log", encoding="utf-8") as log:
+    for row in log:
+        try:
+            event = json.loads(row)
+        except ValueError:
+            continue
+        if event.get("event_type") in {"device_banned", "banned_device_request"}:
+            events.append(event)
+
+for event in events:
+    for key in ("created_at", "event_type", "ip_address", "device_ref", "request_id"):
+        print(f"{key}={event.get(key, '-')}", end="  ")
+    print()
+PY
 ```
 
-Yang dibaca:
-- Baris serangan (IP-A) dan baris `banned_device_request` (IP-B, dari percobaan 2) memiliki **device_ref yang sama**. Itu bukti server mengenali perangkat yang sama walaupun IP berbeda.
-- Percobaan 3 (browser lain) **tidak** menghasilkan `banned_device_request`, dan jika ada baris untuknya, `device_ref`-nya **berbeda**.
-- `device_ref` pada log harus **sama dengan hasil perhitungan D.1 langkah 4**. Itu menghubungkan cookie di browser dengan catatan di server.
+- **`device_banned`** menunjukkan aplikasi mencatat penalti profil. **`banned_device_request`** menunjukkan aplikasi menolak request karena menemukan penalti aktif. Cocokkan referensinya pada kedua baris. ID request masing-masing kejadian bisa berbeda.
+- **Referensi sama dan IP berbeda** pada kedua catatan mendukung kesimpulan bahwa server mengaitkan request dengan profil yang sama meskipun IP yang diamati berubah. Jika IP sama, bukti hanya menunjukkan ban profil untuk pengamatan itu.
+- Log penolakan profil punya jeda pencatatan per profil. Beberapa refresh bisa menambah hit di dashboard tanpa menghasilkan baris baru untuk setiap refresh. Jika catatan yang dibutuhkan belum ada atau request berhenti di Nginx, tandai bagian tersebut sebagai **belum terverifikasi** dan pakai bukti yang dapat dicocokkan. [Pemeriksaan pada middleware](src/middleware.ts#L148) · [Pencatatan security event](src/lib/security.ts#L165)
 
-### D.4 Bukti di dashboard
+### D.4 Cocokkan dengan dashboard admin
 
-Buka **Device & Akun Ban**. Kolom **Referensi** harus sama dengan `device_ref`. Kolom **IP Awal** berisi IP-A, dan **IP Terakhir Ditolak** berisi IP-B dengan keterangan "IP berubah, kemungkinan VPN".
+1. Buka **Device & Akun Ban**. Pada daftar aktif, cari baris jenis **Perangkat**.
+2. Cocokkan kolom **Referensi** dengan `device_ref` dari log. Kalau ban sudah berakhir, cek **Riwayat** dan gunakan log untuk menyusun urutan waktunya.
+3. Catat **IP Awal**, **IP Terakhir Ditolak**, dan **Sisa** saat ban aktif. Jika muncul teks **“IP berubah — kemungkinan VPN”**, dashboard melihat dua IP yang berbeda. Penyebab perubahan IP hanya diketahui dari kondisi eksperimen yang dicatat penguji.
+4. Buka **IP Response** untuk melihat tindakan terhadap alamat IP. **Device & Akun Ban** menyimpan penalti profil atau akun. Cocokkan waktu, IP, referensi, dan sumber 403 sebelum menjelaskan lapis mana yang menolak request.
 
-### D.5 Penjelasan sebab-akibatnya
+### D.5 Susun bukti untuk skripsi
 
-| Kenyataan | Akibat |
-|---|---|
-| Cookie `sv_did` disimpan di dalam browser dan dikirim di setiap request | Mengganti IP dengan VPN tidak menghapus cookie, sehingga server tetap mengenali perangkat yang sama |
-| Server memeriksa tanda tangan cookie dan mencari ban untuk ID itu di RDS | Perangkat yang diban ditolak dengan 403, dari IP mana pun |
-| Setiap browser (dan incognito) punya penyimpanan cookie sendiri | Browser lain tidak membawa cookie itu, sehingga dianggap perangkat baru |
-| IP-B belum pernah diblokir | Perangkat baru dari IP baru tidak dikenali sebagai penyerang, sehingga lolos |
-| Ban akun melekat pada akun, bukan pada browser atau IP | Jika penyerang login ke akun yang sama (S05), ia tetap ditolak |
+| Bukti | Yang dicatat | Klaim yang didukung |
+|---|---|---|
+| Gambar A. Chrome → Application | Nama `sv_did` dan atributnya. Nilai disensor. | Profil menyimpan cookie aplikasi. |
+| Gambar B. Chrome → Network | Nama cookie pada request, URL, status, dan ID request bila tersedia. | Browser mengirim cookie pada permintaan yang diamati. |
+| Gambar C. Log EC2 App | Waktu, jenis event, IP berlabel A/B, `device_ref`, dan `request_id`. | Aplikasi mengenali profil dan mencatat keputusan penolakan. |
+| Gambar D. Dashboard | Referensi, jenis penalti, IP awal/terakhir, dan durasi yang terlihat. | Admin bisa menelusuri status penalti yang sama. |
 
-**Batasan:** server tidak bisa melihat IP asli di balik VPN dan tidak memakai *browser fingerprinting*. Penyerang yang mengganti IP **dan** perangkat tanpa login tidak bisa dikenali sebagai orang yang sama. Jika ia menyerang lagi dari identitas barunya, serangannya terdeteksi dan diblokir lagi.
+| Test ID | Profil | IP yang dilihat server | Referensi perangkat | HTTP / request ID | Sumber penolakan | Bukti |
+|---|---|---|---|---|---|---|
+| `ID-BROWSER-01` | A | Isi dari log | Isi dari log | Isi hasil ukur | Isi dari log dan respons | Gambar A–D |
 
-### D.6 Tabel pengamatan (isi saat uji)
-
-| Percobaan | Browser | VPN | IP | Cookie (8 karakter) | device_ref | Status | Catatan |
-|---|---|---|---|---|---|---|---|
-| 1 | Chrome | tidak | IP-A | | | | |
-| 2 | Chrome (sama) | ya | IP-B | | | | |
-| 3 | Firefox/incognito | ya | IP-B | | | | |
-| 4 | Firefox/incognito | tidak | IP-A | | | | |
+**Kalimat untuk dosen:** “Cookie menunjukkan identitas profil, lalu `device_ref` menghubungkan profil itu ke log dan dashboard. Dalam hasil yang menunjukkan IP berbeda tetapi referensi sama, penolakan dari aplikasi mendukung kesimpulan bahwa ban tetap berlaku pada profil itu. Identitas orang atau perangkat fisik tidak dapat disimpulkan dari referensi ini.”
 
 ---
 
