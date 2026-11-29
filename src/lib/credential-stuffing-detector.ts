@@ -1,4 +1,7 @@
-const DETECTION_WINDOW_MS = 10 * 60 * 1000;
+// 15-minute observation window, the Windows security baseline value for
+// "Reset account lockout counter after". It stays shorter than the 30-minute
+// block, so a counter never outlives the penalty it leads to.
+const DETECTION_WINDOW_MS = 15 * 60 * 1000;
 const CREDENTIAL_STUFFING_ACCOUNT_THRESHOLD = 5;
 const ACCOUNT_TAKEOVER_IP_THRESHOLD = 5;
 const SUSPICIOUS_SUCCESS_THRESHOLD = 3;

@@ -14,7 +14,7 @@ Konsep besar yang dipakai semua skenario (siapa yang memblokir, identitas penyer
 
 Jika baru pertama kali membuka DevTools, mulai dari [Lampiran C](#lampiran-c--memeriksa-cookie-di-browser-untuk-demo-dan-penjelasan). Untuk menghubungkan bukti browser ke log EC2 dan dashboard, lanjut ke [Lampiran D](#lampiran-d--prosedur-bukti-identitas-ip-cookie-dan-log-server). Cara menjelaskan tabel OSI ada di [awal Bagian 4](#peta-7-lapisan-untuk-10-skenario).
 
-> **Catatan S02:** S02 di bawah adalah **pemindaian jalur sensitif**, usulan pengganti dari "web defacement/FIM" dan **menunggu persetujuan dosen**. Jika tidak disetujui, kembali ke versi FIM di **Lampiran A**.
+> **Catatan S02:** S02 adalah **web defacement oleh orang dalam** sesuai proposal. Pelakunya pengelola lain yang punya akses SSH sah ke EC2 App, dengan dua varian: tampilan toko diganti halaman judi online (V1) dan kunci Midtrans di `.env` diganti milik pelaku (V2). Skenario pemindaian jalur sensitif sudah **dihapus**.
 
 ---
 
@@ -35,7 +35,7 @@ Jika baru pertama kali membuka DevTools, mulai dari [Lampiran C](#lampiran-c--me
 (Jawaban lengkap dengan bukti rujukan dan cara menunjukkannya ada di **Lampiran E**.)
 
 - **Ada acuan standar:** PCI DSS v4.0.1 Req. 8.3.4 (hal. 189) menetapkan penguncian minimal 30 menit setelah paling banyak 10 percobaan gagal. Dipakai sebagai acuan praktik industri pembayaran, bukan kewajiban: Requirement 8 mengatur akun pengguna sistem dan menyatakan tidak berlaku untuk akun konsumen (hal. 175), dan data kartu ditangani Midtrans.
-- **Lebih lama dari jendela deteksi (10 menit)**, kalau tidak penyerang bisa kembali sebelum hitungannya habis.
+- **Lebih lama dari jendela deteksi (15 menit)**, kalau tidak penyerang bisa kembali sebelum hitungannya habis. Angka 15 menit diambil dari *Windows security baseline* (Microsoft, "Reset account lockout counter after"), yang juga mensyaratkan jendela hitung ≤ lama penguncian.
 - **Pulih sendiri**, jadi salah blokir tidak permanen. Blokir permanen hanya manual oleh admin karena IP bukan identitas tetap (CGNAT, VPN bersama).
 
 ### Mengapa VPN di Chrome yang sama tetap terblokir
@@ -64,34 +64,90 @@ for k in SECURITY_EVENT_RELAY_TOKEN CUSTOMER_JWT_SECRET MIDTRANS_SERVER_KEY; do
 done
 ```
 
-### 2.2 EC2 App: cakupan FIM
+### 2.2 EC2 App: cakupan FIM dan mode whodata (untuk S02)
 
-Konfigurasi FIM yang memantau folder source (`src`, `public`, folder aplikasi) membuat setiap deploy sah memicu alert palsu. Ubah `syscheck` di `/var/ossec/etc/ossec.conf`:
+**Kenapa diubah.** FIM yang memantau folder source (`src`, `public`, folder aplikasi) memicu alert palsu setiap `git pull`, sehingga Telegram jadi spam. Folder itu juga tidak langsung mengubah situs, karena aplikasi berjalan dari image Docker yang harus di-build ulang. Yang dipantau cukup file yang **langsung berdampak** dan **jarang berubah**. Mode **whodata** ditambahkan supaya alert menyebut **siapa** (user login dan user setelah `sudo`) dan **program apa** yang mengubah file.
 
-- **Hapus** tiga baris yang memantau `/home/ubuntu/ecommerce-security` (level 0), `.../src`, dan `.../public`.
-- **Tambahkan** satu baris untuk file konfigurasi penting:
+1. Pasang auditd (dibutuhkan whodata):
 
-```xml
-<directories check_all="yes" realtime="yes">/home/ubuntu/ecommerce-security/.env,/home/ubuntu/ecommerce-security/docker-compose.aws.yml,/home/ubuntu/ecommerce-security/Dockerfile</directories>
-```
+   ```bash
+   sudo apt-get update && sudo apt-get install -y auditd
+   sudo systemctl enable --now auditd
+   ```
 
-Pertahankan `/etc/nginx`, `fim-test`, dan pemindaian terjadwal. Lalu:
+2. Backup lalu ubah `syscheck` di `/var/ossec/etc/ossec.conf`:
 
-```bash
-sudo cp /var/ossec/etc/ossec.conf /var/ossec/etc/ossec.conf.backup-fim
-sudo systemctl restart wazuh-agent
-sudo grep -E 'Monitoring path' /var/ossec/logs/ossec.log | tail -n 12
-```
+   ```bash
+   sudo cp /var/ossec/etc/ossec.conf /var/ossec/etc/ossec.conf.backup-fim
+   sudo nano /var/ossec/etc/ossec.conf
+   ```
+
+   - **Hapus** baris yang memantau `/home/ubuntu/ecommerce-security` (level 0), `.../src`, `.../public`, dan `fim-test`.
+   - **Ganti** baris `/etc/nginx` yang lama dan **tambahkan** file penting dengan tiga baris ini:
+
+   ```xml
+   <directories check_all="yes" whodata="yes" report_changes="yes">/etc/nginx</directories>
+   <directories check_all="yes" whodata="yes">/home/ubuntu/ecommerce-security/.env</directories>
+   <directories check_all="yes" whodata="yes" report_changes="yes">/home/ubuntu/ecommerce-security/docker-compose.aws.yml,/home/ubuntu/ecommerce-security/Dockerfile</directories>
+   ```
+
+   **Jangan** beri `report_changes` pada `.env`. Opsi itu menyalin isi perubahan ke alert, sehingga kunci Midtrans ikut terkirim ke Wazuh dan Telegram.
+
+3. Restart agent lalu periksa:
+
+   ```bash
+   sudo systemctl restart wazuh-agent
+   sudo grep -E 'Monitoring path|whodata' /var/ossec/logs/ossec.log | tail -n 12
+   sudo auditctl -l | grep wazuh_fim
+   ```
+
+   Baris `auditctl` harus menampilkan aturan `wazuh_fim` untuk keempat path. Kalau kosong, whodata belum aktif.
+
+4. **Akun pengelola kedua (pelaku uji).** Setiap pengelola wajib punya akun sendiri. Kalau semua masuk sebagai `ubuntu`, pelaku tidak bisa dibedakan. Di laptop Kali, buat kunci khusus uji:
+
+   ```bash
+   ssh-keygen -t ed25519 -f ~/.ssh/pengelola2_uji -C pengelola2-uji
+   cat ~/.ssh/pengelola2_uji.pub
+   ```
+
+   Di EC2 App (sebagai `ubuntu`), buat akunnya dan tempel isi `.pub` tadi:
+
+   ```bash
+   sudo adduser --disabled-password --gecos "" pengelola2
+   sudo usermod -aG sudo pengelola2
+   sudo passwd pengelola2          # password untuk sudo, isi sendiri
+   sudo install -d -m 700 -o pengelola2 -g pengelola2 /home/pengelola2/.ssh
+   sudo nano /home/pengelola2/.ssh/authorized_keys   # tempel isi pengelola2_uji.pub
+   sudo chown pengelola2:pengelola2 /home/pengelola2/.ssh/authorized_keys
+   sudo chmod 600 /home/pengelola2/.ssh/authorized_keys
+   ```
+
+   Coba masuk dari Kali lewat alamat Tailscale EC2 App: `ssh -i ~/.ssh/pengelola2_uji pengelola2@100.85.200.42`.
+
+5. **n8n (supaya Telegram menyebut pelaku).** Di workflow 1, node **Edit Fields**, tambahkan tiga kolom lalu masukkan ke teks pesan Telegram:
+   - `fim_path` = `{{ $json.body.syscheck?.path }}`
+   - `fim_user` = `{{ $json.body.syscheck?.audit?.login_user?.name }}`
+   - `fim_process` = `{{ $json.body.syscheck?.audit?.process?.name }}`
+
+   Sesuaikan awalan `$json.body...` dengan pemetaan kolom lain yang sudah ada di Edit Fields. Nama kolom whodata bisa dicek dari alert asli: `sudo grep -F '"syscheck"' /var/ossec/logs/alerts/alerts.json | tail -n 1 | python3 -m json.tool | grep -A 20 '"audit"'`.
 
 ### 2.3 EC2 Wazuh: semua rule baru dalam satu blok
 
-Rule untuk SQLi (110100), auth (110401, 110411, 110420, 110421), BOLA (110500, 110501), dan FIM (110200, 110201) sudah ada dari minggu-minggu sebelumnya. Yang baru ditambahkan:
+Rule untuk SQLi (110100), auth (110401, 110411, 110420, 110421), BOLA (110500, 110501), dan FIM (110200, 110201, 110202) sudah ada dari minggu-minggu sebelumnya. **Rule FIM perlu diubah** (lihat "Ubah rule FIM" di bawah). Yang baru ditambahkan:
 
 ```bash
-sudo grep -R -n -E 'id="(110130|110131|110510|110511|110512|110513|110520|110521|110524|110110|110530|110531|110540|110541|110542|110543|110601|110602|110603|110604)"' /var/ossec/etc/rules
+sudo grep -R -n -E 'id="(110510|110511|110512|110513|110520|110521|110524|110110|110530|110531|110540|110541|110542|110543|110601|110602|110603|110604)"' /var/ossec/etc/rules
 sudo cp /var/ossec/etc/rules/saladinshop_rules.xml /var/ossec/etc/rules/saladinshop_rules.xml.backup-skenario
 sudo nano /var/ossec/etc/rules/saladinshop_rules.xml
 ```
+
+**Ubah rule FIM (110200, 110201, 110202).** Ketiga rule ini sudah ada, tetapi daftar path-nya masih yang lama: memuat `src`, `public`, dan `fim-test`, dan **belum memuat `.env`**. Akibatnya varian V2 S02 (kunci Midtrans) hanya menghasilkan alert bawaan level 7 tanpa Telegram. Di **ketiga rule**, ganti isi baris `<field name="file" type="pcre2">...` yang pertama menjadi:
+
+```xml
+<field name="file" type="pcre2">^(/home/ubuntu/ecommerce-security/(\.env|Dockerfile|docker-compose\.aws\.yml)|/etc/nginx(/.*)?)$</field>
+```
+
+Baris `negate="yes"` untuk `90-saladinshop-blocklist.conf` **jangan dihapus**. File itu ditulis Active Response setiap kali memblokir IP, jadi tanpa pengecualian ini setiap blokir ikut memicu alert defacement. Sekalian hapus rule lama **110522** dan **110523** (voucher race/guess) yang tidak dipakai lagi.
 
 Jika perintah `grep` menampilkan ID yang sudah ada, jangan menimpa: sesuaikan nomornya. Tambahkan setelah grup terakhir yang sudah ditutup:
 
@@ -105,22 +161,6 @@ Jika perintah `grep` menampilkan ID yang sudah ada, jangan menimpa: sesuaikan no
     <description>SALADINSHOP: XSS attempt blocked from $(ip_address)</description>
     <mitre><id>T1059.007</id></mitre>
     <group>attack,xss,</group>
-  </rule>
-
-  <!-- S02 pemindaian jalur sensitif -->
-  <rule id="110130" level="5">
-    <decoded_as>json</decoded_as>
-    <field name="event_type" type="pcre2">^sensitive_path_scan$</field>
-    <description>SALADINSHOP: Sensitive path probe from $(ip_address)</description>
-    <mitre><id>T1595.003</id></mitre>
-    <group>recon,web_scan,</group>
-  </rule>
-  <rule id="110131" level="10" frequency="5" timeframe="60">
-    <if_matched_sid>110130</if_matched_sid>
-    <same_field>ip_address</same_field>
-    <description>SALADINSHOP: Repeated sensitive path scanning from $(ip_address)</description>
-    <mitre><id>T1595.003</id></mitre>
-    <group>recon,web_scan,repeated_scan,</group>
   </rule>
 
   <!-- S06 checkout -->
@@ -246,16 +286,16 @@ Di `/var/ossec/etc/ossec.conf`:
 1. **Active Response (blokir IP 30 menit).** Satukan semua rule yang memblokir dalam **satu blok** `<timeout>1800</timeout>`:
 
    ```xml
-   <rules_id>110100,110110,110131,110401,110411,110420,110421,110501,110603</rules_id>
+   <rules_id>110100,110110,110401,110411,110420,110421,110501,110524,110603</rules_id>
    <timeout>1800</timeout>
    ```
 
-   Ini sekaligus menaikkan timeout SQLi (110100) dari 600 ke 1800 detik, sesuai keputusan di dokumen 22. Pastikan blok lama ber-timeout 600 dihapus atau tidak lagi memuat 110100. **Jangan** memasukkan rule S06, S07, S09, dan S10 ke Active Response.
+   Ini sekaligus menaikkan timeout SQLi (110100) dari 600 ke 1800 detik, sesuai keputusan di dokumen 22. Pastikan blok lama ber-timeout 600 dihapus atau tidak lagi memuat 110100. **Jangan** memasukkan rule S06, S09, S10, dan rule voucher 110520/110521 ke Active Response. Pengecualiannya **110524** (manipulasi harga S07): tampilan toko tidak pernah mengirim kolom harga, jadi kejadian ini pasti disengaja dan layak diblokir.
 
 2. **Integrasi n8n.** Tambahkan semua rule baru ke `<rule_id>` blok `<integration>` custom-n8n:
-   `110110,110131,110511,110513,110521,110524,110530,110531,110541,110543,110601,110602,110603,110604`.
+   `110110,110511,110513,110521,110524,110530,110531,110541,110543,110601,110602,110603,110604`. Pastikan **110200**, **110201**, dan **110202** (FIM, S02) juga sudah ada di daftar.
 
-   **Mengapa tidak semua rule dikirim ke Telegram:** rule kejadian tunggal **110130** (satu jalur sensitif), **110510** (satu penolakan checkout), **110512** (satu checkout tanpa CAPTCHA), **110520** (satu voucher ditolak), **110540** (satu reset ditolak), dan **110542** (satu pendaftaran dengan email yang sudah ada) sengaja **tidak** dimasukkan ke integrasi. Kejadiannya tetap tercatat dan terlihat di dashboard Wazuh, tetapi tidak mengirim pesan. Telegram hanya untuk **pola berulang** (110131, 110511, 110513, 110543) dan **kejadian yang jelas mencurigakan** (110521 pakai ulang voucher, 110541 banjir reset, serangan yang memblokir). Tujuannya supaya admin tidak kebanjiran notifikasi dan tidak terbiasa mengabaikannya (*alert fatigue*).
+   **Mengapa tidak semua rule dikirim ke Telegram:** rule kejadian tunggal **110510** (satu penolakan checkout), **110512** (satu checkout tanpa CAPTCHA), **110520** (satu voucher ditolak), **110540** (satu reset ditolak), dan **110542** (satu pendaftaran dengan email yang sudah ada) sengaja **tidak** dimasukkan ke integrasi. Kejadiannya tetap tercatat dan terlihat di dashboard Wazuh, tetapi tidak mengirim pesan. Telegram hanya untuk **pola berulang** (110511, 110513, 110543) dan **kejadian yang jelas mencurigakan** (110521 pakai ulang voucher, 110541 banjir reset, serangan yang memblokir). Tujuannya supaya admin tidak kebanjiran notifikasi dan tidak terbiasa mengabaikannya (*alert fatigue*).
 
 ```bash
 sudo cp /var/ossec/etc/ossec.conf /var/ossec/etc/ossec.conf.backup-skenario
@@ -272,11 +312,11 @@ sudo grep -F 'saladinshop-ip-control' /var/ossec/etc/shared/ar.conf
   2. Di **Options** → **Fallback Output** → pilih **Extra Output**, beri nama `Alert`. Sambungkan ke **Send a text message**.
   3. **Publish** ulang workflow.
   4. Pastikan `<rule_id>` di blok integrasi custom-n8n pada EC2 Wazuh berisi **semua** rule yang boleh mengirim Telegram, ditambah 120000:
-     `110100,110110,110131,110200,110201,110401,110411,110420,110421,110501,110511,110513,110521,110524,110530,110531,110541,110543,110601,110602,110603,110604,120000`.
-     Rule kejadian tunggal (110130, 110500, 110510, 110512, 110520, 110540, 110542) sengaja **tidak** dimasukkan.
+     `110100,110110,110200,110201,110202,110401,110411,110420,110421,110501,110511,110513,110521,110524,110530,110531,110541,110543,110601,110602,110603,110604,120000`.
+     Rule kejadian tunggal (110500, 110510, 110512, 110520, 110540, 110542) sengaja **tidak** dimasukkan.
   5. Uji: kirim satu SQLi → harus masuk Telegram; lakukan satu unblock dari dashboard → eksekusi harus lewat output `Hasil tindakan`.
 
-  Kalau tetap ingin satu output per rule, nama output yang disarankan: `110110 — XSS Attempt`, `110131 — Repeated Path Scan`, `110511 — Repeated Checkout Limit`, `110513 — Repeated Bot Orders`, `110521 — Voucher Reuse`, `110524 — Price Tampering`, `110530 — Fake Payment Webhook`, `110531 — Payment Amount Mismatch`, `110541 — Reset Flood`, `110543 — Repeated Existing-Email Registration`, `110603 — Banned Device Returned`. Output lama yang tidak lagi punya rule (misalnya *Voucher Race* dan *Voucher Guess*) dihapus.
+  Kalau tetap ingin satu output per rule, nama output yang disarankan: `110110 — XSS Attempt`, `110511 — Repeated Checkout Limit`, `110513 — Repeated Bot Orders`, `110521 — Voucher Reuse`, `110524 — Price Tampering`, `110530 — Fake Payment Webhook`, `110531 — Payment Amount Mismatch`, `110541 — Reset Flood`, `110543 — Repeated Existing-Email Registration`, `110603 — Banned Device Returned`. Output lama yang tidak lagi punya rule (misalnya *Voucher Race* dan *Voucher Guess*) dihapus.
 - **Workflow kedua** (kontrol IP dari dashboard): node `HTTP Request1` memakai `"command": "!saladinshop-ip-control.py"`.
 
 ---
@@ -288,7 +328,7 @@ sudo grep -F 'saladinshop-ip-control' /var/ossec/etc/shared/ar.conf
 | **Peran** | **PENGUJI**: Kali atau perangkat lain dengan IP publik. **ADMIN**: Anda, dengan dashboard dan SSH ke EC2 App dan EC2 Wazuh |
 | **Jam** | Sinkronkan jam laptop. Selisih jam membuat waktu di lembar uji tidak cocok dengan log server |
 | **Pengulangan** | Varian inti diulang **10 kali**, ditambah **traffic normal** di endpoint yang sama untuk menghitung false positive |
-| **Skenario yang memblokir** (S01, S02, S03, S04, S05, S08) | **Jangan membuka blokir manual** di antara percobaan. Script respons mengabaikan blokir baru (`duplicate_ignored`) bila timer lama masih berjalan. Tunggu `unblocked` oleh `wazuh:auto-expire` (30 menit) atau pakai IP lain. Lalu buka ban perangkat di dashboard (**Device & Akun Ban**) |
+| **Skenario yang memblokir** (S01, S03, S04, S05, S07 manipulasi harga, S08) | **Jangan membuka blokir manual** di antara percobaan. Script respons mengabaikan blokir baru (`duplicate_ignored`) bila timer lama masih berjalan. Tunggu `unblocked` oleh `wazuh:auto-expire` (30 menit) atau pakai IP lain. Lalu buka ban perangkat di dashboard (**Device & Akun Ban**) |
 | **Lembar uji** | Test ID, versi konfigurasi, waktu serangan, HTTP, event aplikasi, waktu alert Wazuh, waktu Telegram, waktu blokir, akses setelahnya. Contoh ID: `S08-V2-03` |
 | **Kode pesanan** | Tulis **tanpa tanda `#`**, misalnya `ORD-G4MHN2Z5` |
 
@@ -317,12 +357,12 @@ Metrik yang dihitung: detection rate, false positive, waktu deteksi (serangan �
 | Skenario | 7 App | 6 Pres | 5 Sess | 4 Trans | 3 Net | 2–1 |
 |---|---|---|---|---|---|---|
 | S01 SQL injection | ● | ○ | ○ | — | ● | — |
-| S02 Pemindaian jalur | ● | — | — | — | ● | — |
+| S02 Web defacement (orang dalam) | ● | — | ○ | — | — | — |
 | S03 Brute force | ● | ○ | ○ | — | ● | — |
 | S04 Credential stuffing | ● | — | ○ | — | ● | — |
 | S05 BOLA | ● | — | ● | — | ● | — |
 | S06 Fake order | ● | — | ○ | — | ○ | — |
-| S07 Voucher | ● | — | ○ | — | — | — |
+| S07 Voucher | ● | — | ○ | — | ● (manipulasi harga) | — |
 | S08 XSS | ● | ● | ○ | — | ● | — |
 | S09 Webhook | ● | ● | — | — | — | — |
 | S10 Enumeration | ● | ○ | ○ | — | ○ | — |
@@ -419,92 +459,101 @@ Pesan dari tabel ini: **yang dikenali server adalah cookie dan IP, bukan orangny
 
 ---
 
-### S02 — Pemindaian Jalur Sensitif (usulan, menunggu persetujuan dosen)
+### S02 — Web Defacement oleh Orang Dalam
 
-**Apa dan kenapa bisa terjadi.** Server sering secara tidak sengaja meninggalkan file atau panel di jalur yang bisa dibuka publik (`/.env`, `/.git`, `/wp-login.php`, `/phpmyadmin`, `/actuator/env`, `backup.sql`). Bot memakai daftar kata (*wordlist*) untuk mencoba ribuan jalur dan mencari yang terbuka. Akar masalahnya: **konfigurasi default atau file sisa yang terekspos**. Ini tahap pengintaian (MITRE T1595.003) yang biasanya mendahului serangan lain.
+**Apa dan kenapa bisa terjadi.** Defacement yang sebenarnya mengubah halaman yang **dikirim server ke semua pengunjung**, bukan tampilan di browser sendiri. *Inspect element* hanya mengubah salinan di browser pelakunya dan hilang saat di-refresh, jadi itu bukan defacement. Untuk mengubah yang dikirim server, pelaku harus bisa menulis ke server. Di skenario ini pelakunya **orang dalam**: pengelola lain (rekan atau developer lepas) yang diberi akses SSH dan `sudo`, lalu menyalahgunakannya.
 
 **Rantai sebab-akibat.**
 
 | Tahap | Penjelasan |
 |---|---|
-| **Sebab** | Server sering meninggalkan file atau panel di jalur yang bisa dibuka publik (`.env`, file cadangan, panel admin bawaan), dan nama jalurnya mudah ditebak |
-| **Yang dilakukan penyerang** | Bot mencoba ribuan jalur dari daftar kata (*wordlist*) dan mencatat jalur yang dijawab 200 |
-| **Akibat bila tidak dijaga** | `.env` yang terbuka membocorkan kunci database, kunci JWT, dan kunci Midtrans. Panel admin bawaan membuka jalan pengambilalihan |
-| **Titik pemutus di sistem ini** | Nginx dan middleware menjawab 404 untuk jalur sensitif, sehingga tidak ada yang bisa ditemukan. Polanya (banyak jalur dalam waktu singkat) dikenali, lalu sumbernya diblokir |
+| **Sebab** | Akses server dibagi ke lebih dari satu orang. Orang yang punya `sudo` bisa mengubah file apa pun |
+| **Yang dilakukan pelaku** | **V1:** mengubah konfigurasi Nginx supaya halaman utama menampilkan promosi judi online. **V2:** mengganti kunci Midtrans di `.env` dengan kunci miliknya |
+| **Akibat bila tidak dijaga** | V1: kepercayaan pelanggan hilang dan nama toko dipakai untuk promosi judi. V2: pelanggan tetap belanja seperti biasa, tetapi uangnya masuk ke akun Midtrans pelaku. V2 tidak terlihat dari tampilan, jadi bisa berlangsung lama |
+| **Titik pemutus di sistem ini** | FIM dengan **whodata** pada file yang berdampak langsung, alert ke server Wazuh terpisah, Telegram yang menyebut file, user, dan program, lalu admin memulihkan file dan mencabut akses pelaku |
 
-**Di balik layar saat uji.**
-
-| Langkah uji | Yang terjadi di dalam sistem | Bukti |
-|---|---|---|
-| `curl` ke jalur sensitif | Middleware mencocokkan jalur dengan daftarnya, menjawab **404**, dan menulis event `sensitive_path_scan` | HTTP 404 dan baris event |
-| Jalur ke-1 sampai ke-4 | Tiap event cocok dengan rule **110130** (level 5, alert saja) | Alert 110130 |
-| Jalur ke-5 dalam 60 detik | Rule korelasi **110131** terpenuhi (`frequency=5`, `timeframe=60`, IP sama), sehingga Active Response berjalan | Alert 110131, baris `deny` |
-| Jalur berikutnya | Nginx menolak IP itu | 403 |
+**Kenapa tidak diblokir IP.** Pelaku masuk dengan kunci SSH yang sah, biasanya lewat Tailscale atau IP admin. Blokir IP tidak menghentikannya dan bisa mengunci admin sendiri. Respons yang tepat adalah **mencabut akses akunnya**.
 
 **Pemetaan 7 lapisan, tools, dan parameter.**
 
 | Lapisan | Peran di skenario ini | Tools yang terlibat | Parameter |
 |---|---|---|---|
-| 7 Application | Menolak jalur sensitif dan mengenali pola pemindaian | Nginx `location`, middleware, Wazuh rule 110130/110131 | Daftar jalur sensitif; 5 jalur dalam 60 detik per IP (`frequency=5`, `timeframe=60`) |
-| 3 Network | Memblokir IP pemindai | Wazuh Active Response + script, Nginx `deny` | Rule 110131; timeout 1800 detik |
+| 7 Application | Mendeteksi perubahan file penting dan menyebut pelakunya | Wazuh FIM (syscheck) mode whodata, auditd, rule 110200/110201/110202, n8n, Telegram | `/etc/nginx`, `.env`, `docker-compose.aws.yml`, `Dockerfile`; `report_changes` hanya untuk Nginx dan compose |
+| 5 Session | Mengaitkan perubahan dengan sesi login pelaku | Login SSH per akun, audit login UID | Akun `pengelola2` dengan kunci SSH sendiri |
 
-**Yang menutup akar masalah.**
+**Langkah uji.** Siapkan bagian 2.2 lebih dulu (whodata aktif, akun `pengelola2` ada). Simpan cadangan **di luar folder yang dipantau**, karena file baru di `/etc/nginx` ikut memicu alert.
 
-| Lapisan | Tools | Parameter |
-|---|---|---|
-| Pencegahan | **Nginx**: `location ~ /\.(env\|git\|aws\|svn\|DS_Store)` dan `wp-admin\|phpmyadmin\|pma\|backup.*` → 404. **Middleware**: `/wp-login`, `/adminer`, `/actuator`, `/cgi-bin`, `/config.json`, `/db_backup`, `/telescope` → 404 | File sensitif tidak pernah dilayani |
-| Deteksi | Rule **110130** (satu kejadian, alert) dan **110131** (5 jalur dalam 60 detik dari IP yang sama) | `frequency=5`, `timeframe=60`, `same_field ip_address` |
-| Respons | Active Response untuk 110131 | Blokir IP 1800 detik |
-
-Satu jalur tidak langsung memblokir karena manusia bisa salah ketik. Pemindai selalu mencoba banyak jalur sekaligus.
-
-**Langkah uji (10×).** Dari Kali:
+**Persiapan (sebagai `ubuntu`, sekali):**
 
 ```bash
-for p in /wp-login.php /adminer /actuator/env /cgi-bin/test /config.json /db_backup.sql /telescope /debug/default/view; do
-  curl -s -o /dev/null -w "$p -> %{http_code}\n" "https://saladinshop.duckdns.org$p"
-  sleep 1
-done
-curl -s -o /dev/null -w "Halaman utama -> %{http_code}\n" https://saladinshop.duckdns.org/
+sudo ls /etc/nginx/sites-enabled/       # catat nama file situs, contoh: saladinshop
+sudo install -d -m 700 /root/s02-backup
+sudo cp -a /etc/nginx/sites-enabled/NAMA_FILE_SITUS /root/s02-backup/
+sudo cp -a /home/ubuntu/ecommerce-security/.env /root/s02-backup/env.bak
 ```
 
-**Hasil:** jalur 1–4 dijawab **404** (alert 110130), setelah jalur ke-5 muncul alert **110131**, IP diblokir, jalur berikutnya dan halaman utama **403**. Jalur seperti `/.env` dan `/wp-admin` ditolak Nginx sebelum sampai ke aplikasi, jadi tidak menghasilkan event aplikasi. Karena itu varian inti memakai jalur yang ditangani middleware.
+**V1: tampilan judi online (sebagai `pengelola2`).** Masuk dengan `ssh -i ~/.ssh/pengelola2_uji pengelola2@100.85.200.42`, lalu:
 
 ```bash
-# EC2 App
-grep -F '"event_type":"sensitive_path_scan"' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 3 | cut -c1-220
-read -r -p "IP penguji: " IP_UJI
-sudo grep -nF -- "deny $IP_UJI;" /etc/nginx/conf.d/90-saladinshop-blocklist.conf
-# EC2 Wazuh
-sudo grep -E '"id":"11013[01]"' /var/ossec/logs/alerts/alerts.json | tail -n 3 | cut -c1-220
+date -Is
+sudo mkdir -p /var/www/s02-deface
+echo '<h1>SLOT GACOR 777</h1><p>Halaman tiruan untuk uji defacement SALADINSHOP. Bukan situs judi.</p>' | sudo tee /var/www/s02-deface/index.html
+sudo nano /etc/nginx/sites-enabled/NAMA_FILE_SITUS
 ```
 
-**Demo (1×).** Teman Anda memindai website Anda **dengan izin Anda**:
+Di dalam blok `server { ... }` yang melayani HTTPS, tambahkan **sebelum** `location /`:
+
+```nginx
+location = / {
+    root /var/www/s02-deface;
+    try_files /index.html =404;
+}
+```
 
 ```bash
-gobuster dir -u https://saladinshop.duckdns.org -w /usr/share/wordlists/dirb/common.txt -t 5
-# atau
-nikto -h https://saladinshop.duckdns.org
+sudo nginx -t && sudo systemctl reload nginx
 ```
 
-Opsi dapat berbeda antarversi, jadi cek `--help`. Pembatas Nginx (30 request per detik, burst 50) bisa menjawab 503 bila pemindai terlalu cepat. Yang diamati: alert, Telegram, lalu pemindai mulai menerima 403.
+**Hasil:** halaman utama toko menampilkan halaman tiruan judi online untuk semua pengunjung. Di Wazuh muncul alert **110200** untuk file situs Nginx dengan `login_user` = **pengelola2** dan proses `nano`, beserta baris yang ditambahkan (`report_changes`). Telegram masuk.
 
-**Kontrol normal.** Membuka halaman produk, login, dan checkout: tanpa event. Satu jalur sensitif saja: alert 110130 tanpa blokir.
+**V2: kunci Midtrans (sebagai `pengelola2`).**
 
-**Batasan.** Pemindai yang memakai banyak IP atau sangat lambat (satu jalur per beberapa menit) tidak mencapai ambang. Deteksi hanya mencakup jalur di daftar. Pemindai biasanya tidak menyimpan cookie, sehingga yang efektif adalah blokir IP, bukan ban perangkat.
+```bash
+date -Is
+sudo nano /home/ubuntu/ecommerce-security/.env
+```
 
-**Bukti identitas: pemindai biasanya tidak membawa cookie.**
+Ganti nilai `MIDTRANS_SERVER_KEY` dan `MIDTRANS_CLIENT_KEY` (dan `NEXT_PUBLIC_MIDTRANS_CLIENT_KEY` kalau ada) dengan **nilai uji**, misalnya `SB-Mid-server-UJI-PELAKU`, atau kunci dari **akun Sandbox kedua**. **Jangan restart kontainer**, karena deteksi terjadi saat file disimpan dan toko tetap aman.
 
-Pemindai seperti `curl`, Gobuster, dan Nikto tidak menyimpan cookie, sehingga setiap request dianggap perangkat baru. Karena itu yang efektif pada skenario ini adalah **blokir IP**, bukan ban perangkat:
+**Hasil:** alert **110200** untuk `.env` dengan `login_user` = **pengelola2**. **Isi kunci tidak muncul** di alert karena `.env` tanpa `report_changes`. Telegram masuk.
 
-| Percobaan | IP | Cookie | Hasil | Penyebabnya |
-|---|---|---|---|---|
-| 1. Pemindai tanpa cookie, IP-A | IP-A | tidak ada | **403 dari Nginx** | IP-A diblokir |
-| 2. Pemindai yang sama via VPN | IP-B | tidak ada | **404 (lolos dari blokir)** | IP-B belum tercatat, cookie tidak ada untuk dikenali |
+**ADMIN: bukti di EC2 Wazuh.**
 
-Ini batasan yang jujur: penyerang yang berganti IP bisa kembali memindai. Bedanya dengan S01, tidak ada cookie yang bisa mengikatnya. Ia tetap terdeteksi dan diblokir lagi begitu mencapai 5 jalur pada IP barunya. Jika pemindaian dilakukan dari browser (bukan alat), perangkat juga diban dan Prosedur Bukti Identitas (Lampiran D) berlaku.
+```bash
+sudo grep -E 'sites-enabled|ecommerce-security/.env' /var/ossec/logs/alerts/alerts.json | tail -n 2 | python3 -m json.tool | grep -E '"id"|"path"|"name"|"login_user"|"process"' | head -n 30
+```
 
-**Penjelasan untuk dosen.** "Pemindaian jalur sensitif adalah pengintaian: bot mencoba daftar jalur yang sering salah konfigurasi. Sistem menutupnya di dua tempat, Nginx dan aplikasi, lalu Wazuh mengenali pola 5 jalur dalam 60 detik dan memblokir IP-nya selama 30 menit."
+**Pemulihan dan pencabutan akses (sebagai `ubuntu`):**
+
+```bash
+sudo cp -a /root/s02-backup/NAMA_FILE_SITUS /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo cp -a /root/s02-backup/env.bak /home/ubuntu/ecommerce-security/.env
+sudo rm -rf /var/www/s02-deface
+# cabut akses pelaku
+sudo usermod -L -e 1 pengelola2
+sudo pkill -KILL -u pengelola2
+```
+
+Cek: halaman utama normal kembali, `ssh -i ~/.ssh/pengelola2_uji pengelola2@100.85.200.42` **ditolak**. Untuk ulangan berikutnya, aktifkan lagi dengan `sudo usermod -U -e '' pengelola2`. Setelah semua ulangan selesai: `sudo deluser --remove-home pengelola2` lalu `sudo rm -rf /root/s02-backup`.
+
+**Kontrol normal.** Sebagai `ubuntu`, jalankan deploy biasa (`git pull` yang hanya mengubah `src`). **Tidak ada** alert FIM dan tidak ada Telegram.
+
+**Hasil uji pendahuluan (1 November 2026, sebelum whodata):** penambahan file uji memicu **110201** pukul 16:11:34 dan perubahan isinya memicu **110200** pukul 16:12:02, kurang dari 1 detik setelah perubahan. Alert mencatat ukuran, hash sebelum/sesudah, dan isi perubahan. MITRE T1565.001. PCI DSS v4.0.1 Req. 11.5.2 (hal. 286) mewajibkan deteksi perubahan tanpa izin pada file penting.
+
+**Batasan.** FIM di host tidak melihat isi kontainer yang sedang berjalan (mitigasi: `read_only: true` pada kontainer, belum diterapkan). Pelaku dengan `root` bisa mematikan Wazuh Agent, tetapi manager di EC2 Wazuh mencatat agent terputus. Kode jahat yang masuk lewat repositori Git ter-deploy seperti perubahan sah. Pertahanannya review kode dan pengamanan akun GitHub.
+
+**Penjelasan untuk dosen.** "Defacement butuh akses tulis ke server, jadi pelaku realistisnya orang dalam yang diberi akses. Saya pantau file yang langsung berdampak: konfigurasi Nginx untuk tampilan, `.env` untuk kunci pembayaran. Dengan whodata, alert menyebut akun yang login, bukan hanya file yang berubah. Responsnya bukan blokir IP, karena aksesnya sah, tetapi pemulihan file dan pencabutan akses akun pelaku."
 
 ---
 
@@ -519,14 +568,14 @@ Ini batasan yang jujur: penyerang yang berganti IP bisa kembali memindai. Bedany
 | **Sebab** | Login mengizinkan percobaan password berulang, dan sebagian pengguna memakai password yang mudah ditebak |
 | **Yang dilakukan penyerang** | Mencoba daftar password umum terhadap satu akun sampai ada yang cocok |
 | **Akibat bila tidak dijaga** | Akun diambil alih: riwayat pesanan, data pribadi, dan produk digital terbuka |
-| **Titik pemutus di sistem ini** | Pembatas laju memperlambat, bcrypt membuat tiap tebakan mahal, Turnstile menghalangi otomatisasi, dan detektor menghitung 5 kegagalan dalam 10 menit lalu memicu blokir |
+| **Titik pemutus di sistem ini** | Pembatas laju memperlambat, bcrypt membuat tiap tebakan mahal, Turnstile menghalangi otomatisasi, dan Wazuh menghitung 5 kegagalan pada akun yang sama dalam 15 menit lalu memicu blokir |
 
 **Di balik layar saat uji.**
 
 | Langkah uji | Yang terjadi di dalam sistem | Bukti |
 |---|---|---|
 | Password salah ke-1 sampai ke-4 | Tiap kegagalan menulis `user_login_failed` dengan `failures_for_account` yang naik | Log aplikasi |
-| Password salah ke-5 | Detektor melihat 5 kegagalan dalam 10 menit dan menulis `user_bruteforce_attempt` | Alert rule **110401** |
+| Password salah ke-5 | Setiap kegagalan ditulis sebagai `user_login_failed` (rule 110400). Kegagalan ke-5 pada akun yang sama dalam 15 menit memicu rule korelasi 110401. Detektor aplikasi juga menulis `user_bruteforce_attempt` untuk ban perangkat | Alert rule **110401** |
 | Respons | Active Response memblokir IP, aplikasi mem-ban **perangkat** (bukan akun korban, supaya pemilik akun tidak ikut terkunci) | `deny` dan baris di Device & Akun Ban |
 
 **Pemetaan 7 lapisan, tools, dan parameter.**
@@ -543,7 +592,7 @@ Ini batasan yang jujur: penyerang yang berganti IP bisa kembali memindai. Bedany
 | Lapisan | Tools | Parameter |
 |---|---|---|
 | Memperlambat | Pembatas request login; **bcrypt** untuk hash password; **Cloudflare Turnstile**; pesan gagal seragam ("Email atau password salah") | Customer 30 request per 15 menit; admin 5 per 15 menit + Nginx 5 per menit (burst 3) |
-| Deteksi | Detektor aplikasi: **5 kegagalan ke 1 akun dalam jendela geser 10 menit** | `user_bruteforce_attempt` → rule **110401**; admin → **110411** |
+| Deteksi | **5 kegagalan ke 1 akun dalam 15 menit** (Wazuh `frequency=5`, `timeframe=900`; detektor aplikasi memakai jendela geser yang sama) | `user_login_failed` → 110400 → **110401**; admin `admin_login_failed` → 110410 → **110411** |
 | Respons | Active Response + ban perangkat | Blokir IP 1800 detik. Yang diban perangkat, **bukan akun korban**, supaya korban tidak ikut terkunci |
 
 **Langkah uji.**
@@ -573,7 +622,7 @@ Lakukan **Prosedur Bukti Identitas (Lampiran D)** setelah IP penguji terblokir. 
 
 Baris 4 penting dijelaskan: pada brute force, yang diban adalah **perangkat penyerang**, bukan akun yang diserang. Jika akun ikut diban, penyerang bisa mengunci pemilik akun sah hanya dengan menebak password-nya (*denial of service*).
 
-**Penjelasan untuk dosen.** "Brute force bisa terjadi karena password dapat ditebak berulang. Sistem membatasi laju login dan menghitung kegagalan dalam jendela 10 menit. Lima kegagalan memicu rule 110401 dan IP diblokir 30 menit. Yang dibatasi perangkat penyerang, bukan akun korban."
+**Penjelasan untuk dosen.** "Brute force bisa terjadi karena password dapat ditebak berulang. Sistem membatasi laju login dan menghitung kegagalan dalam jendela 15 menit, sesuai baseline Microsoft. Lima kegagalan memicu rule 110401 dan IP diblokir 30 menit. Yang dibatasi perangkat penyerang, bukan akun korban."
 
 ---
 
@@ -588,7 +637,7 @@ Baris 4 penting dijelaskan: pada brute force, yang diban adalah **perangkat peny
 | **Sebab** | Banyak orang memakai password yang sama di banyak situs, dan daftar email-password hasil kebocoran beredar. Pembatas per akun tidak terpicu karena tiap akun hanya dicoba satu kali |
 | **Yang dilakukan penyerang** | Mencoba banyak pasangan email dan password, satu percobaan per akun |
 | **Akibat bila tidak dijaga** | Akun yang password-nya sama dengan situs yang bocor diambil alih, tanpa memicu pembatas apa pun |
-| **Titik pemutus di sistem ini** | Yang dihitung adalah **jumlah akun berbeda per IP** dalam jendela geser 10 menit. Lima akun atau lebih memicu rule 110420, dan login dari IP itu dijawab 429 walaupun password-nya benar |
+| **Titik pemutus di sistem ini** | Yang dihitung adalah **jumlah akun berbeda per IP** dalam jendela geser 15 menit. Lima akun atau lebih memicu rule 110420, dan login dari IP itu dijawab 429 walaupun password-nya benar |
 
 **Di balik layar saat uji.**
 
@@ -602,7 +651,7 @@ Baris 4 penting dijelaskan: pada brute force, yang diban adalah **perangkat peny
 
 | Lapisan | Peran di skenario ini | Tools yang terlibat | Parameter |
 |---|---|---|---|
-| 7 Application | Mendeteksi banyak akun berbeda dari satu sumber | Turnstile, detektor jendela geser, Wazuh 110420 | 5 email berbeda per IP dalam 10 menit; login benar pun dijawab 429 bila IP mencurigakan |
+| 7 Application | Mendeteksi banyak akun berbeda dari satu sumber | Turnstile, detektor jendela geser, Wazuh 110420 | 5 email berbeda per IP dalam 15 menit; login benar pun dijawab 429 bila IP mencurigakan |
 | 5 Session | Membatasi perangkat penyerang | Cookie `sv_did`, RDS | Ban perangkat 30 menit |
 | 3 Network | Memblokir IP penyerang | Wazuh Active Response + script, Nginx `deny` | Timeout 1800 detik |
 
@@ -610,13 +659,13 @@ Baris 4 penting dijelaskan: pada brute force, yang diban adalah **perangkat peny
 
 | Lapisan | Tools | Parameter |
 |---|---|---|
-| Pencegahan | Turnstile. Login dengan password benar pun **ditolak (429)** jika IP yang sama baru saja mencoba ≥ 5 akun berbeda | Jendela geser 10 menit |
-| Deteksi | **5 email berbeda dari 1 IP dalam 10 menit** | `credential_stuffing_attempt` → rule **110420** |
+| Pencegahan | Turnstile. Login dengan password benar pun **ditolak (429)** jika IP yang sama baru saja mencoba ≥ 5 akun berbeda | Jendela geser 15 menit |
+| Deteksi | **5 email berbeda dari 1 IP dalam 15 menit** | `credential_stuffing_attempt` → rule **110420** |
 | Respons | Active Response + ban perangkat | Blokir IP 1800 detik |
 
 **Langkah uji.**
 
-1. Mulai dari jendela bersih (≥ 10 menit sejak uji login terakhir dari IP yang sama).
+1. Mulai dari jendela bersih (≥ 15 menit sejak uji login terakhir dari IP yang sama).
 2. Di form login, masukkan **5 email berbeda** (boleh tidak terdaftar) dengan password salah, CAPTCHA diselesaikan tiap kali.
 3. ADMIN: `grep -F 'credential_stuffing_attempt' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 3`. Cari `distinct_accounts=5`. Alert **110420**, Telegram, blokir IP, PENGUJI 403, varian VPN tetap 403.
 4. Kontrol normal: pengguna salah ketik email sekali lalu benar → tanpa alert.
@@ -813,7 +862,7 @@ Untuk 10 percobaan, pakai beberapa akun uji bergantian atau tunggu 15 menit agar
 |---|---|---|
 | Pencegahan | Validasi di server (login, masa berlaku, minimal belanja, sekali pakai per akun); diskon dihitung server; **kunci transaksi per voucher+akun** (`pg_advisory_xact_lock`) menutup race condition; request yang membawa field harga (`total_amount`, `discount_amount`, dll.) **ditolak** | Voucher seed HEMAT5K: Rp5.000, minimal Rp30.000, kuota 100 penukaran untuk semua akun |
 | Deteksi | `voucher_abuse_attempt` (`reason=reuse`) → **110520** dan **110521**; manipulasi harga → **110524** | — |
-| Respons | **Tolak + notifikasi, tanpa blokir** | — |
+| Respons | Pemakaian ulang voucher: **tolak + notifikasi, tanpa blokir**. Manipulasi harga (110524): **tolak + blokir IP 30 menit + notifikasi** | Active Response timeout 1800 |
 
 **Langkah uji (varian inti: pakai ulang voucher).**
 
@@ -870,7 +919,15 @@ Untuk 10 percobaan, pakai beberapa akun uji bergantian atau tunggu 15 menit agar
 
    Kuota ini **tidak menghasilkan event keamanan**, karena voucher yang habis adalah keadaan normal, bukan serangan. Jika kuota hampir habis dan banyak orang checkout bersamaan, kuncian transaksi memastikan penukaran tidak melebihi 100: yang kalah berebut menerima 409 "Kuota voucher HEMAT5K sudah habis".
 
-**Temuan (cukup disebut di pembahasan, tidak diuji 10×):** race condition pada pemakaian voucher ditutup dengan kunci transaksi, dan manipulasi harga dari klien (uji 3 November 2026: total tetap Rp196.108, bukan Rp1.000) kini ditolak dan dicatat sebagai `checkout_tampering_attempt` (rule 110524).
+**Varian blokir: manipulasi harga (rule 110524).** Jalankan dari **IP uji** (bukan IP admin), karena varian ini memblokir IP selama 30 menit.
+
+1. Di halaman checkout akun uji (CAPTCHA diselesaikan, jangan klik bayar), jalankan potongan `fetch` di langkah 3, tetapi **tanpa voucher** dan dengan tambahan kolom harga, misalnya `total_amount: 1000` setelah `payment_method`.
+2. **Hasil:** permintaan ditolak tanpa pesanan baru. Event `checkout_tampering_attempt` tercatat, lalu alert **110524**, Telegram, dan Active Response memblokir IP uji.
+3. Muat ulang halaman toko dari IP uji: **403** oleh Nginx. Halaman IP Response menampilkan IP uji dengan masa berlaku 30 menit.
+4. ADMIN: `grep -F 'checkout_tampering_attempt' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 1 | cut -c1-230` dan `sudo tail -n 3 /var/ossec/logs/saladinshop-active-response.log`.
+5. Tunggu 30 menit atau buka blokir dari dasbor sebelum ulangan berikutnya.
+
+**Temuan (cukup disebut di pembahasan, tidak diuji 10×):** race condition pada pemakaian voucher ditutup dengan kunci transaksi. Manipulasi harga dari klien pada uji 3 November 2026 (total tetap Rp196.108, bukan Rp1.000) sekarang ditolak, dicatat sebagai `checkout_tampering_attempt`, dan memicu blokir IP melalui rule 110524.
 
 **Penjelasan untuk dosen.** "Penyalahgunaan voucher adalah serangan pada logika bisnis, bukan pada kode. Aturan sekali pakai dipaksakan di server dan dikunci per transaksi, sehingga request langsung maupun checkout bersamaan tidak bisa memakai voucher dua kali. Percobaannya tercatat dan diberitahukan ke admin."
 
@@ -1134,12 +1191,12 @@ done
 | ID | Skenario | Varian inti (10×) | Rule | Respons |
 |---|---|---|---|---|
 | S01 | SQL injection | Payload SQL di pencarian atau URL | 110100 | **Blokir** IP + ban perangkat |
-| S02 | Pemindaian jalur sensitif *(usulan)* | 8 jalur dengan `curl` | 110130 / 110131 | **Blokir** IP (setelah 5 jalur dalam 60 detik) |
+| S02 | Web defacement oleh orang dalam | V1 Nginx → halaman judi online; V2 kunci Midtrans di `.env` diganti | 110200 / 110201 / 110202 (whodata) | Notifikasi + pemulihan + cabut akses, **tanpa blokir IP** |
 | S03 | Brute force | 5 password salah ke 1 akun | 110401 / 110411 | **Blokir** IP + ban perangkat |
 | S04 | Credential stuffing | 5 email berbeda dari 1 IP | 110420 | **Blokir** IP + ban perangkat |
 | S05 | BOLA | Akun B membuka pesanan akun A | 110500 / 110501 | **Blokir** IP + ban perangkat dan akun |
 | S06 | Fake order | Pesanan pending ke-4 | 110510 / 110512 (Telegram: 110511 / 110513) | Batasi + notifikasi pola berulang |
-| S07 | Voucher abuse | Pakai ulang voucher sekali-pakai | 110520 / 110521 | Tolak + notifikasi |
+| S07 | Voucher abuse | Pakai ulang voucher sekali-pakai; manipulasi harga | 110520 / 110521; 110524 | Pakai ulang: tolak + notifikasi. Manipulasi harga: **Blokir** IP |
 | S08 | XSS | `<script>` di URL halaman | 110110 | **Blokir** IP + ban perangkat |
 | S09 | Webhook palsu | Tanda tangan palsu dan nominal salah | 110530 / 110531 | Tolak + alert prioritas tinggi |
 | S10 | Enumeration | Lupa password, daftar, dan kirim ulang verifikasi: email terdaftar vs tidak | 110540 / 110541 / 110542 (Telegram: 110541 / 110543) | Batasi + notifikasi |
@@ -1153,7 +1210,7 @@ done
 | No | Temuan | Skenario | Perbaikan |
 |---|---|---|---|
 | 1 | Penyerang ganti IP dengan VPN dan kembali mengakses setelah diblokir | Lintas skenario | Ban sementara berbasis cookie perangkat bertanda tangan dan akun |
-| 2 | Event dari middleware tidak tercatat: relay memakai `http://`, lalu redirect 301 mengubah POST menjadi GET | S01, S02, S08 | Relay internal ke `127.0.0.1:3000` |
+| 2 | Event dari middleware tidak tercatat: relay memakai `http://`, lalu redirect 301 mengubah POST menjadi GET | S01, S08 | Relay internal ke `127.0.0.1:3000` |
 | 3 | Payload yang di-encode browser (`%3Cscript%3E`, `%27%20OR`) tidak terdeteksi | S01, S08 | Query di-decode bertahap sebelum dicocokkan |
 | 4 | Credential stuffing lolos bila rangkaian melewati batas jendela tetap 10 menit | S04 | Jendela geser (*sliding window*) |
 | 5 | Unblock dari dashboard gagal (Wazuh error 1652) setelah timeout diubah | Respons | n8n memanggil script langsung (`!saladinshop-ip-control.py`) |
@@ -1163,39 +1220,13 @@ done
 | 9 | Tanda tangan webhook bisa dipalsukan bila server key kosong | S09 | Ditolak bila kunci kosong; perbandingan timing-safe |
 | 10 | Lupa password menjawab lebih lambat untuk email terdaftar | S10 | Waktu respons minimum yang sama |
 | 11 | Halaman Daftar (409 "Email sudah terdaftar") dan Kirim Ulang Verifikasi (tiga pesan berbeda) membocorkan keberadaan akun | S10 | Respons dan waktu disamakan di ketiga pintu; pemilik akun diberi tahu lewat email |
-| 12 | FIM memantau folder source secara realtime, sehingga setiap deploy sah memicu alert defacement (false positive) | FIM | Cakupan FIM dipersempit ke file yang tidak seharusnya berubah |
+| 12 | FIM memantau folder source secara realtime, sehingga setiap deploy sah memicu alert defacement (false positive) | S02 | Cakupan FIM dipersempit ke file yang tidak seharusnya berubah |
 
 ---
 
 ## Lampiran A — Perubahan file tanpa izin (FIM)
 
-Dipakai bila S02 tetap "web defacement/FIM", atau sebagai **bukti tambahan 1×** untuk S02 pemindaian jalur.
-
-**Kenapa bisa terjadi.** Server tidak bisa dijangkau orang luar langsung (akses hanya lewat Tailscale). File tetap bisa berubah tanpa izin bila perangkat atau kredensial admin dikuasai, kode berbahaya masuk lewat library (*supply chain*), atau ada celah eksekusi kode di aplikasi. Prinsipnya *assume breach*: kalau pertahanan di depan gagal, perubahan harus tetap ketahuan. PCI DSS v4.0.1 Req. 11.5.2 (hal. 286) mewajibkan mekanisme deteksi perubahan (misalnya FIM) yang memberi peringatan atas perubahan tanpa izin pada file penting dan membandingkan file penting minimal sekali seminggu.
-
-**Model penyerang.** Pihak yang **sudah memiliki akses ke server**. Karena itu skenario ini menguji **deteksi pasca-kompromi**, bukan cara penyerang masuk. Simulasinya oleh admin pada folder uji `fim-test`.
-
-**Langkah uji.**
-
-```bash
-# EC2 App: buat file uji di folder yang dipantau
-mkdir -p ~/ecommerce-security/fim-test
-FIM_DOC_DIR=$(mktemp -d ~/ecommerce-security/fim-test/doc-XXXXXX)
-printf '<h1>Authorized FIM test</h1>\n' > "$FIM_DOC_DIR/index.html"; echo "$FIM_DOC_DIR"
-
-# EC2 App: ubah file (simulasi defacement)
-date -Is
-printf '<p>DEFACED - authorized test</p>\n' >> "$FIM_DOC_DIR/index.html"
-
-# EC2 Wazuh: alert perubahan
-sudo grep -F '/fim-test/doc-' /var/ossec/logs/alerts/alerts.json | tail -n 5
-```
-
-**Hasil (pengujian 1 November 2026):** alert **110201** (file baru) pukul 16:11:34 dan **110200** (file diubah) pukul 16:12:02, kurang dari 1 detik setelah perubahan. Alert mencatat ukuran file (29 → 62 byte), hash MD5/SHA1/SHA256 sebelum dan sesudah, serta isi perubahan (diff). Level 12, MITRE T1565.001. Tanpa blokir, karena pelakunya ada di dalam server. Pemulihan dilakukan admin secara manual.
-
-**Kontrol normal.** Setelah cakupan FIM dipersempit (bagian 2.2), `git pull` yang mengubah file di `src` **tidak** memicu alert.
-
-**Batasan.** FIM di host tidak melihat isi kontainer Docker; mitigasi yang bisa disarankan adalah filesystem kontainer read-only (`read_only: true`), belum diterapkan. Kode berbahaya dari rantai pasok tidak tertangkap FIM karena tidak bisa dibedakan dari deploy sah; pertahanan yang tepat adalah review kode dan pengamanan akun GitHub.
+Isi lampiran ini sudah dipindahkan ke **S02 — Web Defacement oleh Orang Dalam** di Bagian 4.
 
 ---
 
@@ -1338,7 +1369,7 @@ PY
 
 1. **Ada acuan resmi:** PCI DSS v4.0.1 Requirement 8.3.4 menetapkan penguncian setelah paling banyak 10 percobaan gagal, dengan durasi kunci minimal 30 menit.
 2. **Tapi standar itu tidak berlaku langsung** untuk sistem ini: Requirement 8 mengatur akun pengguna sistem (karyawan, administrator, pihak ketiga) dan dokumennya menyatakan tidak berlaku untuk akun konsumen. Jadi angka 30 menit dipakai sebagai **acuan praktik**, bukan kewajiban.
-3. **Alasan lain yang berdiri sendiri:** blokir harus lebih lama dari jendela deteksi 10 menit, dan blokir berakhir sendiri sehingga salah blokir tidak permanen. Angka 30 menit adalah **keputusan kebijakan** yang dievaluasi di Bab 4.
+3. **Alasan lain yang berdiri sendiri:** blokir harus lebih lama dari jendela deteksi 15 menit, dan blokir berakhir sendiri sehingga salah blokir tidak permanen. Angka 30 menit adalah **keputusan kebijakan** yang dievaluasi di Bab 4.
 
 ### E.2 Jawaban lisan untuk dosen
 
@@ -1361,7 +1392,9 @@ Rujukan di bawah sudah dibaca dari dokumen aslinya (PDF PCI DSS v4.0.1 pada 22 N
 | Standar ditujukan untuk siapa | PCI DSS v4.0.1, bagian 2 *PCI DSS Applicability Information* | Hlm. 4 (PDF hlm. 8) | Berlaku bagi entitas yang menyimpan, memproses, atau mengirim data kartu. Kewajiban kepatuhan ditentukan merek pembayaran dan acquirer | Screenshot dua paragraf pertama |
 | Deteksi perubahan file (uji FIM) | PCI DSS v4.0.1, Requirement 11.5.2 | Hlm. 286 (PDF hlm. 290) | Mekanisme deteksi perubahan (contoh FIM) memberi peringatan atas perubahan tanpa izin pada file penting | Screenshot baris 11.5.2 |
 | Waktu tunggu yang bertambah, batas percobaan gagal | NIST SP 800-63B-4, bagian 3.2.2 *Rate Limiting (Throttling)* | pages.nist.gov/800-63-4/sp800-63b.html | Batas atas 100 percobaan gagal berturut-turut per akun. Teknik tambahan yang disebut: tantangan anti-bot, waktu tunggu yang bertambah (contoh 30 detik sampai 1 jam), dan penilaian risiko berbasis IP atau metadata browser | Screenshot bagian 3.2.2 beserta alamat halaman dan tanggal akses |
-| Jendela deteksi 10 menit dan 5 percobaan | Bawaan Fail2ban (`bantime`, `findtime`, `maxretry`) | Belum diverifikasi | Ditulis dari pengetahuan umum | **Cek dulu** di berkas `jail.conf` atau dokumentasi Fail2ban sebelum dikutip, atau hapus dari skripsi bila tidak sempat |
+| Jendela deteksi 15 menit | Microsoft Learn, "Reset account lockout counter after" (Windows security baseline) | Terverifikasi | Baseline merekomendasikan 15 menit; jendela hitung harus ≤ lama penguncian | Dipakai di naskah. Halaman terakhir diperbarui 2018, jadi tanyakan dosen soal aturan referensi maksimal 5 tahun |
+| Tiga parameter penguncian | OWASP Authentication Cheat Sheet, bagian Account Lockout | Terverifikasi | *Lockout threshold*, *observation window*, *lockout duration*; tanpa angka | Dipakai di naskah sebagai dasar konsep |
+| Bawaan Fail2ban 5 percobaan dalam 10 menit | `jail.conf` Fail2ban (`findtime = 10m`, `maxretry = 5`, `bantime = 10m`) | Terverifikasi | Nilai bawaan perangkat lunak, bukan standar | Tidak dipakai sebagai landasan |
 
 **Cara mengambil screenshot bukti dari PDF:**
 1. Buka PDF `PCI-DSS-v4_0_1.pdf`, pergi ke halaman PDF 193 (ketik nomor halaman di penampil).

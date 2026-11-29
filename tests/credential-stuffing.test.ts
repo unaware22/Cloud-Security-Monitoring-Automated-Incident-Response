@@ -21,7 +21,7 @@ test('five distinct accounts are detected even when the series crosses a fixed 1
   const last = results.at(-1)!;
 
   // acct-brute was last seen at 16:21:56, 9m16s before 16:31:12, so it is
-  // still inside the sliding window: the 5th distinct account fires here
+  // still inside the 15-minute sliding window: the 5th distinct account fires here
   // (the old fixed window reported distinct_accounts=1 at this point).
   assert.deepEqual(results.map((r) => r.distinctAccountCount), [2, 3, 4, 5]);
   assert.equal(last.credentialStuffingDetected, true);
@@ -45,11 +45,13 @@ test('five new emails within two minutes trigger once, then stay quiet for the w
   assert.equal(results[5].credentialStuffingActive, true);
 });
 
-test('a slow attacker spreading accounts over more than 10 minutes is not flagged', () => {
+test('a slow attacker spreading accounts over more than 15 minutes is not flagged', () => {
   const ip = '198.51.100.30';
   const base = at('2026-11-01T18:00:00Z');
+  // One new account every 4 minutes: by the 5th (16 min) the 1st has left
+  // the 15-minute window, so the count never reaches 5.
   const results = [0, 1, 2, 3, 4].map((n) =>
-    recordCredentialFailure(ip, `slow-${n}`, base + n * 3 * 60_000)
+    recordCredentialFailure(ip, `slow-${n}`, base + n * 4 * 60_000)
   );
   assert.deepEqual(results.map((r) => r.distinctAccountCount), [1, 2, 3, 4, 4]);
   assert.equal(results.some((r) => r.credentialStuffingDetected), false);

@@ -1,0 +1,295 @@
+<group name="saladinshop,web_security,">
+
+  <rule id="110100" level="12">
+    <decoded_as>json</decoded_as>
+    <field name="event_type" type="pcre2">^sql_injection_attempt$</field>
+    <description>SALADINSHOP: SQL injection attempt from $(ip_address) to $(endpoint)</description>
+    <group>attack,sql_injection,</group>
+  </rule>
+
+  <!-- S02 web defacement oleh orang dalam: hanya file penting (Tabel 3.17) -->
+  <rule id="110200" level="12">
+    <if_sid>550</if_sid>
+
+    <field name="file" type="pcre2">^(/home/ubuntu/ecommerce-security/(\.env|Dockerfile|docker-compose\.aws\.yml)|/etc/nginx(/.*)?)$</field>
+
+    <field name="file"
+           type="pcre2"
+           negate="yes">^/etc/nginx/conf\.d/90-saladinshop-blocklist\.conf$</field>
+
+    <description>SALADINSHOP: Possible website defacement, monitored file modified: $(file)</description>
+    <group>web_defacement,fim,file_modified,</group>
+
+    <mitre>
+      <id>T1565.001</id>
+    </mitre>
+  </rule>
+
+  <rule id="110201" level="12">
+    <if_sid>554</if_sid>
+
+    <field name="file" type="pcre2">^(/home/ubuntu/ecommerce-security/(\.env|Dockerfile|docker-compose\.aws\.yml)|/etc/nginx(/.*)?)$</field>
+
+    <field name="file"
+           type="pcre2"
+           negate="yes">^/etc/nginx/conf\.d/90-saladinshop-blocklist\.conf$</field>
+
+    <description>SALADINSHOP: Possible website defacement, new file added: $(file)</description>
+    <group>web_defacement,fim,file_added,</group>
+
+    <mitre>
+      <id>T1565.001</id>
+    </mitre>
+  </rule>
+
+  <rule id="110202" level="12">
+    <if_sid>553</if_sid>
+
+    <field name="file" type="pcre2">^(/home/ubuntu/ecommerce-security/(\.env|Dockerfile|docker-compose\.aws\.yml)|/etc/nginx(/.*)?)$</field>
+
+    <field name="file"
+           type="pcre2"
+           negate="yes">^/etc/nginx/conf\.d/90-saladinshop-blocklist\.conf$</field>
+
+    <description>SALADINSHOP: Possible website defacement, monitored file deleted: $(file)</description>
+    <group>web_defacement,fim,file_deleted,</group>
+
+    <mitre>
+      <id>T1565.001</id>
+    </mitre>
+  </rule>
+
+</group>
+
+
+<group name="saladinshop,active_response,ip_control,">
+
+  <rule id="120000" level="12">
+    <decoded_as>json</decoded_as>
+
+    <field name="event_type" type="pcre2">^ip_response_action$</field>
+    <action type="pcre2">^(block|unblock)$</action>
+    <status type="pcre2">^(blocked|unblocked|rejected|failed)$</status>
+
+    <description>SALADINSHOP: IP response $(action) $(status) for $(ip_address)</description>
+    <group>containment,ip_control,</group>
+  </rule>
+
+</group>
+
+<group name="saladinshop,authentication,">
+
+  <!-- Satu kegagalan login pelanggan -->
+  <rule id="110400" level="5">
+    <decoded_as>json</decoded_as>
+    <field name="event_type" type="pcre2">^user_login_failed$</field>
+    <description>SALADINSHOP: Customer login failed from $(ip_address)</description>
+    <group>authentication_failed,customer_login,</group>
+  </rule>
+
+  <!-- Lima kegagalan pada akun yang sama dalam 15 menit (900 detik) -->
+  <rule id="110401" level="12" frequency="5" timeframe="900">
+    <if_matched_sid>110400</if_matched_sid>
+    <same_field>account_ref</same_field>
+    <description>SALADINSHOP: Customer brute-force login detected from $(ip_address)</description>
+    <group>authentication_failures,brute_force,active_response,</group>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+  </rule>
+
+  <!-- Satu kegagalan login administrator -->
+  <rule id="110410" level="6">
+    <decoded_as>json</decoded_as>
+    <field name="event_type" type="pcre2">^admin_login_failed$</field>
+    <description>SALADINSHOP: Administrator login failed from $(ip_address)</description>
+    <group>authentication_failed,admin_login,</group>
+  </rule>
+
+  <!-- Lima kegagalan login admin dari IP yang sama dalam 15 menit (900 detik) -->
+  <rule id="110411" level="13" frequency="5" timeframe="900">
+    <if_matched_sid>110410</if_matched_sid>
+    <same_field>ip_address</same_field>
+    <description>SALADINSHOP: Administrator brute-force login detected from $(ip_address)</description>
+    <group>authentication_failures,brute_force,active_response,</group>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+  </rule>
+
+  <rule id="110420" level="13">
+    <decoded_as>json</decoded_as>
+    <field name="event_type" type="pcre2">^credential_stuffing_attempt$</field>
+    <description>SALADINSHOP: Credential stuffing detected from $(ip_address)</description>
+    <group>authentication_failed,credential_stuffing,account_takeover,</group>
+  </rule>
+
+  <rule id="110421" level="13">
+    <decoded_as>json</decoded_as>
+    <field name="event_type" type="pcre2">^account_takeover_attempt$</field>
+    <description>SALADINSHOP: Possible account takeover from $(ip_address)</description>
+    <group>authentication_failed,account_takeover,</group>
+  </rule>
+
+</group>
+
+<group name="saladinshop,web_security,order_access,">
+  <rule id="110500" level="8">
+    <decoded_as>json</decoded_as>
+    <field name="event_type" type="pcre2">^unauthorized_object_access_attempt$</field>
+    <description>SALADINSHOP: Customer order access denied from $(ip_address)</description>
+    <group>authorization_failure,possible_bola,</group>
+  </rule>
+
+  <rule id="110501" level="12" frequency="3" timeframe="300">
+    <if_matched_sid>110500</if_matched_sid>
+    <same_field>ip_address</same_field>
+    <description>SALADINSHOP: Repeated denied customer order access from $(ip_address)</description>
+    <group>authorization_failure,possible_bola,repeated_access,</group>
+  </rule>
+</group>
+
+<group name="saladinshop,web_security,checkout_abuse,">
+  <rule id="110510" level="6">
+    <decoded_as>json</decoded_as>
+    <field name="event_type" type="pcre2">^checkout_abuse$</field>
+    <description>SALADINSHOP: Checkout limited (pending limit or checkout flood) from $(ip_address)</description>
+    <group>business_logic,checkout_abuse,</group>
+  </rule>
+
+  <rule id="110512" level="6">
+    <decoded_as>json</decoded_as>
+    <field name="event_type" type="pcre2">^bot_order_attempt$</field>
+    <description>SALADINSHOP: Checkout without valid anti-bot verification from $(ip_address)</description>
+    <group>bot,fake_order,</group>
+  </rule>
+
+  <!-- Baru: notifikasi hanya untuk pola berulang -->
+  <rule id="110511" level="10" frequency="3" timeframe="600">
+    <if_matched_sid>110510</if_matched_sid>
+    <same_field>ip_address</same_field>
+    <description>SALADINSHOP: Repeated checkout limiting from $(ip_address)</description>
+    <group>business_logic,checkout_abuse,repeated_abuse,</group>
+  </rule>
+
+  <rule id="110513" level="10" frequency="3" timeframe="300">
+    <if_matched_sid>110512</if_matched_sid>
+    <same_field>ip_address</same_field>
+    <description>SALADINSHOP: Repeated bot order attempts from $(ip_address)</description>
+    <group>bot,fake_order,repeated_abuse,</group>
+  </rule>
+</group>
+
+<group name="saladinshop,web_security,voucher_abuse,">
+  <rule id="110520" level="5">
+    <decoded_as>json</decoded_as>
+    <field name="event_type" type="pcre2">^voucher_abuse_attempt$</field>
+    <description>SALADINSHOP: Voucher rejected from $(ip_address)</description>
+    <group>business_logic,voucher_abuse,</group>
+  </rule>
+
+  <rule id="110521" level="8">
+    <if_sid>110520</if_sid>
+    <field name="payload_snippet" type="pcre2">reason=reuse</field>
+    <description>SALADINSHOP: Single-use voucher reuse attempt from $(ip_address)</description>
+    <group>business_logic,voucher_abuse,voucher_reuse,</group>
+  </rule>
+
+  <!-- S07 manipulasi harga: memicu blokir IP (Active Response) -->
+  <rule id="110524" level="10">
+    <decoded_as>json</decoded_as>
+    <field name="event_type" type="pcre2">^checkout_tampering_attempt$</field>
+    <description>SALADINSHOP: Checkout price/discount tampering rejected from $(ip_address)</description>
+    <group>business_logic,price_tampering,</group>
+  </rule>
+</group>
+
+<group name="saladinshop,web_security,xss,">
+  <rule id="110110" level="10">
+    <decoded_as>json</decoded_as>
+    <field name="event_type" type="pcre2">^xss_attempt$</field>
+    <description>SALADINSHOP: XSS attempt blocked from $(ip_address)</description>
+    <mitre><id>T1059.007</id></mitre>
+    <group>attack,xss,</group>
+  </rule>
+</group>
+
+<group name="saladinshop,web_security,payment,">
+  <rule id="110530" level="12">
+    <decoded_as>json</decoded_as>
+    <field name="event_type" type="pcre2">^invalid_payment_callback$</field>
+    <description>SALADINSHOP: Rejected payment webhook (invalid signature) from $(ip_address)</description>
+    <mitre><id>T1565.002</id></mitre>
+    <group>payment_fraud,webhook,</group>
+  </rule>
+
+  <rule id="110531" level="13">
+    <if_sid>110530</if_sid>
+    <field name="payload_snippet" type="pcre2">gross_amount=</field>
+    <description>SALADINSHOP: Payment webhook amount mismatch from $(ip_address)</description>
+    <group>payment_fraud,webhook,amount_mismatch,</group>
+  </rule>
+</group>
+
+<group name="saladinshop,web_security,password_reset,">
+  <rule id="110540" level="5">
+    <decoded_as>json</decoded_as>
+    <field name="event_type" type="pcre2">^user_password_reset_abuse$</field>
+    <description>SALADINSHOP: Password reset rejected from $(ip_address)</description>
+    <group>authentication,password_reset,</group>
+  </rule>
+
+  <rule id="110541" level="8">
+    <if_sid>110540</if_sid>
+    <field name="payload_snippet" type="pcre2">Exceeded rate limit for forgot_password</field>
+    <description>SALADINSHOP: Password reset flooding from $(ip_address)</description>
+    <group>authentication,password_reset,reset_flood,</group>
+  </rule>
+
+  <!-- Baru: enumerasi akun lewat pendaftaran -->
+  <rule id="110542" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="event_type" type="pcre2">^registration_existing_email$</field>
+    <description>SALADINSHOP: Registration attempted with an existing email from $(ip_address)</description>
+    <group>authentication,account_enumeration,</group>
+  </rule>
+
+  <rule id="110543" level="8" frequency="3" timeframe="900">
+    <if_matched_sid>110542</if_matched_sid>
+    <same_field>ip_address</same_field>
+    <description>SALADINSHOP: Repeated registrations with existing emails from $(ip_address)</description>
+    <group>authentication,account_enumeration,repeated_abuse,</group>
+  </rule>
+</group>
+
+<!-- Baru: pembatasan perangkat dan akun oleh aplikasi (pemantauan) -->
+<group name="saladinshop,web_security,device_account_ban,">
+  <rule id="110601" level="10">
+    <decoded_as>json</decoded_as>
+    <field name="event_type" type="pcre2">^device_banned$</field>
+    <description>SALADINSHOP: Device temporarily banned after attack from $(ip_address)</description>
+    <group>device_ban,</group>
+  </rule>
+
+  <rule id="110602" level="10">
+    <decoded_as>json</decoded_as>
+    <field name="event_type" type="pcre2">^account_banned$</field>
+    <description>SALADINSHOP: Customer account temporarily banned from $(ip_address)</description>
+    <group>account_ban,</group>
+  </rule>
+
+  <!-- Perangkat yang sudah diblokir kembali dari IP baru (VPN): memicu blokir IP baru -->
+  <rule id="110603" level="12">
+    <decoded_as>json</decoded_as>
+    <field name="event_type" type="pcre2">^banned_device_request$</field>
+    <description>SALADINSHOP: Banned device returned from new IP $(ip_address) (possible VPN/IP change)</description>
+    <group>ip_evasion,possible_vpn,</group>
+  </rule>
+
+  <rule id="110604" level="8">
+    <decoded_as>json</decoded_as>
+    <field name="event_type" type="pcre2">^banned_account_request$</field>
+    <description>SALADINSHOP: Login attempt on temporarily banned account from $(ip_address)</description>
+    <group>ip_evasion,</group>
+  </rule>
+</group>
