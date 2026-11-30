@@ -384,7 +384,7 @@ Tabel 3.11. Jalur jaringan antarkomponen.
 | n8n | Wazuh API | TCP 55000 melalui Tailscale | Perintah blokir dan buka blokir manual |
 | Laptop administrator | Wazuh Dashboard | HTTPS 443 melalui Tailscale | Memantau alert dan status agent |
 | n8n | Telegram | HTTPS | Notifikasi |
-| n8n | Aplikasi | HTTPS | Sinkronisasi hasil tindakan ke dasbor |
+| n8n | Aplikasi | HTTPS | Sinkronisasi hasil tindakan dan pencatatan alert untuk laporan efektivitas |
 
 Jalur yang membawa alert atau perintah keamanan dilindungi kunci rahasia, sehingga pihak yang mengetahui alamat sebuah jalur tetap tidak dapat mengirim alert palsu atau memerintahkan blokir. Rancangan autentikasi setiap jalur ditunjukkan pada Tabel 3.12.
 
@@ -422,6 +422,14 @@ Tabel 3.13. Konfigurasi sumber daya AWS.
 Ketiga sumber daya ditempatkan pada satu VPC agar komunikasi antarkomponen, yaitu aplikasi ke basis data dan agent ke manager, berjalan melalui alamat privat dan tidak melewati internet. Setiap server berada pada subnet yang berbeda karena *default VPC* menyediakan satu subnet untuk setiap AZ, dan AWS menempatkan instance pada AZ yang tersedia ketika tidak dipilih secara khusus. Perbedaan AZ tidak memengaruhi konektivitas, karena rute `local` pada tabel rute VPC menghubungkan seluruh subnet. Konsekuensinya, lalu lintas antar-AZ dikenai biaya transfer data yang kecil dan latensi sedikit lebih tinggi daripada lalu lintas dalam satu AZ. Penempatan ini juga tidak memberikan ketersediaan tinggi, karena setiap komponen tetap berjalan sebagai satu instance.
 
 Ketiga subnet memakai satu *route table* utama yang berisi dua rute. Rute 172.31.0.0/16 dengan tujuan *local* mengirim lalu lintas antaralamat di dalam VPC, seperti aplikasi ke basis data dan agent ke manager, langsung di dalam jaringan AWS. Rute 0.0.0.0/0 dengan tujuan *internet gateway* mengirim lalu lintas lain ke internet, sehingga pelanggan dapat mengakses toko dan kedua EC2 dapat menghubungi Midtrans, Telegram, serta jaringan Tailscale. VPC ini tidak memakai *NAT gateway*, karena seluruh server yang perlu menghubungi internet sudah memiliki IP publik dan basis data tidak perlu memulai koneksi keluar.
+
+Penempatan sumber daya tersebut di dalam VPC, subnet, tabel rute, dan Security Group ditunjukkan pada Gambar 3.3.
+
+[Sisipkan gambar: rancangan jaringan AWS (VPC, tiga subnet, tabel rute, internet gateway, dan Security Group), disimpan sebagai `rancangan-jaringan-aws.png`.]
+
+Gambar 3.3. Rancangan jaringan AWS.
+
+Ketiga subnet memakai tabel rute utama yang sama. Rute 172.31.0.0/16 bertujuan *local*, sehingga EC2 aplikasi, EC2 Wazuh, dan RDS saling terhubung melalui alamat privat. Rute 0.0.0.0/0 diarahkan ke *internet gateway*, sehingga EC2 aplikasi dapat dijangkau pelanggan dan kedua EC2 dapat mengunduh pembaruan. RDS tidak memiliki IP publik, sehingga rute tersebut tidak membuatnya dapat dijangkau dari internet. Setiap panah antarkomponen pada gambar hanya diizinkan oleh aturan Security Group yang dirinci pada Tabel 3.14.
 
 Aturan Security Group ditunjukkan pada Tabel 3.14. Security Group dirancang dengan prinsip hak akses minimum, baik untuk lalu lintas masuk maupun keluar. Aturan keluar tidak dibiarkan terbuka ke semua tujuan, melainkan dibatasi pada port yang benar-benar dipakai. Aturan rds-sg dan wazuh-sg tidak menggunakan alamat IP, melainkan merujuk langsung ke app-sg. Dengan cara ini, hanya instance yang memakai app-sg yang dapat membuka koneksi PostgreSQL dan mengirim kejadian ke manager, walaupun alamat IP instance tersebut berubah.
 
@@ -570,35 +578,35 @@ Daftar pengecualian dan konfigurasi Nginx berada di `/etc/nginx` yang dipantau F
 
 #### e. Rancangan alur kerja n8n
 
-Alur kerja pertama ditunjukkan pada Gambar 3.3. Alur ini menerima alert dari Wazuh dan memilih tujuan berdasarkan nomor rule.
+Alur kerja pertama ditunjukkan pada Gambar 3.4. Alur ini menerima alert dari Wazuh dan memilih tujuan berdasarkan nomor rule.
 
 ![Alur notifikasi dan sinkronisasi](workflow-1-alert-dan-hasil.png)
 
-Gambar 3.3. Alur kerja penerima alert dan hasil tindakan.
+Gambar 3.4. Alur kerja penerima alert dan hasil tindakan.
 
 Node *Webhook* menerima alert dan memeriksa token pengirim. Node *Edit Fields* merapikan kolom yang dibutuhkan. Node *Switch* memilih cabang berdasarkan nomor rule. Untuk rule skenario, cabang *Send to Telegram* mengirim pesan kepada administrator. Untuk rule 120000, cabang *Sync IP Response to Dashboard* mengirim hasil tindakan agent ke API aplikasi, sehingga dasbor dapat membedakan perintah yang masih menunggu dari blokir yang sudah berlaku. Setelah pesan Telegram dikirim, node *Record Alert to Dashboard* mencatat alert tersebut ke aplikasi beserta waktu alert dan status pengiriman Telegram, yang kemudian dipakai oleh laporan efektivitas.
 
-Alur kerja kedua ditunjukkan pada Gambar 3.4. Alur ini menjalankan perintah blokir dan buka blokir yang diminta administrator dari dasbor.
+Alur kerja kedua ditunjukkan pada Gambar 3.5. Alur ini menjalankan perintah blokir dan buka blokir yang diminta administrator dari dasbor.
 
 ![Alur pengendalian IP manual](workflow-2-kontrol-manual.png)
 
-Gambar 3.4. Alur kerja pengendalian IP manual.
+Gambar 3.5. Alur kerja pengendalian IP manual.
 
 Aplikasi memeriksa sesi administrator, lalu mengirim permintaan ke *webhook* n8n. n8n meminta token sesi dari Wazuh API, kemudian mengirim perintah Active Response ke agent tujuan. Agent menjalankan skrip blokir, dan hasilnya kembali ke dasbor melalui cabang rule 120000 pada alur kerja pertama.
 
 #### f. Rancangan antarmuka administrator
 
-Dasbor administrator terdiri atas lima halaman. Halaman Security Events menampilkan kejadian keamanan beserta nomor rule yang dipetakan. Halaman IP Response menampilkan daftar IP yang sedang diblokir, mode dan masa berlakunya, serta riwayat tindakan. Halaman Device & Akun Ban menampilkan perangkat dan akun yang sedang dibatasi. Halaman Audit Logs menampilkan tindakan administrator. Halaman Laporan Efektivitas menampilkan hasil pengujian per skenario. Rancangan halaman IP Response ditunjukkan pada Gambar 3.5 dan rancangan laporan efektivitas pada Gambar 3.6.
+Dasbor administrator terdiri atas lima halaman. Halaman Security Events menampilkan kejadian keamanan beserta nomor rule yang dipetakan. Halaman IP Response menampilkan daftar IP yang sedang diblokir, mode dan masa berlakunya, serta riwayat tindakan. Halaman Device & Akun Ban menampilkan perangkat dan akun yang sedang dibatasi. Halaman Audit Logs menampilkan tindakan administrator. Halaman Laporan Efektivitas menampilkan hasil pengujian per skenario. Rancangan halaman IP Response ditunjukkan pada Gambar 3.6 dan rancangan laporan efektivitas pada Gambar 3.7.
 
 ![Wireframe IP Response](wireframe-ip-response.png)
 
-Gambar 3.5. Rancangan antarmuka IP Response.
+Gambar 3.6. Rancangan antarmuka IP Response.
 
 ![Wireframe laporan efektivitas](wireframe-laporan-efektivitas.png)
 
-Gambar 3.6. Rancangan antarmuka laporan efektivitas.
+Gambar 3.7. Rancangan antarmuka laporan efektivitas.
 
-Pada laporan efektivitas, administrator memilih versi konfigurasi dan periode uji, lalu melihat jumlah percobaan, metrik per skenario, dan rincian setiap percobaan. Setiap persentase ditampilkan bersama pembilang dan penyebutnya agar dapat dihitung ulang.
+Pada laporan efektivitas, administrator mencatat setiap percobaan dengan memilih skenario, jenis percobaan (serangan atau kontrol normal), dan IP penguji, lalu menekan tombol *Mulai* sebelum percobaan dan *Selesai* sesudahnya. Sistem mencocokkan alert Wazuh, hasil pengiriman Telegram, dan riwayat blokir di antara kedua waktu tersebut, kemudian menghitung metrik pada Tabel 3.25 secara otomatis. Halaman ini memuat kartu ringkasan metrik, rekap per skenario, dan riwayat percobaan beserta klasifikasinya. Setiap persentase ditampilkan bersama pembilang dan penyebutnya agar dapat dihitung ulang, dan data percobaan dapat diekspor ke CSV.
 
 #### g. Pemetaan pada lapisan OSI
 
@@ -1061,7 +1069,7 @@ Blok `<integration>` bernama custom-n8n dijalankan oleh modul *integrator* Wazuh
 
 ## 4.3 Hasil Implementasi Notifikasi dan Pengendalian IP
 
-Dua alur kerja n8n dibangun sesuai rancangan pada Gambar 3.3 dan Gambar 3.4. Workflow 1 menerima alert dari Wazuh, sedangkan workflow 2 menerima perintah blokir dan buka blokir dari dasbor. Kedua workflow berstatus *Published* sehingga *webhook* produksinya aktif.
+Dua alur kerja n8n dibangun sesuai rancangan pada Gambar 3.4 dan Gambar 3.5. Workflow 1 menerima alert dari Wazuh, sedangkan workflow 2 menerima perintah blokir dan buka blokir dari dasbor. Kedua workflow berstatus *Published* sehingga *webhook* produksinya aktif.
 
 ### 4.3.1 Workflow 1: Penerima Alert
 
@@ -1071,7 +1079,7 @@ Susunan node pada workflow 1 ditunjukkan pada Gambar 4.31.
 
 Gambar 4.31. Susunan node workflow 1.
 
-Alert dari Wazuh masuk melalui node *Webhook*, dirapikan oleh node *Edit Fields*, lalu dipilah oleh node *Switch*. *Switch* hanya memiliki dua keluaran. Keluaran *Hasil Tindakan* menerima rule 120000 dan meneruskannya ke node *Sync IP Response to Dashboard*, sedangkan keluaran *Fallback* menerima alert lainnya dan meneruskannya ke node *Send a text message*. Konfigurasi node *Switch* ditunjukkan pada Gambar 4.32.
+Alert dari Wazuh masuk melalui node *Webhook*, dirapikan oleh node *Edit Fields*, lalu dipilah oleh node *Switch*. *Switch* hanya memiliki dua keluaran. Keluaran *Hasil Tindakan* menerima rule 120000 dan meneruskannya ke node *Sync IP Response to Dashboard*, sedangkan keluaran *Fallback* menerima alert lainnya dan meneruskannya ke node *Send a text message*, lalu ke node *Record Alert to Dashboard*. Gambar 4.31 diambil dari eksekusi #484 pada 30 November 2026 pukul 21.10.09, yaitu satu alert SQL injection yang melewati jalur *Fallback* sampai node pencatat dengan seluruh node bertanda centang hijau. Konfigurasi node *Switch* ditunjukkan pada Gambar 4.32.
 
 ![Switch](gambar-bab4/n8n-wf1-switch.png)
 
@@ -1109,7 +1117,7 @@ Gambar 4.37. Konfigurasi node *Sync IP Response to Dashboard*.
 
 Node *Sync IP Response to Dashboard* mengirim hasil tindakan agent ke API aplikasi, berisi aksi, status, IP, aktor, `alert_id`, `rule_id`, mode blokir, *timeout*, dan waktu kedaluwarsa. Node ini diatur untuk mencoba ulang secara otomatis apabila gagal, sehingga hasil tindakan tidak hilang ketika aplikasi sedang sibuk. Data inilah yang ditampilkan pada halaman IP Response.
 
-Node *Send a text message* diikuti oleh node *Record Alert to Dashboard*. Node ini mengirim POST ke `/api/internal/security/alert-records` dengan kredensial yang sama dengan node *Sync IP Response to Dashboard*. Isinya adalah nomor alert dan rule, IP sumber, `request_id`, waktu kejadian pada log aplikasi (`data.created_at`), waktu alert Wazuh (`timestamp`), dan status keberhasilan pengiriman Telegram. Pengaturan *On Error* pada node Telegram diubah menjadi *Continue*, sehingga alert tetap tercatat walaupun pengiriman Telegram gagal, dan kegagalan itu tercatat sebagai notifikasi yang tidak terkirim. [Ganti tangkapan layar Gambar 4.31 setelah node ini ditambahkan.]
+Node *Send a text message* diikuti oleh node *Record Alert to Dashboard*. Node ini mengirim POST ke `/api/internal/security/alert-records` dengan kredensial yang sama dengan node *Sync IP Response to Dashboard*. Isinya adalah nomor alert dan rule, IP sumber, `request_id`, waktu kejadian pada log aplikasi (`data.created_at`), waktu alert Wazuh (`timestamp`), dan status keberhasilan pengiriman Telegram. Pengaturan *On Error* pada node Telegram diubah menjadi *Continue*, sehingga alert tetap tercatat walaupun pengiriman Telegram gagal, dan kegagalan itu tercatat sebagai notifikasi yang tidak terkirim.
 
 Alur kerja penerima alert saat menangani satu kejadian ditunjukkan pada Gambar 4.38. Pada eksekusi #478 tanggal 30 November 2026 pukul 18.53.16, alert rule 110100 dari percobaan pada Gambar 4.27 diterima oleh node *Webhook*, dirapikan oleh *Edit Fields*, lalu diarahkan oleh *Switch* melalui keluaran *Fallback* ke node Telegram. Seluruh node pada jalur tersebut bertanda centang hijau dan eksekusi selesai dalam 3,345 detik, termasuk waktu tunggu jawaban dari server Telegram. Satu detik kemudian, eksekusi pukul 18.53.17 membawa hasil blokir dari agent (rule 120000) melalui keluaran *Hasil Tindakan*. Pesan pada panel (b) diterima administrator pukul 18.53 dan memuat Rule ID 110100, level 12, IP sumber, target, agent saladinshop-app-ec2, dan Request ID req-mx37lor0-rwwsh yang sama dengan Gambar 4.27.
 
@@ -1219,7 +1227,7 @@ Nilai setiap kunci disembunyikan oleh n8n dan tidak dapat dibaca kembali dari an
 
 ## 4.4 Hasil Implementasi Dasbor Administrator
 
-Dasbor administrator dibangun sesuai rancangan pada Gambar 3.5 dan Gambar 3.6. Halaman Security Events pada Gambar 4.47 menampilkan kejadian keamanan beserta nomor rule yang dipetakan.
+Dasbor administrator dibangun sesuai rancangan pada Gambar 3.6 dan Gambar 3.7. Halaman Security Events pada Gambar 4.47 menampilkan kejadian keamanan beserta nomor rule yang dipetakan.
 
 ![Security Events](gambar-bab4/dasbor-security-events.png)
 
@@ -1235,7 +1243,7 @@ Gambar 4.48. Halaman IP Response.
 
 IP 114.10.79.49 tampil pada daftar *IP Sedang Terblokir* dengan mode *Sementara*, sisa waktu 24 menit 20 detik, dan batas akhir pukul 19.23, yaitu 30 menit setelah blokir pukul 18.53. Kolom *Sumber/Aktor* bernilai `wazuh:auto`, yang berarti blokir dijalankan Active Response tanpa campur tangan administrator. Riwayat juga memuat siklus sebelumnya pada IP 114.10.78.41, termasuk pembukaan otomatis oleh `wazuh:auto-expire` setelah 30 menit dan pembukaan manual oleh admin. Angka 12 pada kartu *Menunggu Konfirmasi* dan 4 pada *Kegagalan Terbaru* berasal dari tahap pengembangan, ketika perintah buka blokir dari dasbor belum mendapat konfirmasi dari agent atau statusnya belum dikenali dasbor (Tabel 4.5 nomor 5 dan 14). Catatan tersebut sengaja tidak dihapus dari riwayat sebagai jejak audit, dan angkanya tidak bertambah setelah perbaikan diterapkan.
 
-Dibandingkan dengan rancangan pada Gambar 3.5, susunan halaman sama, yaitu tiga kartu ringkasan (*IP Terblokir*, *Menunggu Konfirmasi*, dan *Kegagalan Terbaru*), formulir *Blokir IP Manual*, daftar *IP Sedang Terblokir* dengan tombol *Unblock*, serta *Riwayat Respons*. Perbedaannya, kolom aktor dan alasan dipisah, kolom waktu ditambahkan, dan masa berlaku ditampilkan sebagai hitung mundur beserta jam berakhirnya. Baris blokir yang sudah dibuka juga diberi keterangan waktu pembukaannya. Menu samping lebih lengkap daripada rancangan karena portal admin sekaligus dipakai untuk mengelola produk, pesanan, dan pembayaran.
+Dibandingkan dengan rancangan pada Gambar 3.6, susunan halaman sama, yaitu tiga kartu ringkasan (*IP Terblokir*, *Menunggu Konfirmasi*, dan *Kegagalan Terbaru*), formulir *Blokir IP Manual*, daftar *IP Sedang Terblokir* dengan tombol *Unblock*, serta *Riwayat Respons*. Perbedaannya, kolom aktor dan alasan dipisah, kolom waktu ditambahkan, dan masa berlaku ditampilkan sebagai hitung mundur beserta jam berakhirnya. Baris blokir yang sudah dibuka juga diberi keterangan waktu pembukaannya. Menu samping lebih lengkap daripada rancangan karena portal admin sekaligus dipakai untuk mengelola produk, pesanan, dan pembayaran.
 
 Halaman Device & Akun Ban pada Gambar 4.49 menampilkan perangkat dan akun yang sedang dibatasi, referensi perangkat, masa berlaku, serta penanda apabila perangkat kembali dari IP yang berbeda.
 
@@ -1253,7 +1261,7 @@ Gambar 4.49. Halaman Device & Akun Ban dan dampaknya pada browser penguji.
 
 Pada panel (a), perangkat dengan referensi 4c3c55f2424a dibatasi karena `sql_injection_attempt` dari IP awal 114.10.79.49, dengan sisa waktu 21 menit 36 detik. Kolom *IP Terakhir Ditolak* masih kosong dan *Ditolak* bernilai 0 karena perangkat belum kembali dari IP lain. Riwayat memuat pembatasan sebelumnya, termasuk terhadap pemindai otomatis dari internet pada 29 November 2026. Panel (b) diambil pukul 19.06, setelah IP 114.10.79.49 dibuka pada Gambar 4.45 tetapi pembatasan perangkatnya belum dibuka. Browser penguji tetap ditolak dengan kode 403 dan pesan *Akses perangkat ini dibatasi sementara karena aktivitas mencurigakan*, kali ini oleh *middleware* aplikasi, bukan oleh Nginx. Dengan demikian, blokir IP dan pembatasan perangkat merupakan dua lapis yang terpisah, sehingga membuka salah satunya tidak membuka yang lain. Karena perangkat kembali dari IP yang sama dengan IP awal, penolakan ini tidak memicu rule 111102 dan IP tidak diblokir ulang, sesuai perbaikan pada Tabel 4.5 nomor 15.
 
-Halaman Laporan Efektivitas menyajikan hasil pengujian sesuai rancangan pada Gambar 3.6. Setiap percobaan dicatat dengan menekan tombol *Mulai* tepat sebelum serangan atau kontrol normal dijalankan dan tombol *Selesai* setelah langkah terakhir. Untuk setiap percobaan, aplikasi mencari alert dengan rule sasaran skenario (Tabel 3.19) dari IP penguji di antara kedua waktu tersebut, ditambah 120 detik untuk alert dan blokir yang datang terlambat. Alert diambil dari catatan node *Record Alert to Dashboard*, sedangkan blokir diambil dari riwayat IP Response yang berstatus *blocked*. Percobaan serangan yang memiliki alert sasaran dinilai TP dan yang tidak memiliki alert dinilai FN, sedangkan kontrol normal dinilai FP apabila memunculkan alert sasaran dan TN apabila tidak.
+Halaman Laporan Efektivitas menyajikan hasil pengujian sesuai rancangan pada Gambar 3.7. Setiap percobaan dicatat dengan menekan tombol *Mulai* tepat sebelum serangan atau kontrol normal dijalankan dan tombol *Selesai* setelah langkah terakhir. Untuk setiap percobaan, aplikasi mencari alert dengan rule sasaran skenario (Tabel 3.19) dari IP penguji di antara kedua waktu tersebut, ditambah 120 detik untuk alert dan blokir yang datang terlambat. Alert diambil dari catatan node *Record Alert to Dashboard*, sedangkan blokir diambil dari riwayat IP Response yang berstatus *blocked*. Percobaan serangan yang memiliki alert sasaran dinilai TP dan yang tidak memiliki alert dinilai FN, sedangkan kontrol normal dinilai FP apabila memunculkan alert sasaran dan TN apabila tidak.
 
 Waktu deteksi dihitung dari waktu kejadian pada log aplikasi sampai waktu alert Wazuh. Untuk S02, yang alertnya berasal dari FIM, waktu awalnya adalah saat tombol *Mulai* ditekan. Waktu respons dihitung dari waktu alert sampai blokir terkonfirmasi di dasbor, dan latensi notifikasi dihitung dari waktu alert sampai n8n melaporkan pesan Telegram terkirim. Kesesuaian dasbor diisi administrator dengan tombol *Ya* atau *Tidak* setelah mencocokkan dasbor dengan keadaan server. Setiap persentase ditampilkan bersama pembilang dan penyebutnya, dan seluruh percobaan dapat diekspor ke CSV sebagai lampiran. Halaman tersebut ditunjukkan pada Gambar 4.50.
 

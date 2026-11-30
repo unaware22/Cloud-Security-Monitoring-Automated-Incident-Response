@@ -164,7 +164,7 @@ Langkah klik demi klik saat membuat EC2 dan RDS (wizard *Launch instance* dan *C
 
 1. Ambil tangkapan layar halaman **Security Events**, **IP Response** (daftar aktif dan riwayat), dan **Device & Akun Ban** ketika ada data dari pengujian.
 2. Bandingkan IP Response dengan wireframe Gambar 3.5, lalu tulis persamaan dan perbedaannya di naskah.
-3. **Gambar 4.50 Laporan Efektivitas:** halaman `/admin/effectiveness` sudah dibangun (30 November 2026). Setelah deploy, tambahkan node *Record Alert to Dashboard* di workflow 1 (panduan 15 bagian 2.6), catat setiap percobaan resmi dengan tombol Mulai dan Selesai, lalu ambil screenshot halaman setelah semua skenario selesai. Gambar 4.31 (kanvas workflow 1) juga perlu diambil ulang karena ada node baru. `Rekap-efektivitas.xlsx` tidak dipakai lagi.
+3. **Gambar 4.50 Laporan Efektivitas:** halaman `/admin/effectiveness` sudah dibangun (30 November 2026). Setelah deploy, tambahkan node *Record Alert to Dashboard* di workflow 1 (panduan 15 bagian 2.6), catat setiap percobaan resmi dengan tombol Mulai dan Selesai, lalu ambil screenshot halaman setelah semua skenario selesai. Gambar 4.31 sudah diganti dengan kanvas yang memuat node baru (eksekusi #484). `Rekap-efektivitas.xlsx` tidak dipakai lagi.
 
 ---
 
