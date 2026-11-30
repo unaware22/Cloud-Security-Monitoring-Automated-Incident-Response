@@ -330,3 +330,50 @@ model VoucherUsage {
   @@index([userId, voucherId])
   @@map("voucher_usages")
 }
+
+// Wazuh alerts that reached the n8n Telegram branch. n8n posts one record per
+// alert after the Telegram node, so the effectiveness report can read the
+// Wazuh alert time, the time of the triggering app event, and whether the
+// Telegram message was sent.
+model WazuhAlert {
+  id                String    @id @default(uuid())
+  alertId           String    @unique @map("alert_id")
+  ruleId            String    @map("rule_id")
+  ruleLevel         Int?      @map("rule_level")
+  description       String?
+  eventType         String?   @map("event_type")
+  sourceIp          String?   @map("source_ip")
+  requestId         String?   @map("request_id")
+  agentName         String?   @map("agent_name")
+  eventAt           DateTime? @map("event_at") // app event that triggered the rule
+  alertAt           DateTime  @map("alert_at") // Wazuh alert timestamp
+  telegramOk        Boolean   @default(false) @map("telegram_ok")
+  telegramMessageId String?   @map("telegram_message_id")
+  notifiedAt        DateTime? @map("notified_at") // when n8n reported the Telegram result
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  @@index([ruleId, alertAt])
+  @@index([alertAt])
+  @@map("wazuh_alerts")
+}
+
+// One test attempt for the effectiveness report. The admin presses start and
+// finish; alerts, Telegram results and blocks inside that window are matched
+// automatically (src/lib/effectiveness.ts).
+model EffectivenessRun {
+  id             String    @id @default(uuid())
+  version        String    @default("V1")
+  scenario       String // S01..S10
+  label          String // attack, normal
+  variant        String?
+  testerIp       String?   @map("tester_ip")
+  startedAt      DateTime  @default(now()) @map("started_at")
+  endedAt        DateTime? @map("ended_at")
+  dashboardMatch Boolean?  @map("dashboard_match")
+  note           String?
+  createdBy      String    @map("created_by")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  @@index([version, startedAt])
+  @@map("effectiveness_runs")
+}

@@ -260,7 +260,7 @@ Tabel 3.5. Sumber data primer.
 | Sumber | Lokasi | Data yang diambil |
 |---|---|---|
 | Log keamanan aplikasi | `security_events.log` di EC2 aplikasi | Jenis kejadian, waktu, IP, *endpoint*, kode status, `request_id`, `device_ref` |
-| Log akses Nginx | `access.json.log` di EC2 aplikasi | IP, permintaan, kode status |
+| Log Nginx | `/var/log/nginx/access.log` dan `error.log` di EC2 aplikasi | IP, permintaan, kode status, termasuk penolakan 403 oleh daftar blokir |
 | Log Active Response | `saladinshop-active-response.log` di EC2 aplikasi | Aksi, IP, status, waktu penerapan |
 | Alert Wazuh | Wazuh Dashboard dan `alerts.json` | Nomor rule, level, waktu alert |
 | Eksekusi n8n | Menu *Executions* pada n8n | Cabang yang dijalankan, waktu |
@@ -410,7 +410,7 @@ Tabel 3.13. Konfigurasi sumber daya AWS.
 | Parameter | EC2 aplikasi | EC2 Wazuh | RDS PostgreSQL |
 |---|---|---|---|
 | Nama | ecommerce-app-skripsi | WAZUH | ecommerce-skripsi-rds |
-| Tipe dan kapasitas | t3.small (2 vCPU, 2 GiB RAM) | t3.large (2 vCPU, 8 GiB RAM) | db.t3.micro (2 vCPU, 1 GiB RAM) |
+| Tipe dan kapasitas | t3.micro (2 vCPU, 1 GiB RAM) | t3.medium (2 vCPU, 4 GiB RAM) | db.t3.micro (2 vCPU, 1 GiB RAM) |
 | Sistem operasi atau *engine* | Ubuntu Server 24.04 LTS | Ubuntu Server 24.04 LTS | PostgreSQL 16.9 |
 | Penyimpanan | EBS 20 GiB | EBS 50 GiB | gp3 20 GiB, *autoscaling* sampai 30 GiB |
 | Enkripsi penyimpanan | Tidak aktif | Tidak aktif | Aktif (AWS KMS) |
@@ -447,7 +447,7 @@ Wazuh Agent memakai dua port dengan fungsi berbeda. TCP 1515 dipakai saat agent 
 
 *Default VPC* dipilih karena seluruh subnetnya sudah memiliki jalur ke *internet gateway*, sehingga EC2 aplikasi dapat langsung diakses pelanggan tanpa konfigurasi jaringan tambahan. Konsekuensinya, subnet tempat RDS berada juga merupakan subnet publik. Basis data tetap tidak dapat dijangkau dari internet karena dua lapis perlindungan. Pertama, RDS tidak memiliki IP publik (*Publicly accessible* = *No*). Kedua, rds-sg hanya menerima koneksi dari app-sg. Praktik terbaik AWS adalah menempatkan basis data pada subnet privat yang tidak memiliki rute ke internet [18]. Pemisahan tersebut tidak diterapkan pada penelitian ini untuk menyederhanakan konfigurasi dan menekan biaya, dan dibahas sebagai keterbatasan.
 
-EC2 Wazuh memakai tipe yang lebih besar daripada EC2 aplikasi karena Wazuh Manager, Indexer, dan Dashboard berjalan pada satu mesin dan pengindeksan alert membutuhkan memori yang besar. Dokumentasi Wazuh merekomendasikan 4 vCPU dan 8 GiB RAM untuk 1–25 agent [28]. Kebutuhan memori tersebut terpenuhi, sedangkan jumlah vCPU dinilai cukup karena hanya satu agent yang dipantau. Kecukupan ini diperiksa melalui pengukuran CPU dan RAM pada Bab 4.
+Tipe instance dipilih dengan mempertimbangkan biaya, karena penelitian berjalan dengan kredit AWS yang terbatas. EC2 aplikasi memakai t3.micro karena hanya menjalankan satu kontainer Next.js dan Nginx dengan beban transaksi sintetis. EC2 Wazuh memakai tipe yang lebih besar, yaitu t3.medium, karena Wazuh Manager, Indexer, dan Dashboard berjalan pada satu mesin dan pengindeksan alert membutuhkan memori yang besar. Untuk instalasi tiga komponen pada satu mesin dengan 1–25 agent, dokumentasi Wazuh merekomendasikan 4 vCPU dan 8 GiB RAM [28]. Adapun kebutuhan minimum Wazuh Indexer sendiri adalah 2 *core* CPU dan 4 GB RAM [29]. Kapasitas t3.medium (2 vCPU, 4 GiB RAM) memenuhi batas minimum Indexer tersebut, tetapi hanya setengah dari rekomendasi untuk instalasi satu mesin, karena memori yang sama juga dipakai Wazuh Manager dan Dashboard. Kapasitas ini dinilai masih dapat diterima karena hanya satu agent yang dipantau dan alert hanya berasal dari pengujian terkendali, tetapi tetap dicatat sebagai keterbatasan penelitian. Kecukupan kedua server diperiksa melalui pengukuran CPU dan RAM pada Bab 4.
 
 Kapasitas penyimpanan disesuaikan dengan isi setiap server. EC2 aplikasi memakai 20 GiB untuk sistem operasi, *image* kontainer aplikasi, dan file log, dengan ruang cadangan untuk pembaruan *image* saat *deploy*. EC2 Wazuh memakai 50 GiB sesuai rekomendasi Wazuh untuk 1–25 agent dengan retensi alert selama 90 hari [28], karena indeks alert terus bertambah selama pengujian.
 
@@ -470,14 +470,14 @@ Dengan rancangan ini, port n8n dan Wazuh API tidak dibuka ke internet. Wazuh Das
 
 #### c. Rancangan pencatatan
 
-Pencatatan dirancang agar setiap kejadian dapat ditelusuri dari aplikasi sampai alert. Wazuh Agent pada EC2 aplikasi membaca tiga file log berformat JSON yang ditunjukkan pada Tabel 3.16. Format JSON dipilih karena Wazuh dapat langsung memecah setiap baris menjadi kolom dengan *decoder* bawaan, sehingga rule cukup memeriksa nilai kolom tanpa *decoder* tambahan.
+Pencatatan dirancang agar setiap kejadian dapat ditelusuri dari aplikasi sampai alert. Wazuh Agent pada EC2 aplikasi membaca sumber log yang ditunjukkan pada Tabel 3.16. Log milik aplikasi dan skrip respons ditulis dalam format JSON, karena Wazuh dapat langsung memecah setiap baris menjadi kolom dengan *decoder* bawaan, sehingga rule cukup memeriksa nilai kolom tanpa *decoder* tambahan. Log Nginx memakai format bawaannya dan dibaca dengan *decoder* Nginx yang tersedia di Wazuh.
 
 Tabel 3.16. Sumber log yang dibaca Wazuh Agent.
 
 | File log | Penulis | Isi | Dipakai untuk |
 |---|---|---|---|
 | `security_events.log` | Aplikasi Next.js | Kejadian keamanan, misalnya pola SQL injection, login gagal berulang, dan akses pesanan milik akun lain | Rule skenario S01–S10 dan rule lintas skenario |
-| `access.json.log` | Nginx | Setiap permintaan HTTP, termasuk permintaan yang ditolak dengan kode 403 karena IP terblokir | Bukti penegakan blokir dan pelacakan permintaan |
+| `/var/log/nginx/access.log` dan `error.log` | Nginx | Setiap permintaan HTTP, termasuk permintaan yang ditolak dengan kode 403 karena IP terblokir | Bukti penegakan blokir dan pelacakan permintaan |
 | `saladinshop-active-response.log` | Skrip `saladinshop-ip-control.py` | Hasil blokir dan buka blokir beserta statusnya | Rule 120000 untuk sinkronisasi dasbor |
 
 Setiap baris pada `security_events.log` memuat kolom yang ditunjukkan pada Tabel 3.17. Kolom yang sama dipakai oleh seluruh jenis kejadian, sedangkan keterangan tambahan, misalnya jumlah akun berbeda pada *credential stuffing*, ditambahkan sesuai jenis kejadian.
@@ -576,7 +576,7 @@ Alur kerja pertama ditunjukkan pada Gambar 3.3. Alur ini menerima alert dari Waz
 
 Gambar 3.3. Alur kerja penerima alert dan hasil tindakan.
 
-Node *Webhook* menerima alert dan memeriksa token pengirim. Node *Edit Fields* merapikan kolom yang dibutuhkan. Node *Switch* memilih cabang berdasarkan nomor rule. Untuk rule skenario, cabang *Send to Telegram* mengirim pesan kepada administrator. Untuk rule 120000, cabang *Sync IP Response to Dashboard* mengirim hasil tindakan agent ke API aplikasi, sehingga dasbor dapat membedakan perintah yang masih menunggu dari blokir yang sudah berlaku.
+Node *Webhook* menerima alert dan memeriksa token pengirim. Node *Edit Fields* merapikan kolom yang dibutuhkan. Node *Switch* memilih cabang berdasarkan nomor rule. Untuk rule skenario, cabang *Send to Telegram* mengirim pesan kepada administrator. Untuk rule 120000, cabang *Sync IP Response to Dashboard* mengirim hasil tindakan agent ke API aplikasi, sehingga dasbor dapat membedakan perintah yang masih menunggu dari blokir yang sudah berlaku. Setelah pesan Telegram dikirim, node *Record Alert to Dashboard* mencatat alert tersebut ke aplikasi beserta waktu alert dan status pengiriman Telegram, yang kemudian dipakai oleh laporan efektivitas.
 
 Alur kerja kedua ditunjukkan pada Gambar 3.4. Alur ini menjalankan perintah blokir dan buka blokir yang diminta administrator dari dasbor.
 
@@ -731,7 +731,7 @@ Tabel 4.1. Konfigurasi aktual sumber daya AWS.
 | Nama | ecommerce-app-skripsi | WAZUH | ecommerce-skripsi-rds |
 | Region dan *availability zone* | ap-southeast-1c | ap-southeast-1b | ap-southeast-1a |
 | Sistem operasi atau *engine* | Ubuntu Server 24.04 LTS (AMI ubuntu-noble-24.04-amd64-server-20260610) | Ubuntu Server 24.04 LTS (AMI yang sama), Wazuh 4.14.7 | PostgreSQL 16.9 |
-| Tipe instance | t3.small (2 vCPU, 2 GiB RAM) | t3.large (2 vCPU, 8 GiB RAM) | db.t3.micro (2 vCPU, 1 GiB RAM), Single-AZ |
+| Tipe instance | t3.micro (2 vCPU, 1 GiB RAM) | t3.medium (2 vCPU, 4 GiB RAM) | db.t3.micro (2 vCPU, 1 GiB RAM), Single-AZ |
 | Penyimpanan | EBS 20 GiB, tidak dienkripsi | EBS 50 GiB, tidak dienkripsi | gp3 20 GiB (3000 IOPS), *autoscaling* sampai 30 GiB, dienkripsi AWS KMS |
 | Jaringan | saladinshop-vpc (172.31.0.0/16), saladinshop-subnet-1c, IP privat 172.31.14.94 | saladinshop-vpc, saladinshop-subnet-1b, IP privat 172.31.23.40 | saladinshop-vpc, *subnet group* default-vpc-0bc87219026dc9e80 (saladinshop-subnet-1a, 1b, 1c), port 5432; *Publicly accessible*: No |
 | Security Group | app-sg | wazuh-sg | rds-sg |
@@ -814,11 +814,11 @@ igw-0f9fbe55a26335fca berstatus *Attached* pada saladinshop-vpc. *Internet gatew
 
 Gambar 4.9 menunjukkan daftar instance EC2 dan detail instance aplikasi.
 
-![Detail EC2 aplikasi](gambar-bab4/ec2-app-details.png)
+![Detail EC2 aplikasi](gambar-bab4/ec2-app-details-t3micro.png)
 
 Gambar 4.9. Daftar instance dan detail EC2 aplikasi.
 
-Baris yang ditandai pada daftar instance menunjukkan bahwa ecommerce-app-skripsi berstatus *Running*, bertipe t3.small, lolos seluruh pemeriksaan status (3/3), dan berada di AZ ap-southeast-1c. Pada bagian detail, instance berada di saladinshop-subnet-1c dan memakai AMI resmi Ubuntu Server 24.04 LTS (ubuntu-noble-24.04-amd64-server-20260610). Nilai IMDSv2 *Required* berarti layanan metadata instance hanya dapat diakses dengan token sesi. *Key pair* APP menunjukkan bahwa EC2 aplikasi memiliki kunci SSH sendiri yang berbeda dari EC2 Wazuh.
+Baris yang ditandai pada daftar instance menunjukkan bahwa ecommerce-app-skripsi berstatus *Running*, bertipe t3.micro, lolos seluruh pemeriksaan status (3/3), dan berada di AZ ap-southeast-1c. Pada bagian detail, instance berada di saladinshop-subnet-1c dan memakai AMI resmi Ubuntu Server 24.04 LTS (ubuntu-noble-24.04-amd64-server-20260610). Nilai IMDSv2 *Required* berarti layanan metadata instance hanya dapat diakses dengan token sesi. *Key pair* APP menunjukkan bahwa EC2 aplikasi memiliki kunci SSH sendiri yang berbeda dari EC2 Wazuh. Bagian bawah gambar, yang memuat AMI dan *key pair*, diambil dari halaman detail yang sama sebelum tipe instance diturunkan. Penggantian tipe instance hanya menghentikan lalu menjalankan ulang instance yang sama, sehingga AMI dan *key pair* tidak berubah. Sebaliknya, IP publik berubah setiap kali instance dihentikan dan dijalankan ulang, sehingga nama domain toko dan daftar pengecualian skrip blokir perlu diperbarui setelahnya.
 
 Gambar 4.10 menunjukkan konfigurasi jaringan EC2 aplikasi.
 
@@ -840,11 +840,11 @@ EC2 aplikasi memakai satu volume EBS sebagai *root device* (/dev/sda1) berukuran
 
 Gambar 4.12 menunjukkan detail instance EC2 Wazuh.
 
-![Detail EC2 Wazuh](gambar-bab4/ec2-wazuh-details.png)
+![Detail EC2 Wazuh](gambar-bab4/ec2-wazuh-details-t3medium.png)
 
 Gambar 4.12. Daftar instance dan detail EC2 Wazuh.
 
-Instance WAZUH berstatus *Running*, bertipe t3.large, dan berada di AZ ap-southeast-1b pada saladinshop-subnet-1b. Instance memakai AMI yang sama dengan EC2 aplikasi sehingga konfigurasi dan pembaruan keamanan kedua server seragam. IMDSv2 juga diwajibkan, dan *key pair* WAZUH berbeda dari *key pair* aplikasi, sehingga kebocoran satu kunci tidak membuka akses ke server lainnya.
+Instance WAZUH berstatus *Running*, bertipe t3.medium, dan berada di AZ ap-southeast-1b pada saladinshop-subnet-1b. Instance memakai AMI yang sama dengan EC2 aplikasi sehingga konfigurasi dan pembaruan keamanan kedua server seragam. IMDSv2 juga diwajibkan, dan *key pair* WAZUH berbeda dari *key pair* aplikasi, sehingga kebocoran satu kunci tidak membuka akses ke server lainnya. Seperti pada Gambar 4.9, bagian AMI dan *key pair* diambil sebelum tipe instance diturunkan karena nilainya tidak berubah.
 
 Gambar 4.13 menunjukkan konfigurasi jaringan EC2 Wazuh.
 
@@ -965,31 +965,49 @@ Subbab ini menunjukkan jalur data dari aplikasi sampai Wazuh Manager secara beru
 
 ### 4.2.1 Sumber Log pada Wazuh Agent
 
-File log yang dibaca Wazuh Agent didaftarkan melalui blok `<localfile>` pada `/var/ossec/etc/ossec.conf` di EC2 aplikasi. Konfigurasi tersebut ditampilkan dengan perintah `sudo grep -n -A 6 '<localfile>' /var/ossec/etc/ossec.conf`, dan hasilnya ditunjukkan pada Gambar 4.25.
+File log yang dibaca Wazuh Agent didaftarkan melalui blok `<localfile>` pada `/var/ossec/etc/ossec.conf` di EC2 aplikasi. Blok untuk log penelitian ditampilkan dengan perintah `grep`, dan hasilnya ditunjukkan pada Gambar 4.25.
 
-[Sisipkan tangkapan layar: (a) hasil perintah `sudo grep -n -A 6 '<localfile>' /var/ossec/etc/ossec.conf` pada EC2 aplikasi, (b) hasil perintah `sudo grep 'Analyzing file' /var/ossec/logs/ossec.log | tail -n 5`.]
+![Localfile](gambar-bab4/agent-localfile.png)
+
+(a) Blok `<localfile>` untuk log aplikasi dan log hasil tindakan.
+
+![Analyzing file](gambar-bab4/agent-analyzing.png)
+
+(b) Pesan *Analyzing file* pada log agent.
 
 Gambar 4.25. Sumber log yang dibaca Wazuh Agent.
 
-Sesuai rancangan pada Tabel 3.16, agent membaca tiga file log berformat JSON. File `security_events.log` berisi kejadian keamanan yang ditulis aplikasi, `access.json.log` berisi log akses Nginx, dan `saladinshop-active-response.log` berisi hasil tindakan blokir dan buka blokir yang kemudian dikenali sebagai rule 120000. Nilai `<log_format>json</log_format>` membuat Wazuh langsung memecah setiap baris menjadi kolom, sehingga rule dapat memeriksa kolom tertentu seperti `event_type` tanpa perlu *decoder* tambahan. Pesan *Analyzing file* pada log agent menunjukkan bahwa ketiga file benar-benar sedang dibaca. [isi: cocokkan nama dan jumlah file dengan tangkapan layar.]
+Panel (a) menunjukkan dua blok `<localfile>` berformat JSON sesuai rancangan pada Tabel 3.16. Blok pertama membaca `security_events.log` yang berisi kejadian keamanan dari aplikasi, sedangkan blok kedua membaca `saladinshop-active-response.log` yang berisi hasil tindakan blokir dan buka blokir dan kemudian dikenali sebagai rule 120000. Nilai `<log_format>json</log_format>` membuat Wazuh langsung memecah setiap baris menjadi kolom, sehingga rule dapat memeriksa kolom tertentu seperti `event_type`. Kedua blok juga diberi label `@source` untuk membedakan asal log. Panel (b) menunjukkan bahwa *logcollector* pada agent sedang membaca `saladinshop-active-response.log` serta log Nginx `/var/log/nginx/access.log` dan `error.log`. Pesan untuk `security_events.log` terbit lebih awal saat agent dijalankan, sehingga tidak tampil pada lima baris terakhir. [isi: tambahkan baris *Analyzing file* untuk `security_events.log` apabila diperlukan, misalnya dengan `sudo grep 'Analyzing file' /var/ossec/logs/ossec.log | grep security_events | tail -n 1`.]
 
-Konfigurasi FIM pada agent yang sama ditampilkan dengan perintah `sudo grep -n -B 1 -A 1 'whodata' /var/ossec/etc/ossec.conf`, dan hasilnya ditunjukkan pada Gambar 4.26.
+Konfigurasi FIM pada agent yang sama ditampilkan dengan perintah `sudo grep -n 'whodata' /var/ossec/etc/ossec.conf`, sedangkan aturan audit yang dipasang Wazuh ditampilkan dengan `sudo auditctl -l | grep wazuh_fim`. Hasilnya ditunjukkan pada Gambar 4.26.
 
-[Sisipkan tangkapan layar: (a) baris `<directories ... whodata="yes">` untuk `/etc/nginx`, `.env`, `docker-compose.aws.yml`, dan `Dockerfile`; (b) hasil `sudo auditctl -l | grep wazuh_fim` yang menunjukkan aturan audit untuk *whodata* aktif.]
+![FIM whodata](gambar-bab4/fim-whodata.png)
+
+(a) Baris `<directories>` dengan mode *whodata*.
+
+![Aturan audit](gambar-bab4/fim-auditctl.png)
+
+(b) Aturan audit `wazuh_fim` yang aktif.
 
 Gambar 4.26. Konfigurasi FIM dengan mode *whodata*.
 
-Konfigurasi ini sesuai dengan cakupan pada Tabel 3.18. [isi: jelaskan baris yang terlihat, termasuk bahwa `report_changes` tidak aktif pada `.env`.]
+Panel (a) menunjukkan tiga baris `<directories>` dengan `whodata="yes"` sesuai cakupan pada Tabel 3.18, yaitu `/etc/nginx`, `.env`, serta `docker-compose.aws.yml` dan `Dockerfile`. Opsi `report_changes` aktif pada konfigurasi Nginx dan berkas *deploy* agar baris yang berubah ikut tercatat, tetapi tidak aktif pada `.env` sehingga kunci rahasia tidak tersalin ke alert. Panel (b) menunjukkan bahwa Wazuh memasang empat aturan audit Linux dengan kunci `wazuh_fim`. Opsi `-p wa` berarti setiap penulisan (*write*) dan perubahan atribut (*attribute*) pada keempat lokasi tersebut dicatat bersama pengguna dan proses pelakunya.
 
 ### 4.2.2 Contoh Log Kejadian Keamanan
 
-Aplikasi mencatat setiap kejadian keamanan sebagai satu baris JSON pada `security_events.log`. Contoh baris log ditampilkan di EC2 aplikasi dengan perintah `grep -F '"event_type":"sql_injection_attempt"' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 1 | python3 -m json.tool`. Bagian `python3 -m json.tool` menampilkan setiap kolom pada baris terpisah agar mudah dibaca. Hasilnya ditunjukkan pada Gambar 4.27.
+Aplikasi mencatat setiap kejadian keamanan sebagai satu baris JSON pada `security_events.log`. Contoh berikut berasal dari satu percobaan SQL injection dari Kali Linux pada 30 November 2026 pukul 18.53 WIB, yaitu permintaan `/api/products?search=' OR 1=1 --`. Baris lognya ditampilkan di EC2 aplikasi dengan perintah `grep -F '"event_type":"sql_injection_attempt"' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 1 | python3 -m json.tool`. Bagian `python3 -m json.tool` menampilkan setiap kolom pada baris terpisah agar mudah dibaca. Respons yang diterima penguji dan baris log tersebut ditunjukkan pada Gambar 4.27.
 
-[Sisipkan tangkapan layar: satu baris log `sql_injection_attempt` yang ditampilkan per kolom, dengan IP disamarkan.]
+![Respons uji SQL injection](gambar-bab4/uji-sqli-respons-400.png)
+
+(a) Respons pada browser penguji.
+
+![Baris log](gambar-bab4/log-sqli-json.png)
+
+(b) Baris log yang sama, per kolom dan dalam bentuk aslinya.
 
 Gambar 4.27. Contoh baris log kejadian keamanan.
 
-Setiap baris memuat jenis kejadian (`event_type`), waktu, alamat IP, *endpoint*, kode status, `request_id`, dan `device_ref`. Kolom `request_id` dipakai untuk menelusuri kejadian yang sama pada log aplikasi, alert Wazuh, dan pesan Telegram. Nilai cookie, token, dan kata sandi tidak dicatat, sehingga log tidak menjadi sumber kebocoran data baru.
+Panel (a) menunjukkan bahwa *middleware* menolak permintaan dengan kode 400, pesan *Malicious or invalid request query parameters detected*, dan `request_id` req-mx37lor0-rwwsh. Panel (b) menunjukkan baris log dengan `request_id` yang sama, sehingga respons yang diterima penguji dapat dicocokkan dengan catatan di server. Kolom `endpoint` disimpan dalam bentuk *URL-encoded*, sedangkan `payload_snippet` menyimpan potongan masukan yang sudah diterjemahkan, yaitu `?search=' OR 1=1 --`. Alamat 114.10.79.49 adalah IP publik dinamis jaringan penguji, bukan IP administrator. Tiga baris terakhir pada panel (b) adalah bentuk asli baris log yang dibaca Wazuh Agent, dan baris inilah yang dipakai pada pengujian rule di Subbab 4.2.4. Secara umum, setiap baris memuat jenis kejadian (`event_type`), waktu, alamat IP, *endpoint*, kode status, `request_id`, dan `device_ref`. Kolom `request_id` dipakai untuk menelusuri kejadian yang sama pada log aplikasi, alert Wazuh, dan pesan Telegram. Nilai cookie, token, dan kata sandi tidak dicatat, sehingga log tidak menjadi sumber kebocoran data baru.
 
 ### 4.2.3 Status Wazuh Agent
 
@@ -1005,11 +1023,11 @@ Ringkasan *Agen berdasarkan status* menunjukkan satu agent berstatus *Aktif* dan
 
 Kecocokan rule diperiksa dengan alat bawaan `wazuh-logtest` pada EC2 Wazuh. Alat ini menerima satu baris log, lalu menampilkan cara Wazuh membaca baris tersebut dan rule yang terpicu tanpa harus menjalankan serangan. Baris log pada Gambar 4.27 ditempelkan ke `sudo /var/ossec/bin/wazuh-logtest`, dan hasilnya ditunjukkan pada Gambar 4.29.
 
-[Sisipkan tangkapan layar: keluaran `wazuh-logtest` untuk baris log pada Gambar 4.27, sampai bagian Phase 3 dan "Alert to be generated".]
+![wazuh-logtest](gambar-bab4/wazuh-logtest-110100.png)
 
 Gambar 4.29. Hasil pengujian rule dengan wazuh-logtest.
 
-Keluaran `wazuh-logtest` terdiri atas tiga tahap. Tahap pertama (*pre-decoding*) membaca baris log mentah. Tahap kedua (*decoding*) memakai *decoder* JSON untuk memecah baris menjadi kolom, termasuk `event_type` dan alamat IP sumber. Tahap ketiga (*filtering*) menunjukkan rule yang terpicu, yaitu rule 110100 dengan level [isi: level] dan deskripsi [isi: deskripsi], diikuti keterangan *Alert to be generated*. Rule berbasis frekuensi, seperti 110301 dan 110501, diuji dengan menempelkan baris yang sama beberapa kali dalam satu sesi `wazuh-logtest` sampai ambang batasnya tercapai. Dengan cara ini, setiap rule dapat diperiksa ulang oleh pihak lain cukup dengan contoh baris log.
+Alat yang dipakai adalah `wazuh-logtest` versi 4.14.7, sama dengan versi manager. Keluarannya terdiri atas tiga tahap. Tahap pertama (*pre-decoding*) membaca baris log mentah apa adanya. Tahap kedua (*decoding*) memakai *decoder* bernama `json` untuk memecah baris menjadi kolom, misalnya `event_type: 'sql_injection_attempt'`, `ip_address`, dan `request_id`. Tahap ketiga (*filtering*) menunjukkan rule yang terpicu, yaitu rule 110100 dengan level 12 dan deskripsi *SALADINSHOP: SQL injection attempt from 114.10.79.49 to /api/products?search=%27+OR+1%3D1+--*. Rule tersebut masuk ke kelompok `saladinshop`, `web_security`, `sql_injection`, dan `attack`, lalu diakhiri keterangan *Alert to be generated*. Artinya, baris log yang sama akan menghasilkan alert ketika dikirim oleh agent. Rule berbasis frekuensi, seperti 110301 dan 110501, diuji dengan menempelkan baris yang sama beberapa kali dalam satu sesi `wazuh-logtest` sampai ambang batasnya tercapai. Dengan cara ini, setiap rule dapat diperiksa ulang oleh pihak lain cukup dengan contoh baris log.
 
 Rule yang terpasang pada manager dan hasil pemeriksaannya ditunjukkan pada Tabel 4.4. Isi lengkap berkas `saladinshop_rules.xml` dimuat pada Lampiran A. Sintaks rule diperiksa dengan `wazuh-analysisd -t`, kecocokannya diperiksa dengan `wazuh-logtest`, dan kolom *Terverifikasi* diisi *Ya* apabila rule menghasilkan alert saat pengujian skenario pada Subbab 4.6.
 
@@ -1053,93 +1071,121 @@ Susunan node pada workflow 1 ditunjukkan pada Gambar 4.31.
 
 Gambar 4.31. Susunan node workflow 1.
 
-Alert dari Wazuh masuk melalui node *Webhook*, dirapikan oleh node *Edit Fields*, lalu dipilah oleh node *Switch* berdasarkan nomor rule. Alert serangan diteruskan ke node *Send a text message* untuk dikirim ke Telegram, sedangkan rule 120000 yang membawa hasil tindakan agent diteruskan ke node *Sync IP Response to Dashboard*. [isi: setelah keluaran *Switch* disesuaikan dengan daftar rule pada Tabel 3.19, ganti tangkapan layar ini dengan versi terbaru.]
+Alert dari Wazuh masuk melalui node *Webhook*, dirapikan oleh node *Edit Fields*, lalu dipilah oleh node *Switch*. *Switch* hanya memiliki dua keluaran. Keluaran *Hasil Tindakan* menerima rule 120000 dan meneruskannya ke node *Sync IP Response to Dashboard*, sedangkan keluaran *Fallback* menerima alert lainnya dan meneruskannya ke node *Send a text message*. Konfigurasi node *Switch* ditunjukkan pada Gambar 4.32.
+
+![Switch](gambar-bab4/n8n-wf1-switch.png)
+
+Gambar 4.32. Konfigurasi node *Switch* pada workflow 1.
+
+*Switch* memakai satu aturan, yaitu `String($json.rule_id)` sama dengan `120000`, dengan nama keluaran *Hasil Tindakan*. Opsi *Fallback Output* bernilai *Extra Output*, sehingga setiap alert yang tidak cocok dengan aturan tersebut diarahkan ke keluaran *Fallback*. Daftar rule yang layak dikirim ke Telegram tidak ditulis ulang di n8n, karena pemilihan itu sudah dilakukan oleh `<rule_id>` pada blok `<integration>` Wazuh (Tabel 3.20). Dengan cara ini, daftar rule hanya dirawat di satu tempat.
 
 ![Webhook workflow 1](gambar-bab4/n8n-wf1-webhook.png)
 
-Gambar 4.32. Konfigurasi node *Webhook* pada workflow 1.
+Gambar 4.33. Konfigurasi node *Webhook* pada workflow 1.
 
 Node *Webhook* menerima permintaan POST pada jalur wazuh-alert. Autentikasi *Header Auth* dengan kredensial Wazuh Manager mewajibkan setiap permintaan membawa token rahasia pada header `X-Wazuh-Token`, sehingga pihak lain tidak dapat mengirim alert palsu. Alamat *webhook* hanya dapat dijangkau melalui jaringan Tailscale dan disamarkan pada gambar.
 
 ![Edit Fields workflow 1](gambar-bab4/n8n-wf1-editfields.png)
 
-Gambar 4.33. Pemetaan kolom alert pada node *Edit Fields*.
+Gambar 4.34. Pemetaan kolom alert pada node *Edit Fields*.
 
 Node *Edit Fields* mengambil kolom yang dibutuhkan dari alert Wazuh dan memberinya nama yang seragam, misalnya `alert_id`, `rule_id`, `rule_level`, `description`, `event_type`, `timestamp`, dan `source_ip`. Penyeragaman ini membuat node berikutnya dapat membaca data yang sama walaupun format alert dari setiap rule berbeda.
 
 ![Edit Fields hasil tindakan](gambar-bab4/n8n-wf1-editfields-block.png)
 
-Gambar 4.34. Pemetaan kolom hasil tindakan pada node *Edit Fields*.
+Gambar 4.35. Pemetaan kolom hasil tindakan pada node *Edit Fields*.
 
 Untuk alert rule 120000, *Edit Fields* juga menyiapkan kolom hasil tindakan. Kolom `block_mode` bernilai *temporary* apabila blokir dilakukan otomatis oleh Wazuh dan *permanent* apabila dilakukan administrator. Kolom `timeout_seconds` bernilai 1800 untuk blokir otomatis, dan `expires_at` dihitung sebagai waktu blokir ditambah 1.800.000 milidetik atau 30 menit. Nilai ini sesuai dengan durasi blokir yang ditetapkan pada Subbab 3.2.3.
 
 ![Telegram](gambar-bab4/n8n-wf1-telegram.png)
 
-Gambar 4.35. Konfigurasi node *Send a text message*.
+Gambar 4.36. Konfigurasi node *Send a text message*.
 
 Node *Send a text message* memakai kredensial bot Telegram untuk mengirim pesan ke akun administrator. Isi pesan memuat nomor rule, level, jenis kejadian, deskripsi, waktu, IP sumber, target, agent, dan `request_id`. `request_id` dipakai untuk mencocokkan pesan dengan log aplikasi dan alert Wazuh. Chat ID tujuan disamarkan.
 
 ![Sync IP Response](gambar-bab4/n8n-wf1-sync.png)
 
-Gambar 4.36. Konfigurasi node *Sync IP Response to Dashboard*.
+Gambar 4.37. Konfigurasi node *Sync IP Response to Dashboard*.
 
 Node *Sync IP Response to Dashboard* mengirim hasil tindakan agent ke API aplikasi, berisi aksi, status, IP, aktor, `alert_id`, `rule_id`, mode blokir, *timeout*, dan waktu kedaluwarsa. Node ini diatur untuk mencoba ulang secara otomatis apabila gagal, sehingga hasil tindakan tidak hilang ketika aplikasi sedang sibuk. Data inilah yang ditampilkan pada halaman IP Response.
 
-Alur kerja penerima alert saat menangani satu kejadian ditunjukkan pada Gambar 4.37. Pada eksekusi [isi: ID eksekusi], alert rule [isi: nomor rule] diterima oleh node *Webhook*, dirapikan oleh *Edit Fields*, lalu diarahkan oleh *Switch* ke cabang Telegram. Pesan yang diterima administrator memuat nomor rule, jenis kejadian, IP, dan `request_id` yang sama dengan alert Wazuh.
+Node *Send a text message* diikuti oleh node *Record Alert to Dashboard*. Node ini mengirim POST ke `/api/internal/security/alert-records` dengan kredensial yang sama dengan node *Sync IP Response to Dashboard*. Isinya adalah nomor alert dan rule, IP sumber, `request_id`, waktu kejadian pada log aplikasi (`data.created_at`), waktu alert Wazuh (`timestamp`), dan status keberhasilan pengiriman Telegram. Pengaturan *On Error* pada node Telegram diubah menjadi *Continue*, sehingga alert tetap tercatat walaupun pengiriman Telegram gagal, dan kegagalan itu tercatat sebagai notifikasi yang tidak terkirim. [Ganti tangkapan layar Gambar 4.31 setelah node ini ditambahkan.]
 
-[Sisipkan tangkapan layar: (a) eksekusi workflow 1 pada cabang Telegram, (b) pesan Telegram yang sesuai.]
+Alur kerja penerima alert saat menangani satu kejadian ditunjukkan pada Gambar 4.38. Pada eksekusi #478 tanggal 30 November 2026 pukul 18.53.16, alert rule 110100 dari percobaan pada Gambar 4.27 diterima oleh node *Webhook*, dirapikan oleh *Edit Fields*, lalu diarahkan oleh *Switch* melalui keluaran *Fallback* ke node Telegram. Seluruh node pada jalur tersebut bertanda centang hijau dan eksekusi selesai dalam 3,345 detik, termasuk waktu tunggu jawaban dari server Telegram. Satu detik kemudian, eksekusi pukul 18.53.17 membawa hasil blokir dari agent (rule 120000) melalui keluaran *Hasil Tindakan*. Pesan pada panel (b) diterima administrator pukul 18.53 dan memuat Rule ID 110100, level 12, IP sumber, target, agent saladinshop-app-ec2, dan Request ID req-mx37lor0-rwwsh yang sama dengan Gambar 4.27.
 
-Gambar 4.37. Eksekusi alur kerja penerima alert dan pesan Telegram.
+![Eksekusi cabang Telegram](gambar-bab4/n8n-wf1-eksekusi-alert.png)
+
+(a) Eksekusi workflow 1 melalui keluaran *Fallback* ke Telegram.
+
+![Pesan Telegram](gambar-bab4/telegram-alert-110100.png)
+
+(b) Pesan Telegram untuk alert 110100.
+
+Gambar 4.38. Eksekusi alur kerja penerima alert dan pesan Telegram.
 
 ### 4.3.2 Workflow 2: Pengendalian IP Manual
 
-Susunan node pada workflow 2 ditunjukkan pada Gambar 4.38.
+Susunan node pada workflow 2 ditunjukkan pada Gambar 4.39.
 
 ![Workflow 2](gambar-bab4/n8n-wf2-canvas.png)
 
-Gambar 4.38. Susunan node workflow 2.
+Gambar 4.39. Susunan node workflow 2.
 
 Workflow 2 terdiri atas empat node berurutan. *Webhook* menerima perintah dari dasbor, *Edit Fields* menyiapkan parameter, *HTTP Request* meminta token sesi dari Wazuh API, dan *HTTP Request1* mengirim perintah Active Response ke agent.
 
 ![Webhook workflow 2](gambar-bab4/n8n-wf2-webhook.png)
 
-Gambar 4.39. Konfigurasi node *Webhook* pada workflow 2.
+Gambar 4.40. Konfigurasi node *Webhook* pada workflow 2.
 
 Node *Webhook* menerima permintaan pada jalur saladinshop-ip-control dengan autentikasi *Header Auth*, sehingga hanya backend aplikasi yang mengetahui token yang dapat meminta blokir atau buka blokir. Pengaturan *Respond: When Last Node Finishes* membuat dasbor menerima jawaban setelah perintah selesai dikirim ke Wazuh, bukan sebelumnya.
 
 ![Edit Fields workflow 2](gambar-bab4/n8n-wf2-editfields.png)
 
-Gambar 4.40. Pemetaan parameter pada node *Edit Fields* workflow 2.
+Gambar 4.41. Pemetaan parameter pada node *Edit Fields* workflow 2.
 
 *Edit Fields* menyiapkan empat parameter, yaitu `action` (block atau unblock, diubah ke huruf kecil), `ip_address`, `actor` (bawaan admin:n8n), dan `alert_id`. Apabila `alert_id` tidak dikirim, nomor eksekusi n8n dipakai sebagai referensi agar setiap perintah tetap dapat ditelusuri.
 
 ![HTTP Request autentikasi](gambar-bab4/n8n-wf2-http-auth.png)
 
-Gambar 4.41. Permintaan token pada node *HTTP Request*.
+Gambar 4.42. Permintaan token pada node *HTTP Request*.
 
 Node *HTTP Request* mengirim POST ke `/security/user/authenticate` pada Wazuh API di alamat Tailscale 100.107.159.126 port 55000. Permintaan memakai *Basic Auth* dengan akun API Wazuh dan menghasilkan token sesi (JWT). Opsi *Ignore SSL Issues* aktif karena Wazuh API memakai sertifikat yang ditandatangani sendiri. Lalu lintas tetap terenkripsi oleh terowongan Tailscale, tetapi identitas sertifikat server tidak diverifikasi. Hal ini dicatat sebagai keterbatasan.
 
 ![HTTP Request1 Active Response](gambar-bab4/n8n-wf2-http-ar.png)
 
-Gambar 4.42. Pengiriman perintah Active Response pada node *HTTP Request1*.
+Gambar 4.43. Pengiriman perintah Active Response pada node *HTTP Request1*.
 
 Node *HTTP Request1* mengirim PUT ke `/active-response` pada Wazuh API. Parameter `agents_list` menentukan agent tujuan, yaitu agent EC2 aplikasi, dan token dari node sebelumnya dikirim pada header `Authorization: Bearer`.
 
 ![HTTP Request1 body](gambar-bab4/n8n-wf2-http-ar-body.png)
 
-Gambar 4.43. Isi perintah Active Response.
+Gambar 4.44. Isi perintah Active Response.
 
 Isi permintaan memanggil perintah `!saladinshop-ip-control.py` dengan argumen aksi, IP, aktor, dan `alert_id` dari *Edit Fields*. Tanda seru membuat Wazuh menjalankan skrip secara langsung tanpa bergantung pada nama perintah yang terikat pada nilai *timeout*. Cara ini dipakai setelah perintah buka blokir dari dasbor sempat gagal dengan error 1652 (Tabel 4.5 nomor 5).
 
-Alur kerja pengendalian IP manual saat menangani satu perintah ditunjukkan pada Gambar 4.44. Administrator meminta [isi: blokir/buka blokir] untuk IP uji pada [isi: waktu]. n8n memperoleh token dari Wazuh API, lalu mengirim perintah ke agent. Agent mencatat status [isi: blocked/unblocked], dan hasil tersebut kembali ke dasbor melalui rule 120000.
+Alur kerja pengendalian IP manual saat menangani satu perintah ditunjukkan pada Gambar 4.45. Administrator menekan tombol *Unblock* untuk IP 114.10.79.49 pada 30 November 2026 pukul 19.02, sekitar sembilan menit setelah IP tersebut diblokir otomatis akibat percobaan pada Gambar 4.27. Workflow 2 berjalan pada eksekusi #480 pukul 19.02.53 dan selesai dalam 494 milidetik (panel a). Node *HTTP Request* memperoleh token dari Wazuh API, lalu node *HTTP Request1* mengirim PUT ke `/active-response`. Wazuh menjawab *AR command was sent to all agents* dengan `total_affected_items` bernilai 1 untuk agent 001 dan tanpa kegagalan (panel b). Token sesi pada panel masukan disamarkan. Agent kemudian menjalankan skrip dan mencatat status *unblocked*. Dua detik kemudian, catatan tersebut tiba di workflow 1 sebagai rule 120000 pada eksekusi #481 pukul 19.02.55 dan diteruskan ke *Sync IP Response to Dashboard* (panel c). Halaman IP Response lalu menampilkan pesan *IP 114.10.79.49 berhasil dibuka kembali*, daftar IP terblokir kosong, dan riwayat memuat baris UNBLOCK - UNBLOCKED oleh admin (panel d). Baris blokir sebelumnya bertanda *Dibuka 30 Nov 2026, 19.02*, yang menunjukkan bahwa perbaikan pada Tabel 4.5 nomor 16 telah berjalan.
 
-[Sisipkan tangkapan layar: (a) eksekusi workflow 2 dan keluaran node PUT, (b) eksekusi workflow 1 cabang 120000, (c) riwayat IP Response.]
+![Eksekusi workflow 2](gambar-bab4/n8n-wf2-eksekusi.png)
 
-Gambar 4.44. Penelusuran satu perintah manual dari dasbor sampai agent.
+(a) Eksekusi workflow 2.
+
+![Keluaran PUT](gambar-bab4/n8n-wf2-put-output.png)
+
+(b) Konfigurasi dan keluaran node PUT.
+
+![Eksekusi cabang hasil tindakan](gambar-bab4/n8n-wf1-eksekusi-sync.png)
+
+(c) Eksekusi workflow 1 melalui keluaran *Hasil Tindakan* ke *Sync IP Response to Dashboard*.
+
+![Riwayat IP Response](gambar-bab4/ip-response-unblock.png)
+
+(d) Halaman IP Response setelah buka blokir.
+
+Gambar 4.45. Penelusuran satu perintah manual dari dasbor sampai agent.
 
 ### 4.3.3 Autentikasi Antarkomponen
 
-Kunci autentikasi yang menghubungkan Wazuh, n8n, aplikasi, dan Telegram sesuai rancangan pada Tabel 3.12 ditunjukkan pada Gambar 4.45.
+Kunci autentikasi yang menghubungkan Wazuh, n8n, aplikasi, dan Telegram sesuai rancangan pada Tabel 3.12 ditunjukkan pada Gambar 4.46.
 
 ![Kredensial Wazuh Manager](gambar-bab4/n8n-cred-wazuh-manager.png)
 
@@ -1161,39 +1207,59 @@ Kunci autentikasi yang menghubungkan Wazuh, n8n, aplikasi, dan Telegram sesuai r
 
 (e) Nama variabel pada `.env` aplikasi dengan nilai disamarkan.
 
-[Sisipkan tangkapan layar: (f) hasil `curl` ke *webhook* wazuh-alert tanpa header `X-Wazuh-Token` yang dijawab 403.]
+![Webhook tanpa token](gambar-bab4/webhook-tanpa-token-403.png)
 
-Gambar 4.45. Kunci autentikasi antarkomponen.
+(f) Permintaan ke *webhook* wazuh-alert tanpa header `X-Wazuh-Token` ditolak 403.
+
+Gambar 4.46. Kunci autentikasi antarkomponen.
 
 Kredensial "Wazuh Manager" bertipe *Header Auth* dengan nama header `X-Wazuh-Token`. Nilainya disembunyikan oleh n8n dan harus sama dengan `<api_key>` pada blok `<integration>` (Gambar 4.30). Kredensial pada panel (b) memakai header `X-Admin-Control-Token` dan nilainya harus sama dengan `N8N_IP_CONTROL_WEBHOOK_TOKEN` pada `.env` aplikasi. Kredensial pada panel (c) memakai header `X-Security-Automation-Token` dan nilainya harus sama dengan `SECURITY_AUTOMATION_TOKEN`. Panel (d) menunjukkan bahwa token bot Telegram diterima Telegram Bot API (*Connection tested successfully*).
 
-Nilai setiap kunci disembunyikan oleh n8n dan tidak dapat dibaca kembali dari antarmuka. Karena itu, kesesuaian kunci di kedua sisi dibuktikan dari perilaku sistem, bukan dari nilainya. Secara positif, eksekusi workflow 1 tercatat setiap kali Wazuh mengirim alert, perintah dari dasbor menjalankan workflow 2, dan hasil tindakan muncul di dasbor. Secara negatif, permintaan ke *webhook* tanpa header yang benar ditolak dengan kode 403 sebelum workflow berjalan (panel f). [isi: catat kode respons dan waktu uji pada panel (f).] Panel (e) dihasilkan dengan perintah `sed -E 's/=.+/=<disamarkan>/'` yang mengganti setiap nilai dengan teks `<disamarkan>`. Daftar variabel pada `.env` aplikasi memuat `DATABASE_URL`, `MIDTRANS_IS_PRODUCTION`, `MIDTRANS_SERVER_KEY`, `N8N_IP_CONTROL_WEBHOOK_URL`, `N8N_IP_CONTROL_WEBHOOK_TOKEN`, dan `SECURITY_AUTOMATION_TOKEN`. Nilai variabel tersebut tidak ditampilkan karena berisi alamat basis data, kata sandi, dan token.
+Nilai setiap kunci disembunyikan oleh n8n dan tidak dapat dibaca kembali dari antarmuka. Karena itu, kesesuaian kunci di kedua sisi dibuktikan dari perilaku sistem, bukan dari nilainya. Secara positif, eksekusi workflow 1 tercatat setiap kali Wazuh mengirim alert, perintah dari dasbor menjalankan workflow 2, dan hasil tindakan muncul di dasbor. Secara negatif, permintaan ke *webhook* tanpa header yang benar ditolak sebelum workflow berjalan. Pada panel (f), permintaan `curl` tanggal 29 November 2026 pukul 17.45.42 GMT tanpa header `X-Wazuh-Token` dijawab `HTTP/1.1 403 Forbidden` dengan pesan *Authorization data is wrong!*, dan tidak ada eksekusi baru yang tercatat pada workflow 1. Dengan demikian, hanya pengirim yang memegang token yang sama dengan Wazuh Manager yang dapat memicu workflow. Panel (e) dihasilkan dengan perintah `sed -E 's/=.+/=<disamarkan>/'` yang mengganti setiap nilai dengan teks `<disamarkan>`. Daftar variabel pada `.env` aplikasi memuat `DATABASE_URL`, `MIDTRANS_IS_PRODUCTION`, `MIDTRANS_SERVER_KEY`, `N8N_IP_CONTROL_WEBHOOK_URL`, `N8N_IP_CONTROL_WEBHOOK_TOKEN`, dan `SECURITY_AUTOMATION_TOKEN`. Nilai variabel tersebut tidak ditampilkan karena berisi alamat basis data, kata sandi, dan token.
 
 ## 4.4 Hasil Implementasi Dasbor Administrator
 
-Dasbor administrator dibangun sesuai rancangan pada Gambar 3.5 dan Gambar 3.6. Halaman Security Events pada Gambar 4.46 menampilkan kejadian keamanan beserta nomor rule yang dipetakan.
+Dasbor administrator dibangun sesuai rancangan pada Gambar 3.5 dan Gambar 3.6. Halaman Security Events pada Gambar 4.47 menampilkan kejadian keamanan beserta nomor rule yang dipetakan.
 
-[Sisipkan tangkapan layar: halaman Security Events.]
+![Security Events](gambar-bab4/dasbor-security-events.png)
 
-Gambar 4.46. Halaman Security Events.
+Gambar 4.47. Halaman Security Events.
 
-Halaman IP Response pada Gambar 4.47 menampilkan IP yang sedang diblokir beserta mode, masa berlaku, dan riwayat tindakan. Dibandingkan dengan rancangan pada Gambar 3.5, [isi: persamaan dan perbedaan antara rancangan dan hasil].
+Baris teratas pada Gambar 4.47 adalah kejadian `sql_injection_attempt` dari percobaan pada Gambar 4.27, lengkap dengan rule 110100, IP penyerang, *endpoint*, potongan *payload*, kode HTTP 400, dan waktu 30 November 2026 pukul 18.53. Baris kedua, `device_banned` dengan rule 111100 dan kode 403, adalah pembatasan perangkat yang dijatuhkan aplikasi pada saat yang sama. Nomor rule pada kolom *Rule Wazuh* berasal dari pemetaan jenis kejadian ke rule di aplikasi, sehingga administrator dapat mencocokkan kejadian dengan alert Wazuh tanpa membuka Wazuh Dashboard.
 
-[Sisipkan tangkapan layar: halaman IP Response, daftar aktif dan riwayat.]
+Halaman IP Response pada Gambar 4.48 menampilkan IP yang sedang diblokir beserta mode, masa berlaku, dan riwayat tindakan. Halaman tersebut ditunjukkan pada Gambar 4.48.
 
-Gambar 4.47. Halaman IP Response.
+![IP Response](gambar-bab4/dasbor-ip-response.png)
 
-Halaman Device & Akun Ban pada Gambar 4.48 menampilkan perangkat dan akun yang sedang dibatasi, referensi perangkat, masa berlaku, serta penanda apabila perangkat kembali dari IP yang berbeda.
+Gambar 4.48. Halaman IP Response.
 
-[Sisipkan tangkapan layar: halaman Device & Akun Ban.]
+IP 114.10.79.49 tampil pada daftar *IP Sedang Terblokir* dengan mode *Sementara*, sisa waktu 24 menit 20 detik, dan batas akhir pukul 19.23, yaitu 30 menit setelah blokir pukul 18.53. Kolom *Sumber/Aktor* bernilai `wazuh:auto`, yang berarti blokir dijalankan Active Response tanpa campur tangan administrator. Riwayat juga memuat siklus sebelumnya pada IP 114.10.78.41, termasuk pembukaan otomatis oleh `wazuh:auto-expire` setelah 30 menit dan pembukaan manual oleh admin. Angka 12 pada kartu *Menunggu Konfirmasi* dan 4 pada *Kegagalan Terbaru* berasal dari tahap pengembangan, ketika perintah buka blokir dari dasbor belum mendapat konfirmasi dari agent atau statusnya belum dikenali dasbor (Tabel 4.5 nomor 5 dan 14). Catatan tersebut sengaja tidak dihapus dari riwayat sebagai jejak audit, dan angkanya tidak bertambah setelah perbaikan diterapkan.
 
-Gambar 4.48. Halaman Device & Akun Ban.
+Dibandingkan dengan rancangan pada Gambar 3.5, susunan halaman sama, yaitu tiga kartu ringkasan (*IP Terblokir*, *Menunggu Konfirmasi*, dan *Kegagalan Terbaru*), formulir *Blokir IP Manual*, daftar *IP Sedang Terblokir* dengan tombol *Unblock*, serta *Riwayat Respons*. Perbedaannya, kolom aktor dan alasan dipisah, kolom waktu ditambahkan, dan masa berlaku ditampilkan sebagai hitung mundur beserta jam berakhirnya. Baris blokir yang sudah dibuka juga diberi keterangan waktu pembukaannya. Menu samping lebih lengkap daripada rancangan karena portal admin sekaligus dipakai untuk mengelola produk, pesanan, dan pembayaran.
 
-Halaman Laporan Efektivitas pada Gambar 4.49 menampilkan hasil pengujian per skenario beserta pembilang dan penyebut setiap metrik.
+Halaman Device & Akun Ban pada Gambar 4.49 menampilkan perangkat dan akun yang sedang dibatasi, referensi perangkat, masa berlaku, serta penanda apabila perangkat kembali dari IP yang berbeda.
 
-[Sisipkan tangkapan layar: halaman Laporan Efektivitas. Jika halaman belum selesai dibangun, tuliskan statusnya dan gunakan lembar rekap sebagai sumber.]
+Halaman tersebut beserta dampaknya pada browser penguji ditunjukkan pada Gambar 4.49.
 
-Gambar 4.49. Halaman Laporan Efektivitas.
+![Device & Akun Ban](gambar-bab4/dasbor-device-ban.png)
+
+(a) Halaman Device & Akun Ban.
+
+![Respons 403 perangkat](gambar-bab4/uji-perangkat-403.png)
+
+(b) Browser penguji setelah IP dibuka, sedangkan perangkat masih dibatasi.
+
+Gambar 4.49. Halaman Device & Akun Ban dan dampaknya pada browser penguji.
+
+Pada panel (a), perangkat dengan referensi 4c3c55f2424a dibatasi karena `sql_injection_attempt` dari IP awal 114.10.79.49, dengan sisa waktu 21 menit 36 detik. Kolom *IP Terakhir Ditolak* masih kosong dan *Ditolak* bernilai 0 karena perangkat belum kembali dari IP lain. Riwayat memuat pembatasan sebelumnya, termasuk terhadap pemindai otomatis dari internet pada 29 November 2026. Panel (b) diambil pukul 19.06, setelah IP 114.10.79.49 dibuka pada Gambar 4.45 tetapi pembatasan perangkatnya belum dibuka. Browser penguji tetap ditolak dengan kode 403 dan pesan *Akses perangkat ini dibatasi sementara karena aktivitas mencurigakan*, kali ini oleh *middleware* aplikasi, bukan oleh Nginx. Dengan demikian, blokir IP dan pembatasan perangkat merupakan dua lapis yang terpisah, sehingga membuka salah satunya tidak membuka yang lain. Karena perangkat kembali dari IP yang sama dengan IP awal, penolakan ini tidak memicu rule 111102 dan IP tidak diblokir ulang, sesuai perbaikan pada Tabel 4.5 nomor 15.
+
+Halaman Laporan Efektivitas menyajikan hasil pengujian sesuai rancangan pada Gambar 3.6. Setiap percobaan dicatat dengan menekan tombol *Mulai* tepat sebelum serangan atau kontrol normal dijalankan dan tombol *Selesai* setelah langkah terakhir. Untuk setiap percobaan, aplikasi mencari alert dengan rule sasaran skenario (Tabel 3.19) dari IP penguji di antara kedua waktu tersebut, ditambah 120 detik untuk alert dan blokir yang datang terlambat. Alert diambil dari catatan node *Record Alert to Dashboard*, sedangkan blokir diambil dari riwayat IP Response yang berstatus *blocked*. Percobaan serangan yang memiliki alert sasaran dinilai TP dan yang tidak memiliki alert dinilai FN, sedangkan kontrol normal dinilai FP apabila memunculkan alert sasaran dan TN apabila tidak.
+
+Waktu deteksi dihitung dari waktu kejadian pada log aplikasi sampai waktu alert Wazuh. Untuk S02, yang alertnya berasal dari FIM, waktu awalnya adalah saat tombol *Mulai* ditekan. Waktu respons dihitung dari waktu alert sampai blokir terkonfirmasi di dasbor, dan latensi notifikasi dihitung dari waktu alert sampai n8n melaporkan pesan Telegram terkirim. Kesesuaian dasbor diisi administrator dengan tombol *Ya* atau *Tidak* setelah mencocokkan dasbor dengan keadaan server. Setiap persentase ditampilkan bersama pembilang dan penyebutnya, dan seluruh percobaan dapat diekspor ke CSV sebagai lampiran. Halaman tersebut ditunjukkan pada Gambar 4.50.
+
+[Sisipkan tangkapan layar setelah pengujian resmi: halaman Laporan Efektivitas yang memuat kartu metrik, rekap per skenario, dan riwayat percobaan.]
+
+Gambar 4.50. Halaman Laporan Efektivitas.
 
 ## 4.5 Hasil Pemeriksaan Kesiapan dan Uji Pendahuluan
 
@@ -1247,11 +1313,11 @@ Tabel 4.6. Kronologi uji pendahuluan S01 pada satu profil browser (UTC).
 | 08.29.50,408 | IP-B | Akses halaman produk dengan VPN, browser sama | Ditolak 403 oleh *middleware*; `device_ref` sama |
 | 08.30.56,710 | IP-C | Akses berikutnya dengan IP lain | Ditolak 403; masa pembatasan sama |
 
-Gambar 4.50 menunjukkan bukti penolakan pada log aplikasi dan alert Wazuh untuk percobaan yang sama.
+Gambar 4.51 menunjukkan bukti penolakan pada log aplikasi dan alert Wazuh untuk percobaan yang sama.
 
 [Sisipkan tangkapan layar: (a) baris log `sql_injection_attempt` dan `banned_device_request`, (b) alert 110100 pada Wazuh, (c) pesan Telegram.]
 
-Gambar 4.50. Bukti deteksi dan respons S01.
+Gambar 4.51. Bukti deteksi dan respons S01.
 
 Hasil pengujian varian pergantian identitas ditunjukkan pada Tabel 4.7.
 
@@ -1284,7 +1350,7 @@ Tabel 4.8. Rekap ulangan S01.
 
 **Pelaksanaan.** Penguji masuk ke EC2 aplikasi melalui SSH sebagai pengelola2. Pada varian pertama (V1), pengelola2 menambahkan aturan pada konfigurasi Nginx sehingga halaman utama menampilkan halaman tiruan promosi judi online, lalu memuat ulang Nginx. Pada varian kedua (V2), pengelola2 mengganti nilai kunci Midtrans pada `.env` dengan kunci uji milik pelaku. Setelah setiap varian, administrator memulihkan file dari cadangan dan mencabut akses pengelola2. Sebagai kontrol normal, administrator menjalankan *deploy* sah dengan `git pull` yang hanya mengubah folder kode sumber.
 
-**Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.9 dan Gambar 4.51.
+**Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.9 dan Gambar 4.52.
 
 Tabel 4.9. Hasil pengujian S02.
 
@@ -1299,7 +1365,7 @@ Tabel 4.9. Hasil pengujian S02.
 
 [Sisipkan tangkapan layar: (a) halaman utama yang menampilkan halaman tiruan judi online, (b) alert 110200 dengan kolom pengguna dan proses dari *whodata*, (c) pesan Telegram, (d) halaman utama setelah pemulihan.]
 
-Gambar 4.51. Bukti deteksi dan pemulihan S02.
+Gambar 4.52. Bukti deteksi dan pemulihan S02.
 
 **Rekap ulangan.** [isi: tabel rekap dengan format yang sama seperti Tabel 4.8, dipisah untuk V1 dan V2.]
 
@@ -1311,7 +1377,7 @@ Gambar 4.51. Bukti deteksi dan pemulihan S02.
 
 **Pelaksanaan.** Penguji memasukkan kata sandi salah sebanyak lima kali pada akun uji dalam waktu kurang dari 15 menit. Sebagai kontrol normal, pemilik akun login dengan kata sandi benar dan melakukan satu kesalahan ketik yang wajar.
 
-**Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.10 dan Gambar 4.52.
+**Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.10 dan Gambar 4.53.
 
 Tabel 4.10. Hasil pengujian S03.
 
@@ -1325,7 +1391,7 @@ Tabel 4.10. Hasil pengujian S03.
 
 [Sisipkan tangkapan layar: (a) kejadian di Security Events, (b) alert 110301, (c) log Active Response *blocked* dan *unblocked*.]
 
-Gambar 4.52. Bukti deteksi dan respons S03.
+Gambar 4.53. Bukti deteksi dan respons S03.
 
 **Rekap ulangan.** [isi: tabel rekap untuk pelanggan dan admin secara terpisah.]
 
@@ -1337,7 +1403,7 @@ Gambar 4.52. Bukti deteksi dan respons S03.
 
 **Pelaksanaan.** Penguji mencoba login ke lima akun sintetis berbeda dari satu IP dalam waktu kurang dari 15 menit. Sebagai kontrol normal, satu pengguna salah memasukkan kata sandi pada akunnya sendiri.
 
-**Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.11 dan Gambar 4.53.
+**Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.11 dan Gambar 4.54.
 
 Tabel 4.11. Hasil pengujian S04.
 
@@ -1351,7 +1417,7 @@ Tabel 4.11. Hasil pengujian S04.
 
 [Sisipkan tangkapan layar: (a) kejadian dengan jumlah akun berbeda, (b) alert 110400, (c) pesan Telegram.]
 
-Gambar 4.53. Bukti deteksi dan respons S04.
+Gambar 4.54. Bukti deteksi dan respons S04.
 
 **Rekap ulangan.** [isi: tabel rekap.]
 
@@ -1363,7 +1429,7 @@ Gambar 4.53. Bukti deteksi dan respons S04.
 
 **Pelaksanaan.** Akun A membuka detail pesanannya sebagai kontrol. Akun B kemudian meminta detail, pemeriksaan status, verifikasi pembayaran, dan pembatalan terhadap pesanan yang sama. Permintaan akun B diulang tiga kali untuk memicu korelasi.
 
-**Hasil.** Pada uji pendahuluan, keempat permintaan akun B menghasilkan 404. Hasil pengujian resmi ditunjukkan pada Tabel 4.12 dan Gambar 4.54.
+**Hasil.** Pada uji pendahuluan, keempat permintaan akun B menghasilkan 404. Hasil pengujian resmi ditunjukkan pada Tabel 4.12 dan Gambar 4.55.
 
 Tabel 4.12. Hasil pengujian S05.
 
@@ -1377,7 +1443,7 @@ Tabel 4.12. Hasil pengujian S05.
 
 [Sisipkan tangkapan layar: (a) respons akun A dan akun B, (b) status pesanan sebelum dan sesudah, (c) alert 110501.]
 
-Gambar 4.54. Bukti deteksi dan respons S05.
+Gambar 4.55. Bukti deteksi dan respons S05.
 
 **Rekap ulangan.** [isi: tabel rekap.]
 
@@ -1389,7 +1455,7 @@ Gambar 4.54. Bukti deteksi dan respons S05.
 
 **Pelaksanaan.** Dari IP uji, skrip `curl` mengirim permintaan *checkout* tanpa token Turnstile yang sah sebanyak tiga kali dalam kurang dari lima menit, lalu penguji membuka halaman toko. Sebagai kontrol normal, pelanggan membuat satu pesanan melalui browser dengan Turnstile yang terselesaikan.
 
-**Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.13 dan Gambar 4.55.
+**Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.13 dan Gambar 4.56.
 
 Tabel 4.13. Hasil pengujian S06.
 
@@ -1402,7 +1468,7 @@ Tabel 4.13. Hasil pengujian S06.
 
 [Sisipkan tangkapan layar: (a) keluaran `curl` berisi tiga respons 400, (b) alert 110603, (c) pesan Telegram, (d) halaman 403 dan baris IP uji pada IP Response.]
 
-Gambar 4.55. Bukti deteksi dan respons S06.
+Gambar 4.56. Bukti deteksi dan respons S06.
 
 **Rekap ulangan.** [isi: tabel rekap dengan format yang sama seperti Tabel 4.8.]
 
@@ -1413,7 +1479,7 @@ Gambar 4.55. Bukti deteksi dan respons S06.
 
 **Pelaksanaan.** Dari IP uji, penguji mengirim permintaan *checkout* dengan voucher HEMAT5K yang ditambah kolom diskon sebesar harga produk, sehingga diskon menjadi 100%. Varian lain mengirim kolom total harga yang diubah. Sebagai kontrol normal, pelanggan memakai voucher yang sama melalui tampilan toko.
 
-**Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.14 dan Gambar 4.56.
+**Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.14 dan Gambar 4.57.
 
 Tabel 4.14. Hasil pengujian S07.
 
@@ -1426,7 +1492,7 @@ Tabel 4.14. Hasil pengujian S07.
 
 [Sisipkan tangkapan layar: (a) permintaan dengan kolom diskon yang diubah dan respons penolakannya, (b) alert 110702, (c) pesan Telegram, (d) halaman 403 dan baris IP uji pada IP Response.]
 
-Gambar 4.56. Bukti deteksi dan respons S07.
+Gambar 4.57. Bukti deteksi dan respons S07.
 
 **Rekap ulangan.** [isi: tabel rekap.]
 
@@ -1437,7 +1503,7 @@ Gambar 4.56. Bukti deteksi dan respons S07.
 
 **Pelaksanaan.** Penguji mengirim penanda skrip tidak berbahaya pada kolom pencarian, baik dalam bentuk biasa maupun ter-*encode*. Sebagai kontrol normal, penguji mencari teks biasa yang mengandung tanda kurung sudut yang wajar.
 
-**Hasil.** Pada uji pendahuluan 2 November 2026, aplikasi mencatat `xss_attempt`, pembatasan perangkat, dan akses berikutnya berstatus 403. Hasil pengujian resmi ditunjukkan pada Tabel 4.15 dan Gambar 4.57.
+**Hasil.** Pada uji pendahuluan 2 November 2026, aplikasi mencatat `xss_attempt`, pembatasan perangkat, dan akses berikutnya berstatus 403. Hasil pengujian resmi ditunjukkan pada Tabel 4.15 dan Gambar 4.58.
 
 Tabel 4.15. Hasil pengujian S08.
 
@@ -1451,7 +1517,7 @@ Tabel 4.15. Hasil pengujian S08.
 
 [Sisipkan tangkapan layar: (a) respons 400, (b) alert 110800, (c) halaman yang menampilkan teks sebagai teks biasa.]
 
-Gambar 4.57. Bukti deteksi dan respons S08.
+Gambar 4.58. Bukti deteksi dan respons S08.
 
 **Rekap ulangan.** [isi: tabel rekap.]
 
@@ -1463,7 +1529,7 @@ Gambar 4.57. Bukti deteksi dan respons S08.
 
 **Pelaksanaan.** Dari IP uji, penguji mengirim pemberitahuan palsu dengan tanda tangan salah. Pemberitahuan dengan tanda tangan benar tetapi nominal berbeda dikirim dari EC2 aplikasi, karena hanya server tersebut yang mengetahui *server key*. Sebagai kontrol, pembayaran sah dilakukan melalui simulator Midtrans Sandbox.
 
-**Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.16 dan Gambar 4.58.
+**Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.16 dan Gambar 4.59.
 
 Tabel 4.16. Hasil pengujian S09.
 
@@ -1476,7 +1542,7 @@ Tabel 4.16. Hasil pengujian S09.
 
 [Sisipkan tangkapan layar: (a) respons penolakan, (b) status pesanan sebelum dan sesudah, (c) alert 110900 dan pesan Telegram, (d) baris IP uji pada IP Response.]
 
-Gambar 4.58. Bukti deteksi dan respons S09.
+Gambar 4.59. Bukti deteksi dan respons S09.
 
 **Rekap ulangan.** [isi: tabel rekap.]
 
@@ -1487,7 +1553,7 @@ Gambar 4.58. Bukti deteksi dan respons S09.
 
 **Pelaksanaan.** Dari IP uji, penguji membuka halaman reset kata sandi dengan token palsu sepanjang 64 karakter heksadesimal, menyelesaikan Turnstile, lalu mengirim kata sandi baru. Langkah ini diulang dengan tiga token palsu yang berbeda dalam kurang dari 15 menit. Sebagai kontrol normal, pemilik akun membuka tautan reset lama dari emailnya.
 
-**Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.17 dan Gambar 4.59.
+**Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.17 dan Gambar 4.60.
 
 Tabel 4.17. Hasil pengujian S10.
 
@@ -1500,7 +1566,7 @@ Tabel 4.17. Hasil pengujian S10.
 
 [Sisipkan tangkapan layar: (a) halaman reset dengan token palsu dan pesan penolakannya, (b) alert 111003, (c) pesan Telegram, (d) halaman 403 dan baris IP uji pada IP Response.]
 
-Gambar 4.59. Bukti deteksi dan respons S10.
+Gambar 4.60. Bukti deteksi dan respons S10.
 
 **Rekap ulangan.** [isi: tabel rekap dengan format yang sama seperti Tabel 4.8.]
 
@@ -1508,7 +1574,7 @@ Gambar 4.59. Bukti deteksi dan respons S10.
 
 ## 4.7 Evaluasi Efektivitas Pertahanan
 
-Hasil seluruh skenario dirangkum pada Tabel 4.18. Keberhasilan pengendalian bisnis dinilai terpisah, sedangkan perhitungan deteksi hanya memakai rule sasaran yang memang diwajibkan terbit.
+Angka pada Tabel 4.18 sampai Tabel 4.20 diambil dari halaman Laporan Efektivitas (Gambar 4.50) dan berkas CSV hasil ekspornya. Hasil seluruh skenario dirangkum pada Tabel 4.18. Keberhasilan pengendalian bisnis dinilai terpisah, sedangkan perhitungan deteksi hanya memakai rule sasaran yang memang diwajibkan terbit.
 
 Tabel 4.18. Rekap deteksi per skenario pada versi [isi].
 
@@ -1569,7 +1635,7 @@ Tabel 4.21. Pemakaian CPU dan RAM.
 1. **Arsitektur monitoring.** Arsitektur yang dibangun memisahkan aplikasi, basis data, dan SIEM ke sumber daya yang berbeda, dengan n8n di *homelab* sebagai penghubung notifikasi. Pemisahan ini menjaga alert tetap tersimpan apabila server aplikasi dikuasai penyerang, dan basis data tidak dapat dijangkau dari internet (Subbab 4.1).
 2. **Pembentukan dan korelasi log.** Aplikasi mencatat kejadian dalam format JSON yang dibaca agent. Rule tunggal dipakai untuk kejadian yang jelas berbahaya, sedangkan rule korelasi dipakai untuk perilaku yang baru mencurigakan apabila berulang (Subbab 4.2).
 3. **Otomasi notifikasi dan pengendalian akses.** Wazuh memutuskan blokir, agent menjalankan skrip, Nginx menolak IP, dan aplikasi menolak perangkat serta akun. n8n meneruskan alert ke Telegram dan hasil tindakan ke dasbor (Subbab 4.3).
-4. **Penyajian di dasbor.** Dasbor menampilkan kejadian, status dan riwayat blokir, pembatasan perangkat dan akun, serta laporan efektivitas (Subbab 4.4). [isi: status halaman laporan efektivitas.]
+4. **Penyajian di dasbor.** Dasbor menampilkan kejadian, status dan riwayat blokir, pembatasan perangkat dan akun, serta laporan efektivitas (Subbab 4.4). Laporan efektivitas menghitung metrik secara otomatis dari catatan alert, hasil pengiriman Telegram, dan riwayat blokir, sehingga administrator cukup menandai awal dan akhir setiap percobaan.
 5. **Efektivitas sistem.** [isi: ringkasan dari Tabel 4.18 dan Tabel 4.19.]
 6. **Nilai metrik.** [isi: nilai MTTD, MTTR, *detection rate*, *precision*, FPR, *notification success rate*, dan *blocking success rate* beserta penyebutnya.]
 
@@ -1579,7 +1645,7 @@ Farrel dkk. [4] dan Paramaputra dkk. [23] menilai keberhasilan dari terdeteksi d
 
 ### 4.8.3 Keterbatasan
 
-Penyerang yang berganti IP sekaligus berganti browser atau menghapus cookie tanpa masuk ke akun yang sama tidak dapat dikenali sebagai orang yang sama, karena penelitian tidak memakai *browser fingerprinting*. Penghitung pada aplikasi tersimpan di memori proses, sehingga pengaktifan ulang aplikasi dapat mengubah kondisi awal. Blokir baru diabaikan apabila dikirim ketika *timer* blokir lama masih berjalan setelah buka blokir manual (Tabel 4.5 nomor 6). Seluruh sumber daya ditempatkan pada *default VPC* yang subnetnya bersifat publik, sehingga perlindungan basis data bergantung pada status tanpa IP publik dan Security Group, bukan pada subnet privat. FIM hanya memantau file pada host, bukan isi kontainer yang sedang berjalan. Orang dalam yang memiliki hak `root` dapat menghentikan Wazuh Agent, tetapi kejadian tersebut tetap tercatat sebagai agent terputus pada manager di server terpisah. Perubahan berbahaya yang masuk melalui repositori Git ikut ter-*deploy* seperti perubahan sah dan tidak dibedakan oleh FIM. Seluruh pengujian dilakukan pada satu situs dengan data sintetis, sehingga keragaman aktivitasnya lebih rendah daripada toko yang dipakai publik.
+Penyerang yang berganti IP sekaligus berganti browser atau menghapus cookie tanpa masuk ke akun yang sama tidak dapat dikenali sebagai orang yang sama, karena penelitian tidak memakai *browser fingerprinting*. Penghitung pada aplikasi tersimpan di memori proses, sehingga pengaktifan ulang aplikasi dapat mengubah kondisi awal. Blokir baru diabaikan apabila dikirim ketika *timer* blokir lama masih berjalan setelah buka blokir manual (Tabel 4.5 nomor 6). Seluruh sumber daya ditempatkan pada *default VPC* yang subnetnya bersifat publik, sehingga perlindungan basis data bergantung pada status tanpa IP publik dan Security Group, bukan pada subnet privat. FIM hanya memantau file pada host, bukan isi kontainer yang sedang berjalan. Orang dalam yang memiliki hak `root` dapat menghentikan Wazuh Agent, tetapi kejadian tersebut tetap tercatat sebagai agent terputus pada manager di server terpisah. Perubahan berbahaya yang masuk melalui repositori Git ikut ter-*deploy* seperti perubahan sah dan tidak dibedakan oleh FIM. Seluruh pengujian dilakukan pada satu situs dengan data sintetis, sehingga keragaman aktivitasnya lebih rendah daripada toko yang dipakai publik. Untuk menekan biaya, EC2 Wazuh memakai 4 GiB RAM, yang memenuhi batas minimum Wazuh Indexer tetapi di bawah rekomendasi 8 GiB untuk instalasi satu mesin, sehingga kapasitas ini belum tentu cukup untuk toko dengan lalu lintas dan jumlah agent yang lebih besar.
 
 # DAFTAR PUSTAKA
 
@@ -1638,6 +1704,8 @@ Penyerang yang berganti IP sekaligus berganti browser atau menghapus cookie tanp
 [27] Microsoft, "Reset account lockout counter after," Microsoft Learn, 2018. [Online]. Available: https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/security-policy-settings/reset-account-lockout-counter-after
 
 [28] Wazuh, "Quickstart," Wazuh Documentation. [Online]. Available: https://documentation.wazuh.com/current/quickstart.html
+
+[29] Wazuh, "Wazuh indexer - Installation guide," Wazuh Documentation. [Online]. Available: https://documentation.wazuh.com/current/installation-guide/wazuh-indexer/index.html
 
 # LAMPIRAN
 

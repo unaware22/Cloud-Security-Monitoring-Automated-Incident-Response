@@ -217,6 +217,46 @@ sudo grep -F 'saladinshop-ip-control' /var/ossec/etc/shared/ar.conf
   Kalau tetap ingin satu output per rule, nama output yang disarankan: `110800 — XSS Attempt`, `110702 — Price Tampering`, `110900 — Fake Payment Webhook`, `110901 — Payment Amount Mismatch`, `111102 — Banned Device Returned`. Output lama yang tidak lagi punya rule (misalnya *Voucher Race* dan *Voucher Guess*) dihapus.
 - **Workflow kedua** (kontrol IP dari dashboard): node `HTTP Request1` memakai `"command": "!saladinshop-ip-control.py"`.
 
+### 2.6 n8n: catat alert ke Laporan Efektivitas
+
+Halaman **Laporan Efektivitas** di dashboard menghitung metrik otomatis. Supaya bisa, setiap alert yang masuk ke cabang Telegram juga harus dicatat ke aplikasi. Caranya dengan satu node tambahan di **workflow 1**:
+
+1. Buka node **Send a text message** → tab **Settings** → **On Error** → pilih **Continue** (opsi biasa, bukan *error output*). Kalau Telegram gagal, alert tetap tercatat sebagai notifikasi gagal.
+2. Tambahkan node **HTTP Request** setelah **Send a text message**, beri nama `Record Alert to Dashboard`:
+   - **Method** `POST`
+   - **URL**: domain yang sama dengan node *Sync IP Response to Dashboard*, tapi jalurnya `/api/internal/security/alert-records`
+   - **Authentication** → *Generic Credential Type* → *Header Auth* → kredensial **SALADINSHOP App Automation** (sama dengan node Sync)
+   - **Send Body** → **JSON** → **Using Fields Below**, lalu isi:
+
+| Name | Value (mode Expression) |
+|---|---|
+| `alert_id` | `{{ $('Edit Fields').item.json.alert_id }}` |
+| `rule_id` | `{{ $('Edit Fields').item.json.rule_id }}` |
+| `rule_level` | `{{ $('Edit Fields').item.json.rule_level }}` |
+| `description` | `{{ $('Edit Fields').item.json.description }}` |
+| `event_type` | `{{ $('Edit Fields').item.json.event_type }}` |
+| `source_ip` | `{{ $('Edit Fields').item.json.source_ip }}` |
+| `request_id` | `{{ $('Webhook').item.json.body.data?.request_id || '' }}` |
+| `agent` | `{{ $('Webhook').item.json.body.agent?.name || '' }}` |
+| `event_at` | `{{ $('Webhook').item.json.body.data?.created_at || '' }}` |
+| `alert_at` | `{{ $('Webhook').item.json.body.timestamp }}` |
+| `telegram_ok` | `{{ !$json.error }}` |
+| `telegram_message_id` | `{{ $json.message_id || $json.result?.message_id || '' }}` |
+
+3. Di node **Send a text message**, buka **Additional Fields** → hapus **Parse Mode** kalau ada. Dengan begitu `sql_injection_attempt` tidak lagi tampil miring sebagai `sqlinjectionattempt`, dan payload XSS tidak membuat pesan gagal terkirim.
+4. **Publish** ulang. Uji dengan satu SQLi: eksekusi harus lewat Telegram → Record Alert to Dashboard (hijau semua), dan di halaman Laporan Efektivitas peringatan "Belum ada catatan alert dari n8n" hilang.
+
+**Cara memakai halaman Laporan Efektivitas saat uji resmi:**
+
+1. Pilih skenario, jenis (**Serangan** atau **Kontrol normal**), isi **IP publik penguji** (tidak perlu untuk S02), dan varian, misalnya `ulangan 3`.
+2. Tekan **Mulai** tepat sebelum serangan atau kontrol dijalankan.
+3. Jalankan langkah uji seperti di Bagian 4.
+4. Tekan **Selesai** setelah langkah terakhir. Hasil muncul dalam beberapa detik. Kalau belum ada alert, status **Menunggu data** bertahan sampai 120 detik.
+5. Cocokkan dashboard (IP Response, Device & Akun Ban) dengan server, lalu klik **Ya** atau **Tidak** di kolom **Dasbor sesuai**.
+6. Setelah semua skenario selesai, klik **Export CSV** untuk lampiran, lalu ambil screenshot halaman untuk Gambar 4.50.
+
+Klasifikasi otomatis: serangan + alert sasaran = **TP**, serangan tanpa alert = **FN**, kontrol normal + alert = **FP**, kontrol normal tanpa alert = **TN**. Waktu deteksi = waktu alert Wazuh − waktu kejadian di log aplikasi. Waktu respons = waktu blokir tercatat di dashboard − waktu alert.
+
 ---
 
 ## Bagian 3 — Aturan uji yang berlaku untuk semua skenario
@@ -227,7 +267,7 @@ sudo grep -F 'saladinshop-ip-control' /var/ossec/etc/shared/ar.conf
 | **Jam** | Sinkronkan jam laptop. Selisih jam membuat waktu di lembar uji tidak cocok dengan log server |
 | **Pengulangan** | Varian inti diulang **10 kali**, ditambah **traffic normal** di endpoint yang sama untuk menghitung false positive |
 | **Skenario yang memblokir** (semua kecuali S02) | **Jangan membuka blokir manual** di antara percobaan. Script respons mengabaikan blokir baru (`duplicate_ignored`) bila timer lama masih berjalan. Tunggu `unblocked` oleh `wazuh:auto-expire` (30 menit) atau pakai IP lain. Lalu buka ban perangkat di dashboard (**Device & Akun Ban**) |
-| **Lembar uji** | Test ID, versi konfigurasi, waktu serangan, HTTP, event aplikasi, waktu alert Wazuh, waktu Telegram, waktu blokir, akses setelahnya. Contoh ID: `S08-V2-03` |
+| **Pencatatan** | Pakai halaman **Laporan Efektivitas** (bagian 2.6): tekan Mulai dan Selesai untuk setiap percobaan. Alert, Telegram, blokir, dan waktunya terisi sendiri. Catat manual hanya HTTP dan akses setelahnya untuk tabel hasil per skenario |
 | **Kode pesanan** | Tulis **tanpa tanda `#`**, misalnya `ORD-G4MHN2Z5` |
 
 Metrik yang dihitung: detection rate, false positive, waktu deteksi (serangan → alert), waktu notifikasi (alert → Telegram), waktu respons (alert → blokir).

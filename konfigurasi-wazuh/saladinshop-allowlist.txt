@@ -8,7 +8,7 @@
 
 # IP publik EC2 aplikasi. BERUBAH setiap instance di-stop lalu di-start:
 # cek dengan `curl -s https://checkip.amazonaws.com` dan perbarui sebelum pengujian.
-18.142.121.0/32
+47.129.116.50/32
 
 # IP pengirim notifikasi resmi Midtrans (Sandbox dan Produksi).
 # Sumber: https://docs.midtrans.com/docs/ip-address (diambil 29 November 2026)

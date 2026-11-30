@@ -50,7 +50,7 @@ Kerjakan sekali saja sebelum mulai.
    - key pair.
 
    Buka menu **Instance Types** untuk melihat jumlah vCPU dan RAM.
-2. Tab **Storage** → klik volume ID, lalu catat jenis (misalnya gp3), ukuran GiB, dan status enkripsi. Ambil tangkapan layar tab Details dan Storage untuk **Gambar 4.9–4.11**.
+2. Tab **Storage** → klik volume ID, lalu catat jenis (misalnya gp3), ukuran GiB, dan status enkripsi. Ambil tangkapan layar tab Details dan Storage untuk **Gambar 4.9–4.11**. Gambar 4.9 dan 4.12 sudah diambil ulang dengan tipe t3.micro dan t3.medium (30 November 2026).
 3. Ulangi langkah 1–2 untuk instance Wazuh sebagai **Gambar 4.12–4.14**.
 4. **RDS → Databases → ecommerce-skripsi-rds**:
    - dari tab **Configuration**, catat engine version, instance class, storage, dan backup retention;
@@ -84,7 +84,7 @@ Langkah klik demi klik saat membuat EC2 dan RDS (wizard *Launch instance* dan *C
 
 **Yang diisi:** Gambar 4.25–4.30 dan kolom "Terverifikasi" pada Tabel 4.4. Gambar 4.25–4.27 diambil di EC2 App, Gambar 4.28 di Wazuh Dashboard, dan Gambar 4.29–4.30 di EC2 Wazuh. Sebelum mengambil tangkapan layar, samarkan IP publik, URL webhook, dan API key.
 
-1. **Gambar 4.25 (4.2.1 Sumber log), di EC2 App:** panel (a) berisi blok `<localfile>`, panel (b) berisi bukti bahwa file benar-benar dibaca.
+1. **Gambar 4.25 (4.2.1 Sumber log), di EC2 App: sudah selesai (30 November 2026).** panel (a) berisi blok `<localfile>`, panel (b) berisi bukti bahwa file benar-benar dibaca.
 
    ```bash
    sudo grep -n -A 6 '<localfile>' /var/ossec/etc/ossec.conf
@@ -93,7 +93,7 @@ Langkah klik demi klik saat membuat EC2 dan RDS (wizard *Launch instance* dan *C
 
    Kalau keluarannya juga memuat blok bawaan (misalnya `journald` atau `command df -P`), cukup tandai tiga file JSON milik penelitian dengan kotak merah. Lalu cocokkan nama file di naskah dengan hasilnya.
 
-   **Gambar 4.26 (konfigurasi FIM), di EC2 App:** jalankan setelah panduan 15 bagian 2.2 diterapkan. Panel (a) berisi baris whodata, panel (b) berisi aturan audit yang aktif.
+   **Gambar 4.26 (konfigurasi FIM), di EC2 App: sudah selesai (30 November 2026).** jalankan setelah panduan 15 bagian 2.2 diterapkan. Panel (a) berisi baris whodata, panel (b) berisi aturan audit yang aktif.
 
    ```bash
    sudo grep -n -B 1 -A 1 'whodata' /var/ossec/etc/ossec.conf
@@ -102,7 +102,7 @@ Langkah klik demi klik saat membuat EC2 dan RDS (wizard *Launch instance* dan *C
 
    Pastikan baris `.env` **tidak** memuat `report_changes`.
 
-2. **Gambar 4.27 (4.2.2 Contoh log), di EC2 App:** `json.tool` menampilkan setiap kolom pada baris sendiri sehingga mudah dibaca.
+2. **Gambar 4.27 (4.2.2 Contoh log), di EC2 App: sudah selesai (30 November 2026).** `json.tool` menampilkan setiap kolom pada baris sendiri sehingga mudah dibaca.
 
    ```bash
    grep -F '"event_type":"sql_injection_attempt"' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 1 | python3 -m json.tool
@@ -112,7 +112,7 @@ Langkah klik demi klik saat membuat EC2 dan RDS (wizard *Launch instance* dan *C
 
 3. **Gambar 4.28 (4.2.3 Status agent): sudah selesai** (`gambar-bab4/wazuh-agent-status.png`). Dashboard dibuka lewat alamat Tailscale EC2 Wazuh, yaitu `https://100.107.159.126`, dari laptop yang tersambung Tailscale. IP publik tidak bisa dipakai kalau IP rumahmu sudah berbeda dari IP yang diizinkan di wazuh-sg. IP privat 172.31.x hanya bisa dijangkau dari dalam VPC.
 
-4. **Gambar 4.29 (4.2.4 wazuh-logtest), di EC2 Wazuh:**
+4. **Gambar 4.29 (4.2.4 wazuh-logtest), di EC2 Wazuh: sudah selesai (30 November 2026).**
 
    ```bash
    sudo /var/ossec/bin/wazuh-logtest
@@ -135,13 +135,13 @@ Langkah klik demi klik saat membuat EC2 dan RDS (wizard *Launch instance* dan *C
 
 ## Langkah 3 — Subbab 4.3 Notifikasi dan Pengendalian IP
 
-**Yang diisi:** Gambar 4.37 dan Gambar 4.44.
+**Yang diisi:** Gambar 4.38 dan Gambar 4.45. **Sudah selesai (30 November 2026):** 4.38 dari eksekusi #478 dan pesan Telegram alert 110100, 4.45 dari buka blokir pukul 19.02 (eksekusi #480 dan #481). Pesan Telegram masih menampilkan `sqlinjectionattempt` karena garis bawah dibaca sebagai format miring; setelah *Parse Mode* node Telegram diperbaiki, panel 4.38(b) sebaiknya diambil ulang.
 
-1. **Gambar 4.37 (workflow 1):**
+1. **Gambar 4.38 (workflow 1):**
    - di n8n, buka workflow penerima alert → **Executions** → pilih satu eksekusi rule skenario (misalnya 110100) yang masuk ke cabang Telegram;
    - ambil tangkapan layar kanvas eksekusinya sebagai panel (a) dan pesan Telegram yang sesuai sebagai panel (b);
    - catat ID eksekusi dan pastikan `request_id` di pesan sama dengan di alert.
-2. **Gambar 4.44 (workflow 2):**
+2. **Gambar 4.45 (workflow 2):**
    - dari dasbor → **IP Response**, blokir lalu buka blokir satu IP uji milik sendiri;
    - di n8n workflow kontrol IP → **Executions**, ambil keluaran node PUT (`affected_items`) sebagai panel (a);
    - di workflow 1, ambil eksekusi cabang **120000** untuk tindakan yang sama sebagai panel (b);
@@ -154,19 +154,17 @@ Langkah klik demi klik saat membuat EC2 dan RDS (wizard *Launch instance* dan *C
 
 ---
 
-**Subbab 4.3.3 (Gambar 4.45, autentikasi antarkomponen):** panel (a) sudah ada. Ambil screenshot (b) kredensial Header Auth di node Webhook workflow 2, (c) header di node *Sync IP Response to Dashboard*, (d) kredensial bot Telegram, dan (e) hasil `sed -E 's/=.+/=<disamarkan>/' ~/ecommerce-security/.env`. Pastikan nilai kunci tersembunyi di setiap screenshot.
+**Subbab 4.3.3 (Gambar 4.46, autentikasi antarkomponen):** panel (a) sudah ada. Ambil screenshot (b) kredensial Header Auth di node Webhook workflow 2, (c) header di node *Sync IP Response to Dashboard*, (d) kredensial bot Telegram, dan (e) hasil `sed -E 's/=.+/=<disamarkan>/' ~/ecommerce-security/.env`. Pastikan nilai kunci tersembunyi di setiap screenshot.
 
 ---
 
 ## Langkah 4 — Subbab 4.4 Dasbor Administrator
 
-**Yang diisi:** Gambar 4.46–4.49.
+**Yang diisi:** Gambar 4.47–4.50. **Gambar 4.47–4.49 sudah selesai (30 November 2026).** Gambar 4.50 diambil setelah pengujian resmi dari halaman Laporan Efektivitas.
 
 1. Ambil tangkapan layar halaman **Security Events**, **IP Response** (daftar aktif dan riwayat), dan **Device & Akun Ban** ketika ada data dari pengujian.
 2. Bandingkan IP Response dengan wireframe Gambar 3.5, lalu tulis persamaan dan perbedaannya di naskah.
-3. **Gambar 4.49 Laporan Efektivitas:** halaman ini **belum ada di aplikasi**, padahal dijanjikan di proposal. Ada dua pilihan:
-   - bangun halamannya dulu (bisa saya bantu), atau
-   - tulis statusnya di naskah dan pakai `Rekap-efektivitas.xlsx` sebagai sumber, setelah dikonsultasikan dengan dosen.
+3. **Gambar 4.50 Laporan Efektivitas:** halaman `/admin/effectiveness` sudah dibangun (30 November 2026). Setelah deploy, tambahkan node *Record Alert to Dashboard* di workflow 1 (panduan 15 bagian 2.6), catat setiap percobaan resmi dengan tombol Mulai dan Selesai, lalu ambil screenshot halaman setelah semua skenario selesai. Gambar 4.31 (kanvas workflow 1) juga perlu diambil ulang karena ada node baru. `Rekap-efektivitas.xlsx` tidak dipakai lagi.
 
 ---
 
@@ -194,14 +192,14 @@ Untuk naskah, cukup **satu tangkapan layar perwakilan** per skenario. Sisanya di
 
 | Subbab | Langkah utama (perintah lengkap di dokumen 15) | Bukti wajib | Yang diisi di naskah |
 |---|---|---|---|
-| 4.6.1 S01 | Kirim `' OR 1=1 --` di pencarian. Setelah terblokir: buka ulang tanpa VPN, lalu dengan VPN di browser sama, lalu dengan browser lain (Lampiran D dokumen 15) | Log `sql_injection_attempt` dan `banned_device_request`; alert 110100; Telegram; baris `deny`; 403 Nginx; 403 *middleware* | Tabel 4.7, Tabel 4.8, Gambar 4.50 |
-| 4.6.2 S02 | Sebagai `pengelola2`: V1 ubah konfigurasi Nginx ke halaman tiruan judi online, V2 ganti kunci Midtrans di `.env` dengan nilai uji. Lalu pulihkan dan cabut akses. Kontrol: `git pull` | Alert 110200 dengan `login_user` pengelola2; Telegram; halaman pulih; SSH pengelola2 ditolak; `git pull` tanpa alert | Tabel 4.9, rekap, Gambar 4.51 (panduan 15, S02) |
-| 4.6.3 S03 | Lima password salah ke satu akun pelanggan, lalu ulangi di login admin. Kontrol: login benar dan satu salah ketik | Kejadian di Security Events; alert 110301/110303; log AR `blocked` lalu `unblocked` setelah 30 menit; pemilik akun tetap bisa login dari jaringan lain | Tabel 4.10, rekap terpisah pelanggan dan admin, Gambar 4.52 |
-| 4.6.4 S04 | Login ke 5 email berbeda dari satu IP dalam 15 menit, lalu login dengan password benar dari IP yang sama | Kejadian `credential_stuffing_attempt`; alert 110400; 429 pada login benar; 403 sesudahnya | Tabel 4.11, rekap, Gambar 4.53 |
-| 4.6.5 S05 | Akun A buka pesanannya. Akun B buka, cek, verifikasi, dan batalkan pesanan A, diulang 3 kali | Respons A (200) dan B (404); status pesanan sebelum dan sesudah; alert 110500 dan 110501; ban perangkat dan akun B | Tabel 4.12, rekap, Gambar 4.54 |
+| 4.6.1 S01 | Kirim `' OR 1=1 --` di pencarian. Setelah terblokir: buka ulang tanpa VPN, lalu dengan VPN di browser sama, lalu dengan browser lain (Lampiran D dokumen 15) | Log `sql_injection_attempt` dan `banned_device_request`; alert 110100; Telegram; baris `deny`; 403 Nginx; 403 *middleware* | Tabel 4.7, Tabel 4.8, Gambar 4.51 |
+| 4.6.2 S02 | Sebagai `pengelola2`: V1 ubah konfigurasi Nginx ke halaman tiruan judi online, V2 ganti kunci Midtrans di `.env` dengan nilai uji. Lalu pulihkan dan cabut akses. Kontrol: `git pull` | Alert 110200 dengan `login_user` pengelola2; Telegram; halaman pulih; SSH pengelola2 ditolak; `git pull` tanpa alert | Tabel 4.9, rekap, Gambar 4.52 (panduan 15, S02) |
+| 4.6.3 S03 | Lima password salah ke satu akun pelanggan, lalu ulangi di login admin. Kontrol: login benar dan satu salah ketik | Kejadian di Security Events; alert 110301/110303; log AR `blocked` lalu `unblocked` setelah 30 menit; pemilik akun tetap bisa login dari jaringan lain | Tabel 4.10, rekap terpisah pelanggan dan admin, Gambar 4.53 |
+| 4.6.4 S04 | Login ke 5 email berbeda dari satu IP dalam 15 menit, lalu login dengan password benar dari IP yang sama | Kejadian `credential_stuffing_attempt`; alert 110400; 429 pada login benar; 403 sesudahnya | Tabel 4.11, rekap, Gambar 4.54 |
+| 4.6.5 S05 | Akun A buka pesanannya. Akun B buka, cek, verifikasi, dan batalkan pesanan A, diulang 3 kali | Respons A (200) dan B (404); status pesanan sebelum dan sesudah; alert 110500 dan 110501; ban perangkat dan akun B | Tabel 4.12, rekap, Gambar 4.55 |
 | 4.6.6 S06 | Dari IP uji, kirim 3 checkout tanpa token Turnstile dalam 5 menit (`curl`), lalu buka toko. Kontrol: checkout normal lewat browser | 400 ×3; alert 110602 lalu 110603; Telegram; 403 sesudahnya | Tabel S06, rekap, gambar bukti S06 (panduan 15, S06) |
 | 4.6.7 S07 | Dari IP uji, checkout dengan HEMAT5K dan `discount_amount` sebesar harga produk (diskon 100%). Kontrol: voucher lewat tampilan | Ditolak; alert 110702; Telegram; 403 sesudahnya; kontrol diskon tepat Rp5.000 | Tabel S07, rekap, gambar bukti S07 (panduan 15, S07) |
-| 4.6.8 S08 | Kirim `<script>` biasa dan versi ter-*encode* di pencarian. Kontrol: teks biasa | Respons 400; alert 110800; 403 sesudahnya; varian VPN; teks tampil sebagai teks | Tabel 4.15, rekap, Gambar 4.57 |
+| 4.6.8 S08 | Kirim `<script>` biasa dan versi ter-*encode* di pencarian. Kontrol: teks biasa | Respons 400; alert 110800; 403 sesudahnya; varian VPN; teks tampil sebagai teks | Tabel 4.15, rekap, Gambar 4.58 |
 | 4.6.9 S09 | Pastikan IP Midtrans dan IP publik EC2 App dikecualikan. Varian A (tanda tangan palsu) dari Kali, varian B (nominal) dari EC2 App. Kontrol: bayar lewat simulator Sandbox | 403/400; alert 110900/110901; Telegram; IP Kali diblokir; status pesanan tetap; Midtrans tidak terblokir | Tabel S09, rekap, gambar bukti S09 (panduan 15, S09) |
 | 4.6.10 S10 | Dari IP uji, buka `/reset-password?token=<palsu>` dan kirim 3 kali dengan token berbeda dalam 15 menit. Kontrol: buka tautan reset lama | 400 ×3; alert 111002 lalu 111003; Telegram; 403 sesudahnya; kontrol hanya 111000 | Tabel S10, rekap, gambar bukti S10 (panduan 15, S10) |
 

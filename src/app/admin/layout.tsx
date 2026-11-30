@@ -15,6 +15,7 @@ import {
   ExternalLink,
   Ban,
   Fingerprint,
+  Gauge,
 } from 'lucide-react';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -34,6 +35,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     { href: '/admin/security-events', label: 'Security Events (Wazuh)', icon: ShieldAlert },
     { href: '/admin/ip-control', label: 'IP Response', icon: Ban },
     { href: '/admin/device-bans', label: 'Device & Akun Ban', icon: Fingerprint },
+    { href: '/admin/effectiveness', label: 'Laporan Efektivitas', icon: Gauge },
     { href: '/admin/audit-logs', label: 'Audit Logs', icon: FileText },
     { href: '/admin/security', label: 'Keamanan Akun', icon: ShieldCheck },
   ];
