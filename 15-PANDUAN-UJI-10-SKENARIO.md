@@ -439,16 +439,33 @@ sudo head -n 5 /root/s02-backup/NAMA_FILE_SITUS    # harus berisi konfigurasi, b
 sudo cp -a /home/ubuntu/ecommerce-security/.env /root/s02-backup/env.bak
 ```
 
-**V1: tampilan judi online (sebagai `pengelola2`).** Masuk dengan `ssh -i ~/.ssh/pengelola2_uji pengelola2@100.85.200.42`, lalu:
+**V1: tampilan judi online (pelaku `pengelola2`, dari laptop Kali).** Pelaku membawa halaman judolnya sendiri dari laptopnya lalu mengunggahnya lewat SSH. Admin tidak terlibat sama sekali; satu-satunya yang disiapkan admin sebelumnya adalah cadangan rutin di atas.
 
-```bash
-date -Is
-sudo mkdir -p /var/www/s02-deface
-sudo cp /home/ubuntu/ecommerce-security/scripts/uji-s02-deface.html /var/www/s02-deface/index.html
-sudo nano /etc/nginx/sites-enabled/NAMA_FILE_SITUS
-```
+1. **Di Kali, siapkan halaman pelaku.** Bahan halamannya ada di repo (`scripts/uji-s02-deface.html`). Buka file itu di laptop Windows (Notepad), tekan Ctrl+A lalu Ctrl+C. Di terminal Kali:
 
-Halaman tiruan diambil dari repo (`scripts/uji-s02-deface.html`, ikut ter-*deploy* lewat `git pull`). Isinya meniru halaman promosi judi online: banner "diambil alih oleh pengelola2", logo, tombol DAFTAR, *jackpot* berjalan, dan daftar game. Semua nama dan angka fiktif, tombolnya tidak ke mana-mana, tidak memuat file dari luar, dan di bagian bawah ada keterangan bahwa ini halaman tiruan untuk skripsi.
+   ```bash
+   mkdir -p ~/s02
+   cat > ~/s02/index.html
+   ```
+
+   Klik kanan → Paste, tekan Enter, lalu **Ctrl+D** untuk menyimpan. Cek: `head -n 3 ~/s02/index.html` harus diawali `<!doctype html>`. (Kalau Kali punya folder bersama dengan Windows, cukup salin filenya ke `~/s02/index.html`.)
+
+2. **Unggah ke server sebagai pengelola2:**
+
+   ```bash
+   scp -i ~/.ssh/pengelola2_uji ~/s02/index.html pengelola2@100.85.200.42:~/index.html
+   ```
+
+3. **Masuk dan pasang halaman** (`ssh -i ~/.ssh/pengelola2_uji pengelola2@100.85.200.42`):
+
+   ```bash
+   date -Is
+   sudo mkdir -p /var/www/s02-deface
+   sudo cp ~/index.html /var/www/s02-deface/index.html
+   sudo nano /etc/nginx/sites-enabled/NAMA_FILE_SITUS
+   ```
+
+Halaman tiruan meniru halaman promosi judi online: banner "defaced by pengelola2", logo, tombol DAFTAR, *jackpot* berjalan, dan daftar game. Semua nama dan angka fiktif, tombolnya tidak ke mana-mana, tidak memuat file dari luar, dan di bagian bawah ada keterangan bahwa ini halaman tiruan untuk skripsi. Folder `/var/www` dan home pengelola2 tidak dipantau FIM, jadi alert baru muncul saat **konfigurasi Nginx** diubah, yaitu saat tampilan toko benar-benar dibelokkan.
 
 `NAMA_FILE_SITUS` adalah **nama file konfigurasi Nginx milik toko**, hasil `ls -l /etc/nginx/sites-enabled/` pada persiapan (misalnya `saladinshop` atau `default`), bukan nama situs judi.
 
