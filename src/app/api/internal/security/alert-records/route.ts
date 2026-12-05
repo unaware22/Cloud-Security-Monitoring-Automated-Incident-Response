@@ -10,15 +10,20 @@ export const dynamic = 'force-dynamic';
 // Dashboard"), with the same X-Security-Automation-Token as the IP response
 // sync. One record per Wazuh alert; repeated posts update the same row.
 
-// n8n "Fields Below" sends every value as a string; empty expressions become "".
+// n8n "Fields Below" keeps the type an expression returns: empty expressions
+// become "", and numbers (such as Telegram's message_id) stay numbers.
 const optionalText = (max: number) =>
   z.preprocess(
-    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    (v) => {
+      if (v === null || v === undefined) return undefined;
+      if (typeof v === 'number') return String(v);
+      return typeof v === 'string' && v.trim() === '' ? undefined : v;
+    },
     z.string().trim().max(max).optional()
   );
 
 const AlertSchema = z.object({
-  alert_id: z.string().trim().min(1).max(240),
+  alert_id: z.coerce.string().trim().min(1).max(240),
   rule_id: z.coerce.string().trim().min(1).max(32),
   rule_level: z.preprocess(
     (v) => (v === '' || v === null ? undefined : v),
@@ -30,7 +35,7 @@ const AlertSchema = z.object({
   request_id: optionalText(120),
   agent: optionalText(120),
   event_at: optionalText(64),
-  alert_at: z.string().trim().min(10).max(64),
+  alert_at: z.coerce.string().trim().min(10).max(64),
   telegram_ok: z.preprocess(
     (v) => (typeof v === 'string' ? v.trim().toLowerCase() === 'true' : v),
     z.boolean()
