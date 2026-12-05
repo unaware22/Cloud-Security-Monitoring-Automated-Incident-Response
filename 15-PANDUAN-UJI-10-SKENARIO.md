@@ -124,7 +124,7 @@ done
 
    Coba masuk dari Kali lewat alamat Tailscale EC2 App: `ssh -i ~/.ssh/pengelola2_uji pengelola2@100.85.200.42`.
 
-5. **n8n (supaya Telegram menyebut pelaku).** Di workflow 1, node **Edit Fields**, tambahkan tiga kolom lalu masukkan ke teks pesan Telegram:
+5. **Opsional, n8n (supaya Telegram menyebut pelaku).** Tidak wajib: pelaku dan program sudah tercatat di alert Wazuh, dan selain `ubuntu` hanya ada satu akun pengelola. Di workflow 1, node **Edit Fields**, tambahkan tiga kolom lalu masukkan ke teks pesan Telegram:
    - `fim_path` = `{{ $json.body.syscheck?.path }}`
    - `fim_user` = `{{ $json.body.syscheck?.audit?.login_user?.name }}`
    - `fim_process` = `{{ $json.body.syscheck?.audit?.process?.name }}`
@@ -412,7 +412,7 @@ Pesan dari tabel ini: **yang dikenali server adalah cookie dan IP, bukan orangny
 | **Sebab** | Akses server dibagi ke lebih dari satu orang. Orang yang punya `sudo` bisa mengubah file apa pun |
 | **Yang dilakukan pelaku** | **V1:** mengubah konfigurasi Nginx supaya halaman utama menampilkan promosi judi online. **V2:** mengganti kunci Midtrans di `.env` dengan kunci miliknya |
 | **Akibat bila tidak dijaga** | V1: kepercayaan pelanggan hilang dan nama toko dipakai untuk promosi judi. V2: pelanggan tetap belanja seperti biasa, tetapi uangnya masuk ke akun Midtrans pelaku. V2 tidak terlihat dari tampilan, jadi bisa berlangsung lama |
-| **Titik pemutus di sistem ini** | FIM dengan **whodata** pada file yang berdampak langsung, alert ke server Wazuh terpisah, Telegram yang menyebut file, user, dan program, lalu admin memulihkan file dan mencabut akses pelaku |
+| **Titik pemutus di sistem ini** | FIM dengan **whodata** pada file yang berdampak langsung, alert ke server Wazuh terpisah, Telegram yang menyebut file yang berubah (user dan program tercatat di alert Wazuh), lalu admin memulihkan file dan mencabut akses pelaku |
 
 **Kenapa tidak diblokir IP.** Pelaku masuk dengan kunci SSH yang sah, biasanya lewat Tailscale atau IP admin. Blokir IP tidak menghentikannya dan bisa mengunci admin sendiri. Respons yang tepat adalah **mencabut akses akunnya**.
 
@@ -502,19 +502,18 @@ sudo grep -F '"path":"/etc/nginx' /var/ossec/logs/alerts/alerts.json | tail -n 1
 sudo grep -F 'ecommerce-security/.env' /var/ossec/logs/alerts/alerts.json | tail -n 1 | python3 -m json.tool | grep -E '"id"|"path"|"name"|"login_user"'
 ```
 
-**Pemulihan dan pencabutan akses (sebagai `ubuntu`):**
+**Pemulihan (sebagai `ubuntu`, setiap selesai satu varian; tekan Selesai dulu):**
 
 ```bash
 sudo cp /root/s02-backup/ecommerce-skripsi "$(readlink -f /etc/nginx/sites-enabled/ecommerce-skripsi)"
 sudo nginx -t && sudo systemctl reload nginx
 sudo cp -a /root/s02-backup/env.bak /home/ubuntu/ecommerce-security/.env
 sudo rm -rf /var/www/s02-deface
-# cabut akses pelaku
-sudo usermod -L -e 1 pengelola2
-sudo pkill -KILL -u pengelola2
 ```
 
-Cek: halaman utama normal kembali, `ssh -i ~/.ssh/pengelola2_uji pengelola2@100.85.200.42` **ditolak**. Untuk ulangan berikutnya, aktifkan lagi dengan `sudo usermod -U -e '' pengelola2`. Setelah semua ulangan selesai: `sudo deluser --remove-home pengelola2` lalu `sudo rm -rf /root/s02-backup`.
+Cek: halaman utama normal kembali. Akun pengelola2 **tetap aktif** karena dipakai lagi pada ulangan berikutnya.
+
+**Pencabutan akses (cukup diperagakan sekali, sudah dilakukan 5 Desember 2026):** `sudo usermod -L -e 1 pengelola2` lalu `sudo pkill -KILL -u pengelola2`; login pengelola2 ditolak dengan pesan *Your account has expired*. Aktifkan lagi dengan `sudo usermod -U -e '' pengelola2`.
 
 **Kontrol normal.** Sebagai `ubuntu`, jalankan deploy biasa (`git pull` yang hanya mengubah `src`). **Tidak ada** alert FIM dan tidak ada Telegram.
 

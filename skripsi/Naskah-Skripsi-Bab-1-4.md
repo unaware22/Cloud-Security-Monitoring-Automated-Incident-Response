@@ -305,7 +305,7 @@ Tabel 3.7. Tingkat respons.
 |---|---|---|---|
 | Blokir | S01, S03 dan S04 melalui skrip, S05, S06 (pesanan oleh bot), S07 (manipulasi diskon), S08, S09, S10 (token reset palsu) | Serangan yang memerlukan pengetahuan dan alat peretasan, seperti mengubah permintaan, memakai skrip dari terminal, atau memalsukan pemberitahuan, sehingga tidak dilakukan pelanggan biasa | Blokir IP 30 menit oleh Nginx; pada S01, S05, dan S08 ditambah pembatasan perangkat atau akun oleh aplikasi |
 | Batasi dan catat | Login gagal berulang S03 dan S04 melalui browser, serta kejadian pendukung S06 (batas pesanan belum dibayar), S07 (pemakaian ulang voucher), dan S10 (tautan reset kedaluwarsa atau banjir permintaan reset) | Perilaku yang juga dapat dilakukan pelanggan biasa, misalnya lupa kata sandi, dan aplikasi sudah menahannya sehingga pelaku tidak memperoleh keuntungan | Permintaan ditolak atau dibatasi (kode 400/429); login dikunci 15 menit setelah lima kegagalan; kejadian dicatat tanpa Telegram |
-| Beri tahu dan pulihkan | S02 | Pelaku memakai akses sah ke server melalui SSH, sehingga blokir IP tidak menghentikannya dan dapat mengunci administrator yang sah | Alert dan Telegram memuat file, pengguna, dan proses yang mengubah file; administrator memulihkan file dan mencabut akses pelaku |
+| Beri tahu dan pulihkan | S02 | Pelaku memakai akses sah ke server melalui SSH, sehingga blokir IP tidak menghentikannya dan dapat mengunci administrator yang sah | Telegram memuat file yang berubah, sedangkan alert Wazuh mencatat pengguna dan proses yang mengubahnya; administrator memulihkan file dan mencabut akses pelaku |
 
 Untuk mencegah kelelahan akibat terlalu banyak peringatan (*alert fatigue*), Telegram hanya dikirim untuk dua jenis kejadian. Pertama, serangan yang memicu blokir, karena administrator perlu tahu ada IP yang sedang diblokir. Kedua, perubahan file penting (S02), yang berdampak tinggi walaupun tidak diblokir. Kejadian pada tingkat "batasi dan catat" serta pemberitahuan pembatasan perangkat dan akun yang menyertai serangan hanya dicatat di Wazuh dan dapat ditinjau melalui Wazuh Dashboard. Khusus pembatasan login S03 dan S04, alert tetap diteruskan ke n8n tetapi hanya dicatat ke dasbor tanpa Telegram, sehingga tetap terhitung pada laporan efektivitas.
 
@@ -647,7 +647,7 @@ Tabel 3.22. Skenario pengujian.
 | Skenario | Cara uji | Pencegahan | Deteksi dan respons |
 |---|---|---|---|
 | S01 SQL injection | Pola SQL pada kolom pencarian produk | Deteksi pola setelah URL di-*decode*, lalu ditolak 400; *query* terparameter melalui Prisma | Rule 110100; blokir IP 30 menit oleh Nginx dan perangkat 30 menit oleh *middleware* |
-| S02 *Web defacement* oleh orang dalam | Akun pengelola kedua (V1) mengubah konfigurasi Nginx sehingga halaman utama menampilkan promosi judi online; (V2) mengganti kunci Midtrans pada `.env` dengan kunci milik pelaku | Akun Linux dan kunci SSH terpisah untuk setiap pengelola; izin file `.env` terbatas | FIM 110200 dengan *whodata*; Telegram memuat file, pengguna, dan proses; pemulihan file dan pencabutan akses oleh administrator; tanpa blokir IP |
+| S02 *Web defacement* oleh orang dalam | Akun pengelola kedua (V1) mengubah konfigurasi Nginx sehingga halaman utama menampilkan promosi judi online; (V2) mengganti kunci Midtrans pada `.env` dengan kunci milik pelaku | Akun Linux dan kunci SSH terpisah untuk setiap pengelola; izin file `.env` terbatas | FIM 110200 dengan *whodata*; Telegram memuat file yang berubah; pemulihan file dan pencabutan akses oleh administrator; tanpa blokir IP |
 | S03 *Brute force* | V1: lima login gagal pada satu akun dalam 15 menit melalui browser. V2: login berulang dengan skrip dari terminal Kali Linux | Login dikunci 15 menit setelah lima kegagalan (pelanggan per akun dan IP, admin per IP); Nginx 5 permintaan per menit; Turnstile | V1: rule 110301 (pelanggan) atau 110303 (admin), dicatat ke dasbor tanpa Telegram dan tanpa blokir. V2: rule 110306 atau 110307, blokir IP 30 menit dan Telegram |
 | S04 *Credential stuffing* | V1: login ke lima akun berbeda dari satu IP dalam 15 menit melalui browser. V2: daftar kredensial dicoba dengan skrip dari terminal | Login dari IP tersebut ditolak 429 selama 15 menit walaupun kata sandi benar; Turnstile | V1: rule 110400, dicatat ke dasbor tanpa Telegram dan tanpa blokir. V2: rule 110306, blokir IP 30 menit dan Telegram |
 | S05 BOLA | Akun B membuka, memeriksa, membatalkan, dan memverifikasi pesanan milik akun A | Setiap *query* pesanan mensyaratkan pemilik sama dengan akun yang login; akun lain menerima 404 | Rule 110500 dan 110501; blokir IP 30 menit; perangkat dan akun dibatasi setelah 3 kejadian dalam 10 menit |
@@ -1304,6 +1304,8 @@ Tabel 4.5. Temuan selama pengembangan dan perbaikannya.
 | 14 | Skrip blokir mencatat kegagalan dan penolakan sebagai `error`, sedangkan rule 120000 dan API dasbor hanya mengenal `rejected` dan `failed`, sehingga blokir manual terhadap IP pada daftar pengecualian tetap tampil *pending* di dasbor | Lintas skenario | Skrip mencatat `rejected` untuk IP yang ditolak dan `failed` untuk kegagalan; rule 120000 juga meneruskan `already_blocked` dan `already_unblocked` |
 | 15 | Event `banned_device_request` (rule 111102) ditulis untuk setiap permintaan dari perangkat yang masih dibatasi, termasuk dari IP yang sama, sehingga IP yang baru dibuka administrator langsung diblokir lagi | Lintas skenario | Event hanya ditulis apabila IP berbeda dari IP saat perangkat dibatasi; perangkat dari IP yang sama tetap ditolak 403 oleh aplikasi tanpa memblokir ulang IP-nya |
 | 16 | Riwayat IP Response tetap menghitung mundur masa blokir walaupun IP sudah dibuka | Dasbor | Baris blokir yang sudah dibuka menampilkan waktu pembukaannya |
+| 17 | Perubahan konfigurasi Nginx melalui symlink di `sites-enabled` tidak menghasilkan alert, karena *whodata* melaporkan path symlink yang atributnya tidak berubah, sedangkan perubahan yang sama pada file asli di `sites-available` langsung terdeteksi | S02 | Prosedur uji mengubah file asli; celah melalui symlink dicatat sebagai batasan FIM |
+| 18 | API pencatat alert menolak nomor pesan Telegram yang dikirim n8n sebagai angka (HTTP 400), sehingga alert yang sudah terkirim ke Telegram tidak tercatat pada Laporan Efektivitas | Lintas skenario | API mengubah nilai angka menjadi teks sebelum validasi, dan eksekusi n8n yang gagal dijalankan ulang |
 
 Setelah seluruh perbaikan diterapkan, konfigurasi dibekukan sebagai versi eksperimen [isi: nama versi, misalnya V1] pada [isi: tanggal], dengan *commit* aplikasi [isi] dan versi rule [isi].
 
@@ -1363,7 +1365,7 @@ Tabel 4.8. Rekap ulangan S01.
 
 **Tujuan dan kondisi awal.** Pengujian ini memeriksa apakah perubahan file penting oleh pengelola lain yang memiliki akses sah terdeteksi, pelakunya dapat dikenali, dan administrator menerima notifikasi. Sebelum pengujian, akun Linux pengelola kedua (pengelola2) dengan kunci SSH sendiri dan hak `sudo` dibuat pada EC2 aplikasi, sehingga perubahan yang dilakukannya dapat dibedakan dari perubahan oleh administrator yang memakai akun ubuntu. Keberadaan akun tersebut ditunjukkan pada Gambar 4.52a. FIM berjalan dalam mode *whodata* dengan cakupan pada Tabel 3.17, dan salinan cadangan file yang akan diubah disimpan di luar folder yang dipantau.
 
-**Pelaksanaan.** Penguji masuk ke EC2 aplikasi melalui SSH sebagai pengelola2. Pada varian pertama (V1), pengelola2 mengunggah halaman tiruan promosi judi online dari laptopnya melalui SSH (`scp`), lalu menambahkan aturan pada konfigurasi Nginx sehingga halaman utama menampilkan halaman tersebut, lalu memuat ulang Nginx. Pada varian kedua (V2), pengelola2 mengganti nilai kunci Midtrans pada `.env` dengan kunci uji milik pelaku. Setelah setiap varian, administrator memulihkan file dari cadangan dan mencabut akses pengelola2. Sebagai kontrol normal, administrator menjalankan *deploy* sah dengan `git pull` yang hanya mengubah folder kode sumber.
+**Pelaksanaan.** Penguji masuk ke EC2 aplikasi melalui SSH sebagai pengelola2. Pada varian pertama (V1), pengelola2 mengunggah halaman tiruan promosi judi online dari laptopnya melalui SSH (`scp`), lalu menambahkan blok `location = /` pada file konfigurasi Nginx `/etc/nginx/sites-available/ecommerce-skripsi` sehingga halaman utama menampilkan halaman tersebut, lalu memuat ulang Nginx. Pada varian kedua (V2), pengelola2 mengganti nilai kunci Midtrans pada `.env` dengan kunci uji milik pelaku. Setelah setiap varian, administrator memulihkan file dari cadangan. Pencabutan akses diperagakan satu kali dengan mengunci akun pengelola2; pada ulangan lain akun tetap aktif agar dapat dipakai kembali. Sebagai kontrol normal, administrator menjalankan *deploy* sah dengan `git pull` yang hanya mengubah folder kode sumber.
 
 **Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.9 dan Gambar 4.52.
 
@@ -1371,14 +1373,48 @@ Tabel 4.9. Hasil pengujian S02.
 
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
-| V1: konfigurasi Nginx diubah dan dimuat ulang | Halaman utama menampilkan halaman tiruan judi online kepada pengunjung | [isi] |
-| V1: deteksi | Alert 110200 untuk file konfigurasi Nginx; pengguna login pengelola2; Telegram terkirim | [isi] |
-| V2: kunci Midtrans pada `.env` diganti | Alert 110200 untuk `.env` dengan pengguna dan proses; isi kunci tidak tercantum di alert; Telegram terkirim | [isi] |
-| Pemulihan | File dikembalikan dari cadangan; halaman utama dan pembayaran normal kembali | [isi] |
-| Pencabutan akses | Login SSH pengelola2 ditolak | [isi] |
+| V1: konfigurasi Nginx diubah dan dimuat ulang | Halaman utama menampilkan halaman tiruan judi online kepada pengunjung | Sesuai; halaman utama menampilkan halaman tiruan SLOTGACOR777 pada 5 Desember 2026 sekitar pukul 22.00 WIB |
+| V1: deteksi | Alert 110200 untuk file konfigurasi Nginx; pengguna login pengelola2; Telegram terkirim | Alert 110200 pukul 21.57.17 WIB untuk `/etc/nginx/sites-available/ecommerce-skripsi`; Telegram terkirim pukul 21.57; waktu deteksi 3,322 detik; alert mencatat pengguna login pengelola2, pengguna efektif root, dan proses `/usr/bin/nano` |
+| V2: kunci Midtrans pada `.env` diganti | Alert 110200 untuk `.env` dengan pengguna dan proses; isi kunci tidak tercantum di alert; Telegram terkirim | Alert 110200 pukul 22.04.30 WIB untuk `/home/ubuntu/ecommerce-security/.env` dengan pengguna login pengelola2 (UID 1001), pengguna efektif root, dan proses `/usr/bin/nano`; Telegram terkirim pukul 22.04 tanpa isi kunci |
+| Pemulihan | File dikembalikan dari cadangan; halaman utama dan pembayaran normal kembali | File dikembalikan oleh administrator; pemulihan konfigurasi Nginx tercatat sebagai alert 110200 pukul 22.01.44 WIB dengan pengguna login ubuntu dan proses `/usr/bin/cp`; halaman utama kembali normal |
+| Pencabutan akses | Login SSH pengelola2 ditolak | Sesuai; login SSH pengelola2 ditolak dengan pesan *Your account has expired* |
 | Kontrol normal: `git pull` | Tidak ada alert FIM dan tidak ada Telegram | [isi] |
 
-[Sisipkan tangkapan layar: (a) keluaran `id pengelola2` di EC2 aplikasi yang menunjukkan akun pengelola2 dengan grup `sudo`, beserta login SSH pengelola2 dari laptop penguji dengan prompt `pengelola2@ip-...`, (b) halaman utama yang menampilkan halaman tiruan judi online, (c) alert 110200 dengan kolom pengguna dan proses dari *whodata*, (d) pesan Telegram, (e) halaman utama setelah pemulihan.]
+![Akun pengelola2](gambar-bab4/s02-akun-pengelola2.png)
+
+(a) Akun pengelola2 dengan grup `sudo` dan kunci SSH sendiri.
+
+![Perubahan konfigurasi Nginx](gambar-bab4/s02-v1-nano.png)
+
+(b) V1: pengelola2 menambahkan blok `location = /` pada konfigurasi Nginx.
+
+![Halaman tiruan judi online](gambar-bab4/s02-v1-halaman-judol.png)
+
+(c) V1: halaman utama toko menampilkan halaman tiruan judi online.
+
+![Telegram V1](gambar-bab4/s02-v1-telegram.png)
+
+(d) V1: notifikasi Telegram alert 110200.
+
+![Perubahan .env](gambar-bab4/s02-v2-env.png)
+
+(e) V2: kunci Midtrans pada `.env` sebelum (atas) dan sesudah (bawah) diubah; nilai kunci disamarkan.
+
+![Telegram V2](gambar-bab4/s02-v2-telegram.png)
+
+(f) V2: notifikasi Telegram alert 110200 untuk `.env`.
+
+![Data whodata V1](gambar-bab4/s02-v1-alert-whodata.png)
+
+(g) Data *whodata* pada alert V1: konfigurasi Nginx diubah oleh pengelola2 dengan `nano`.
+
+![Data whodata V2 dan pemulihan](gambar-bab4/s02-alert-whodata.png)
+
+(h) Data *whodata* pada alert: pemulihan konfigurasi Nginx oleh ubuntu dengan `cp` (atas) dan perubahan `.env` oleh pengelola2 dengan `nano` (bawah).
+
+![Halaman utama setelah pemulihan](gambar-bab4/s02-pulih-halaman.png)
+
+(i) Halaman utama toko setelah konfigurasi Nginx dipulihkan.
 
 Gambar 4.52. Bukti deteksi dan pemulihan S02.
 
