@@ -537,7 +537,7 @@ Cek: halaman utama normal kembali. Akun pengelola2 **tetap aktif** karena dipaka
 | **V1 — browser** | 5 password salah ke 1 akun dalam 15 menit | **Limiting**: login akun itu dari IP itu dijawab 429 selama **15 menit**. Tidak ada blokir IP, tidak ada Telegram, tidak ada ban perangkat. Dicatat ke dasbor | **110301** (admin **110303**), level 8 |
 | **V2 — skrip/terminal** | 3 permintaan login tanpa token Turnstile dalam 5 menit | **Blokir IP 30 menit + Telegram** | **110306** (admin **110307**) |
 
-**Landasan angka (CIS Microsoft Windows 11 Enterprise Benchmark v5.1.1).** 1.2.2 *Account lockout threshold* paling banyak **5** percobaan, 1.2.4 *Reset account lockout counter after* paling sedikit **15 menit**, 1.2.1 *Account lockout duration* paling sedikit **15 menit**. Jadi: 5 kali gagal dalam 15 menit → login dikunci 15 menit. Blokir IP tetap 30 menit (PCI DSS 8.3.4) dan hanya untuk V2.
+**Landasan angka (CIS Microsoft Windows 11 Enterprise Benchmark v5.1.0).** 1.2.2 *Account lockout threshold* paling banyak **5** percobaan, 1.2.4 *Reset account lockout counter after* paling sedikit **15 menit**, 1.2.1 *Account lockout duration* paling sedikit **15 menit**. Jadi: 5 kali gagal dalam 15 menit → login dikunci 15 menit. Blokir IP tetap 30 menit (PCI DSS 8.3.4) dan hanya untuk V2.
 
 **Di balik layar saat uji.**
 
