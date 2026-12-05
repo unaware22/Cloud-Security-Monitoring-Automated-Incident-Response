@@ -55,3 +55,4 @@ coverage/
 .gemini/
 scripts/*
 !scripts/expire-unpaid-orders.mjs
+!scripts/uji-s02-deface.html
