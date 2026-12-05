@@ -428,10 +428,14 @@ Lapisan 3 tidak dipakai: pelaku masuk dengan akses sah, jadi responsnya pemuliha
 
 **Persiapan (sebagai `ubuntu`, sekali):**
 
+Di Ubuntu, file di `sites-enabled` biasanya **symlink** ke `sites-available`. `cp -a` biasa hanya menyalin symlink-nya, sehingga "cadangan" ikut berubah saat file asli diedit dan pemulihan tidak mengembalikan apa-apa. Karena itu dipakai `cp -aL`, yang menyalin **isi** file asli. Alert FIM juga akan menyebut path file asli (`/etc/nginx/sites-available/...`).
+
 ```bash
-sudo ls /etc/nginx/sites-enabled/       # catat nama file situs, contoh: saladinshop
+sudo ls -l /etc/nginx/sites-enabled/    # catat nama file situs, contoh: saladinshop
+readlink -f /etc/nginx/sites-enabled/NAMA_FILE_SITUS   # file asli; biasanya di sites-available
 sudo install -d -m 700 /root/s02-backup
-sudo cp -a /etc/nginx/sites-enabled/NAMA_FILE_SITUS /root/s02-backup/
+sudo cp -aL /etc/nginx/sites-enabled/NAMA_FILE_SITUS /root/s02-backup/NAMA_FILE_SITUS
+sudo head -n 5 /root/s02-backup/NAMA_FILE_SITUS    # harus berisi konfigurasi, bukan kosong
 sudo cp -a /home/ubuntu/ecommerce-security/.env /root/s02-backup/env.bak
 ```
 
@@ -440,9 +444,13 @@ sudo cp -a /home/ubuntu/ecommerce-security/.env /root/s02-backup/env.bak
 ```bash
 date -Is
 sudo mkdir -p /var/www/s02-deface
-echo '<h1>SLOT GACOR 777</h1><p>Halaman tiruan untuk uji defacement SALADINSHOP. Bukan situs judi.</p>' | sudo tee /var/www/s02-deface/index.html
+sudo cp /home/ubuntu/ecommerce-security/scripts/uji-s02-deface.html /var/www/s02-deface/index.html
 sudo nano /etc/nginx/sites-enabled/NAMA_FILE_SITUS
 ```
+
+Halaman tiruan diambil dari repo (`scripts/uji-s02-deface.html`, ikut ter-*deploy* lewat `git pull`). Isinya meniru halaman promosi judi online: banner "diambil alih oleh pengelola2", logo, tombol DAFTAR, *jackpot* berjalan, dan daftar game. Semua nama dan angka fiktif, tombolnya tidak ke mana-mana, tidak memuat file dari luar, dan di bagian bawah ada keterangan bahwa ini halaman tiruan untuk skripsi.
+
+`NAMA_FILE_SITUS` adalah **nama file konfigurasi Nginx milik toko**, hasil `ls -l /etc/nginx/sites-enabled/` pada persiapan (misalnya `saladinshop` atau `default`), bukan nama situs judi.
 
 Di dalam blok `server { ... }` yang melayani HTTPS, tambahkan **sebelum** `location /`:
 
@@ -473,13 +481,14 @@ Ganti nilai `MIDTRANS_SERVER_KEY` dan `MIDTRANS_CLIENT_KEY` (dan `NEXT_PUBLIC_MI
 **ADMIN: bukti di EC2 Wazuh.**
 
 ```bash
-sudo grep -E 'sites-enabled|ecommerce-security/.env' /var/ossec/logs/alerts/alerts.json | tail -n 2 | python3 -m json.tool | grep -E '"id"|"path"|"name"|"login_user"|"process"' | head -n 30
+sudo grep -F '"path":"/etc/nginx' /var/ossec/logs/alerts/alerts.json | tail -n 1 | python3 -m json.tool | grep -E '"id"|"path"|"name"|"login_user"'
+sudo grep -F 'ecommerce-security/.env' /var/ossec/logs/alerts/alerts.json | tail -n 1 | python3 -m json.tool | grep -E '"id"|"path"|"name"|"login_user"'
 ```
 
 **Pemulihan dan pencabutan akses (sebagai `ubuntu`):**
 
 ```bash
-sudo cp -a /root/s02-backup/NAMA_FILE_SITUS /etc/nginx/sites-enabled/
+sudo cp /root/s02-backup/NAMA_FILE_SITUS "$(readlink -f /etc/nginx/sites-enabled/NAMA_FILE_SITUS)"
 sudo nginx -t && sudo systemctl reload nginx
 sudo cp -a /root/s02-backup/env.bak /home/ubuntu/ecommerce-security/.env
 sudo rm -rf /var/www/s02-deface

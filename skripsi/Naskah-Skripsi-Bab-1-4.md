@@ -1361,7 +1361,7 @@ Tabel 4.8. Rekap ulangan S01.
 
 ### 4.6.2 S02 Web Defacement oleh Orang Dalam
 
-**Tujuan dan kondisi awal.** Pengujian ini memeriksa apakah perubahan file penting oleh pengelola lain yang memiliki akses sah terdeteksi, pelakunya dapat dikenali, dan administrator menerima notifikasi. Sebelum pengujian, akun Linux pengelola kedua (pengelola2) dengan kunci SSH sendiri dan hak `sudo` dibuat pada EC2 aplikasi. FIM berjalan dalam mode *whodata* dengan cakupan pada Tabel 3.17, dan salinan cadangan file yang akan diubah disimpan di luar folder yang dipantau.
+**Tujuan dan kondisi awal.** Pengujian ini memeriksa apakah perubahan file penting oleh pengelola lain yang memiliki akses sah terdeteksi, pelakunya dapat dikenali, dan administrator menerima notifikasi. Sebelum pengujian, akun Linux pengelola kedua (pengelola2) dengan kunci SSH sendiri dan hak `sudo` dibuat pada EC2 aplikasi, sehingga perubahan yang dilakukannya dapat dibedakan dari perubahan oleh administrator yang memakai akun ubuntu. Keberadaan akun tersebut ditunjukkan pada Gambar 4.52a. FIM berjalan dalam mode *whodata* dengan cakupan pada Tabel 3.17, dan salinan cadangan file yang akan diubah disimpan di luar folder yang dipantau.
 
 **Pelaksanaan.** Penguji masuk ke EC2 aplikasi melalui SSH sebagai pengelola2. Pada varian pertama (V1), pengelola2 menambahkan aturan pada konfigurasi Nginx sehingga halaman utama menampilkan halaman tiruan promosi judi online, lalu memuat ulang Nginx. Pada varian kedua (V2), pengelola2 mengganti nilai kunci Midtrans pada `.env` dengan kunci uji milik pelaku. Setelah setiap varian, administrator memulihkan file dari cadangan dan mencabut akses pengelola2. Sebagai kontrol normal, administrator menjalankan *deploy* sah dengan `git pull` yang hanya mengubah folder kode sumber.
 
@@ -1378,7 +1378,7 @@ Tabel 4.9. Hasil pengujian S02.
 | Pencabutan akses | Login SSH pengelola2 ditolak | [isi] |
 | Kontrol normal: `git pull` | Tidak ada alert FIM dan tidak ada Telegram | [isi] |
 
-[Sisipkan tangkapan layar: (a) halaman utama yang menampilkan halaman tiruan judi online, (b) alert 110200 dengan kolom pengguna dan proses dari *whodata*, (c) pesan Telegram, (d) halaman utama setelah pemulihan.]
+[Sisipkan tangkapan layar: (a) keluaran `id pengelola2` di EC2 aplikasi yang menunjukkan akun pengelola2 dengan grup `sudo`, beserta login SSH pengelola2 dari laptop penguji dengan prompt `pengelola2@ip-...`, (b) halaman utama yang menampilkan halaman tiruan judi online, (c) alert 110200 dengan kolom pengguna dan proses dari *whodata*, (d) pesan Telegram, (e) halaman utama setelah pemulihan.]
 
 Gambar 4.52. Bukti deteksi dan pemulihan S02.
 
