@@ -10,9 +10,9 @@ Tiap skenario ditulis dengan urutan yang sama, supaya Anda bisa **menjelaskan, b
 4. **Langkah uji**: perintah dan hasil yang diharapkan.
 5. **Penjelasan singkat untuk dosen.**
 
-Konsep besar yang dipakai semua skenario (siapa yang memblokir, identitas penyerang dan VPN, alasan 30 menit, 7 lapisan OSI, alasan memilih teknologi) ada di `22-BAHAN-BAB-3-KONSEP-SISTEM.md`. Versi lisannya ada di `23-LATIHAN-TANYA-JAWAB-BIMBINGAN-BAB-3.md`.
+Konsep besar yang dipakai semua skenario (siapa yang memblokir, identitas penyerang dan VPN, alasan 30 menit, lapisan OSI, alasan memilih teknologi) ada di `22-BAHAN-BAB-3-KONSEP-SISTEM.md`. Versi lisannya ada di `23-LATIHAN-TANYA-JAWAB-BIMBINGAN-BAB-3.md`.
 
-Jika baru pertama kali membuka DevTools, mulai dari [Lampiran C](#lampiran-c--memeriksa-cookie-di-browser-untuk-demo-dan-penjelasan). Untuk menghubungkan bukti browser ke log EC2 dan dashboard, lanjut ke [Lampiran D](#lampiran-d--prosedur-bukti-identitas-ip-cookie-dan-log-server). Cara menjelaskan tabel OSI ada di [awal Bagian 4](#peta-7-lapisan-untuk-10-skenario).
+Jika baru pertama kali membuka DevTools, mulai dari [Lampiran C](#lampiran-c--memeriksa-cookie-di-browser-untuk-demo-dan-penjelasan). Untuk menghubungkan bukti browser ke log EC2 dan dashboard, lanjut ke [Lampiran D](#lampiran-d--prosedur-bukti-identitas-ip-cookie-dan-log-server). Cara menjelaskan lapisan OSI ada di [awal Bagian 4](#peta-lapisan-osi-untuk-10-skenario).
 
 > **Catatan S02:** S02 adalah **web defacement oleh orang dalam** sesuai proposal. Pelakunya pengelola lain yang punya akses SSH sah ke EC2 App, dengan dua varian: tampilan toko diganti halaman judi online (V1) dan kunci Midtrans di `.env` diganti milik pelaku (V2). Skenario pemindaian jalur sensitif sudah **dihapus**.
 
@@ -139,7 +139,7 @@ File rule lengkap ada di repo: **`konfigurasi-wazuh/saladinshop_rules.xml`** (31
 |---|---|---|
 | S01 SQL injection | 110100 | 110100 |
 | S02 Web defacement (FIM) | 110200–110202 | 110200–110202 (path ditambah `.env`; `src`, `public`, `fim-test` dihapus) |
-| S03 Brute force | 110400, 110401, 110410, 110411 | 110300, 110301, 110302, 110303 |
+| S03 Brute force | 110400, 110401, 110410, 110411 | 110300, 110301, 110302, 110303, ditambah 110304–110307 (login lewat skrip) |
 | S04 Credential stuffing | 110420, 110421 | 110400, 110401 |
 | S05 BOLA | 110500, 110501 | 110500, 110501 |
 | S06 Checkout abuse | 110510–110513 | 110600–110603 |
@@ -181,19 +181,19 @@ Di `/var/ossec/etc/ossec.conf`:
 1. **Active Response (blokir IP 30 menit).** Satukan semua rule yang memblokir dalam **satu blok** `<timeout>1800</timeout>`:
 
    ```xml
-   <rules_id>110100,110301,110303,110400,110401,110501,110603,110702,110800,110900,110901,111003,111102</rules_id>
+   <rules_id>110100,110306,110307,110501,110603,110702,110800,110900,110901,111003,111102</rules_id>
    <timeout>1800</timeout>
    ```
 
-   Karena nomor rule disusun ulang, **ganti seluruh isi** `<rules_id>`, jangan menambahkan ke daftar lama. Ini sekaligus menaikkan timeout SQLi (110100) dari 600 ke 1800 detik, sesuai keputusan di dokumen 22. Pastikan blok lama ber-timeout 600 dihapus atau tidak lagi memuat 110100. Yang diblokir hanya serangan yang **butuh keahlian dan alat peretasan** (mengubah permintaan, memakai skrip, memalsukan webhook), yang dikenali dari jejak teknisnya: **110603** (3 checkout tanpa token Turnstile), **110702** (kolom diskon/harga diubah), **110900/110901** (webhook palsu), dan **111003** (3 token reset palsu). **Jangan** memasukkan 110600–110602, 110700/110701, 111000–111002, dan rule S02 ke Active Response.
+   Karena nomor rule disusun ulang, **ganti seluruh isi** `<rules_id>`, jangan menambahkan ke daftar lama. Ini sekaligus menaikkan timeout SQLi (110100) dari 600 ke 1800 detik, sesuai keputusan di dokumen 22. Pastikan blok lama ber-timeout 600 dihapus atau tidak lagi memuat 110100. Yang diblokir hanya serangan yang **butuh keahlian dan alat peretasan** (mengubah permintaan, memakai skrip, memalsukan webhook), yang dikenali dari jejak teknisnya: **110306/110307** (3 login tanpa token Turnstile dari skrip atau terminal), **110603** (3 checkout tanpa token Turnstile), **110702** (kolom diskon/harga diubah), **110900/110901** (webhook palsu), dan **111003** (3 token reset palsu). **Jangan** memasukkan 110301, 110303, 110400, 110401 (login gagal lewat browser cukup dibatasi 15 menit oleh aplikasi), 110600–110602, 110700/110701, 111000–111002, dan rule S02 ke Active Response.
 
    **Wajib sebelum S09:** tambahkan IP notifikasi Midtrans (`konfigurasi-wazuh/midtrans-notification-ips.txt`) dan **IP publik EC2 App** ke daftar pengecualian skrip `saladinshop-ip-control.py`. Tanpa ini, blokir S09 bisa mengenai Midtrans (kalau server key salah konfigurasi) atau EC2 App sendiri (varian B dikirim dari EC2 App). Cari bagian pengecualiannya dengan: `sudo grep -n -i -E 'allow|exclu|whitelist|ignore|private' /var/ossec/active-response/bin/saladinshop-ip-control.py` lalu kirim hasilnya untuk disesuaikan.
 
 2. **Integrasi n8n.** Karena nomor rule disusun ulang, **ganti seluruh isi** `<rule_id>` blok `<integration>` custom-n8n menjadi:
-   `110100,110200,110201,110202,110301,110303,110400,110401,110501,110603,110702,110800,110900,110901,111003,111102,120000`.
-   Hapus nomor lama yang masih tertinggal (misalnya 110401 versi lama untuk brute force sekarang dipakai credential stuffing, jadi pastikan daftarnya persis seperti di atas).
+   `110100,110200,110201,110202,110301,110303,110306,110307,110400,110401,110501,110603,110702,110800,110900,110901,111003,111102,120000`.
+   Hapus nomor lama yang masih tertinggal, jadi pastikan daftarnya persis seperti di atas. Rule 110301, 110303, 110400, dan 110401 (level 8) ikut dikirim ke n8n, tetapi n8n hanya **mencatatnya ke dasbor tanpa Telegram** (bagian 2.5).
 
-   **Mengapa tidak semua rule dikirim ke Telegram:** Telegram hanya untuk (1) **serangan yang memblokir** (S01, S03–S10, dan 111102 untuk varian VPN), dan (2) **S02** (file penting berubah), yang berdampak tinggi walaupun tidak diblokir. Rule yang bisa dipicu pelanggan biasa (110600–110602, 110700/110701, 111000–111002, rule tunggal S03/S05) serta pemberitahuan ban perangkat/akun 111100, 111101, 111103 **tidak** dikirim: aplikasi sudah menahan perbuatannya, dan pemberitahuan ban hanya mengulang alert serangan yang menyebabkannya. Semuanya tetap tercatat di dashboard Wazuh. Tujuannya supaya admin tidak kebanjiran notifikasi dan tidak terbiasa mengabaikannya (*alert fatigue*).
+   **Mengapa tidak semua rule dikirim ke Telegram:** Telegram hanya untuk (1) **serangan yang memblokir** (S01, S03/S04 lewat skrip, S05–S10, dan 111102 untuk varian VPN), dan (2) **S02** (file penting berubah), yang berdampak tinggi walaupun tidak diblokir. Login gagal lewat browser (S03/S04 V1) cukup dibatasi dan dicatat ke dasbor, karena pelanggan yang lupa password bisa memicunya. Rule yang bisa dipicu pelanggan biasa (110600–110602, 110700/110701, 111000–111002, rule tunggal S03/S05) serta pemberitahuan ban perangkat/akun 111100, 111101, 111103 **tidak** dikirim: aplikasi sudah menahan perbuatannya, dan pemberitahuan ban hanya mengulang alert serangan yang menyebabkannya. Semuanya tetap tercatat di dashboard Wazuh. Tujuannya supaya admin tidak kebanjiran notifikasi dan tidak terbiasa mengabaikannya (*alert fatigue*).
 
 ```bash
 sudo cp /var/ossec/etc/ossec.conf /var/ossec/etc/ossec.conf.backup-skenario
@@ -206,13 +206,15 @@ sudo grep -F 'saladinshop-ip-control' /var/ossec/etc/shared/ar.conf
 ### 2.5 n8n (homelab)
 
 - **Workflow pertama** (Webhook → Edit Fields → Switch → Telegram/Sync). **Cara yang disarankan: Switch cukup 1 rule + fallback**, karena pemilihan rule mana yang dikirim sudah dilakukan Wazuh di blok `<integration>` (langkah 2 di atas). Dengan begitu daftar rule tidak perlu dirawat di dua tempat.
-  1. Buka node **Switch** → mode **Rules**. Hapus semua rule lama, sisakan **satu rule**: `{{ $json.rule_id }}` **is equal to** `120000`, beri nama output `Hasil tindakan`. Sambungkan ke **Sync IP Response to Dashboard**.
+  1. Buka node **Switch** → mode **Rules**. Isi **dua rule**:
+     - Rule 1: `{{ String($json.rule_id) }}` **is equal to** `120000`, nama output `Hasil Tindakan`. Sambungkan ke **Sync IP Response to Dashboard**.
+     - Rule 2 (baru): `{{ Number($json.rule_level) }}` **Number → is less than** `10`, nama output `Catat Saja`. Sambungkan ke node **Record Alert (tanpa Telegram)** (dibuat di bagian 2.6).
   2. Di **Options** → **Fallback Output** → pilih **Extra Output**, beri nama `Alert`. Sambungkan ke **Send a text message**.
   3. **Publish** ulang workflow.
-  4. Pastikan `<rule_id>` di blok integrasi custom-n8n pada EC2 Wazuh berisi **semua** rule yang boleh mengirim Telegram, ditambah 120000:
-     `110100,110200,110201,110202,110301,110303,110400,110401,110501,110603,110702,110800,110900,110901,111003,111102,120000`.
-     Rule yang bisa dipicu pelanggan biasa, rule tunggal S03/S05, dan pemberitahuan ban 111100/111101/111103 sengaja **tidak** dimasukkan.
-  5. Uji: kirim satu SQLi → harus masuk Telegram; lakukan satu unblock dari dashboard → eksekusi harus lewat output `Hasil tindakan`.
+  4. Pastikan `<rule_id>` di blok integrasi custom-n8n pada EC2 Wazuh berisi:
+     `110100,110200,110201,110202,110301,110303,110306,110307,110400,110401,110501,110603,110702,110800,110900,110901,111003,111102,120000`.
+     Rule yang bisa dipicu pelanggan biasa (rule tunggal S03/S05, 110600–110602, 110700/110701, 111000–111002) dan pemberitahuan ban 111100/111101/111103 sengaja **tidak** dimasukkan.
+  5. Uji: kirim satu SQLi → harus masuk Telegram; salah password 5× lewat browser → eksekusi lewat output `Catat Saja` tanpa Telegram; lakukan satu unblock dari dashboard → eksekusi lewat output `Hasil Tindakan`.
 
   Kalau tetap ingin satu output per rule, nama output yang disarankan: `110800 — XSS Attempt`, `110702 — Price Tampering`, `110900 — Fake Payment Webhook`, `110901 — Payment Amount Mismatch`, `111102 — Banned Device Returned`. Output lama yang tidak lagi punya rule (misalnya *Voucher Race* dan *Voucher Guess*) dihapus.
 - **Workflow kedua** (kontrol IP dari dashboard): node `HTTP Request1` memakai `"command": "!saladinshop-ip-control.py"`.
@@ -243,8 +245,9 @@ Halaman **Laporan Efektivitas** di dashboard menghitung metrik otomatis. Supaya 
 | `telegram_ok` | `{{ !$json.error }}` |
 | `telegram_message_id` | `{{ $json.message_id || $json.result?.message_id || '' }}` |
 
-3. Di node **Send a text message**, buka **Additional Fields** → hapus **Parse Mode** kalau ada. Dengan begitu `sql_injection_attempt` tidak lagi tampil miring sebagai `sqlinjectionattempt`, dan payload XSS tidak membuat pesan gagal terkirim.
-4. **Publish** ulang. Uji dengan satu SQLi: eksekusi harus lewat Telegram → Record Alert to Dashboard (hijau semua), dan di halaman Laporan Efektivitas peringatan "Belum ada catatan alert dari n8n" hilang.
+3. **Node untuk cabang `Catat Saja`.** Klik kanan node **Record Alert to Dashboard** → **Duplicate**, beri nama `Record Alert (tanpa Telegram)`. Ubah hanya dua field: `telegram_ok` diisi `false` (mode Fixed atau Expression `{{ false }}`), dan `telegram_message_id` dikosongkan. Sambungkan output `Catat Saja` dari Switch ke node ini. Alert pembatasan login (110301, 110303, 110400, 110401) jadi tercatat di Laporan Efektivitas tanpa Telegram.
+4. Di node **Send a text message**, buka **Additional Fields** → hapus **Parse Mode** kalau ada. Dengan begitu `sql_injection_attempt` tidak lagi tampil miring sebagai `sqlinjectionattempt`, dan payload XSS tidak membuat pesan gagal terkirim.
+5. **Publish** ulang. Uji dengan satu SQLi: eksekusi harus lewat Telegram → Record Alert to Dashboard (hijau semua), dan di halaman Laporan Efektivitas peringatan "Belum ada catatan alert dari n8n" hilang.
 
 **Cara memakai halaman Laporan Efektivitas saat uji resmi:**
 
@@ -276,36 +279,39 @@ Metrik yang dihitung: detection rate, false positive, waktu deteksi (serangan �
 
 ## Bagian 4 — Skenario
 
-### Peta 7 lapisan untuk 10 skenario
+### Peta lapisan OSI untuk 10 skenario
 
-**OSI adalah peta untuk menjelaskan bagian komunikasi yang sedang kita periksa.** Satu permintaan web dapat melibatkan beberapa bagian sekaligus. Misalnya, IP menjelaskan asal dan tujuan jaringan, TCP 443 menunjukkan jalur ke layanan HTTPS, dan respons 404 pada detail pesanan menunjukkan keputusan aplikasi soal hak akses. Ketiganya menjawab pertanyaan berbeda. Acuan nama lapisan: [ITU-T X.200](https://www.itu.int/rec/t-rec-x.200-199407-i).
+**Yang dijelaskan hanya lapisan utama.** Lapisan utama adalah (1) lapisan tempat serangan terjadi dan (2) lapisan tempat sistem menghentikannya. Di semua skenario, keduanya hanya lapisan **7** dan **3**. Lapisan lain cuma pendukung (port Security Group di lapisan 4, TLS dan cookie sesi di lapisan 5–6) atau dikelola AWS (lapisan 1–2), jadi tidak dipetakan per skenario. Acuan nama lapisan: [ITU-T X.200](https://www.itu.int/rec/t-rec-x.200-199407-i).
 
-| Layer | Cara mengingat | Di sistem kita diperiksa dengan apa? | Parameter dan bukti yang ditunjukkan |
+| Lapisan utama | Pertanyaan sederhana | Kenapa jadi lapisan utama | Komponen |
 |---|---|---|---|
-| **1 · Physical (Fisik)** | Bagaimana sinyal dikirim secara fisik? | Kabel, perangkat fisik, dan radio berada di bawah lingkungan penyedia infrastruktur atau jaringan penguji. Di luar cakupan eksperimen ini. | Tulis “di luar cakupan”. |
-| **2 · Data Link** | Bagaimana data berpindah dalam satu jaringan lokal? | Contohnya pengiriman frame Ethernet dan alamat MAC pada jaringan lokal. Pengujian SALADINSHOP berfokus pada aplikasi dan layanan AWS. | Tulis “di luar cakupan”. Aplikasi tidak memakai MAC pengunjung sebagai identitas. |
-| **3 · Network (Jaringan)** | Dari IP mana dan menuju IP mana? | Diagram VPC/Tailscale, IP yang terlihat server, log Active Response, dan riwayat IP Response. | Sumber/tujuan, IP awal dan IP yang tercatat kemudian, status deny, waktu mulai dan selesai. Nginx adalah reverse proxy yang memakai **alamat IP** sebagai dasar penolakan HTTP. |
-| **4 · Transport** | Layanan mana yang dituju dan lewat port berapa? | Tab inbound/outbound Security Group dan status koneksi layanan yang diizinkan. | TCP **443** untuk HTTPS, **5432** untuk RDS, **1514** untuk komunikasi agent Wazuh, dan **1515** untuk pendaftaran agent melalui Manager. Catat sumber, tujuan, serta apakah koneksi yang diperlukan berhasil. Ini pemeriksaan konfigurasi lintas skenario. |
-| **5 · Session (Sesi)** | Bagaimana aplikasi mengaitkan kunjungan atau request berikutnya dengan profil dan akun? | DevTools → Application, middleware, pemeriksaan sesi, dan **Device & Akun Ban**. | Keberadaan cookie `sv_did`, `device_ref`, sesi sah, ID akun uji, dan masa berlaku penalti. Cookie dan sesi login merupakan mekanisme aplikasi yang dipetakan secara konseptual ke fungsi sesi OSI. |
-| **6 · Presentation (Presentasi)** | Bagaimana data dibaca dan direpresentasikan? | Pemeriksa format atau encoding di Next.js dan validasi data webhook pembayaran. | Contohnya bentuk data yang diterima dan hasil validasi, seperti URL terenkode (S08) atau data webhook dan hasil pemeriksaan tanda tangan (S09). Pemeriksaan tersebut berjalan pada aplikasi dan dipetakan secara konseptual di sini. |
-| **7 · Application (Aplikasi)** | Tindakan apa yang diminta dan apakah aturan bisnis mengizinkannya? | Chrome → Network, aturan Next.js/Prisma, event aplikasi, Wazuh, dan notifikasi yang relevan. | Endpoint, status HTTP, data yang boleh tampil, `request_id`, `rule.id`, dan keputusan sesuai skenario. FIM untuk perubahan file adalah kontrol host pendukung jika S02 memakai varian FIM. |
+| **7 · Aplikasi** | Apa isi permintaannya, dan apakah aturan aplikasi mengizinkannya? | Semua serangan dikirim sebagai **isi permintaan HTTP**: kata kunci pencarian, form login, data checkout, kode pesanan, token reset. Isi itu baru bisa dibaca dan dinilai setelah sampai di aplikasi, jadi serangan dan deteksinya ada di lapisan ini | Next.js, Prisma, Turnstile, Wazuh, n8n, Telegram |
+| **3 · Jaringan** | Dari alamat IP mana permintaan datang? | Setelah serangan terdeteksi, yang ditahan adalah **alamat IP sumbernya**. Penolakannya dikerjakan Nginx sebelum isi permintaan dibaca, tetapi dasar keputusannya alamat IP, yaitu identitas di lapisan 3 | Wazuh Active Response, Nginx `deny` |
 
-**Cara membaca matriks di bawah:** ● = bagian utama yang diperiksa, ○ = bagian pendukung, — = tidak dinilai pada skenario tersebut. Kolom dapat berisi beberapa tanda dalam satu baris karena skenario bisa punya pencegahan di aplikasi dan respons berdasarkan IP. Tanda — pada layer 4 berarti port diperiksa terpisah sebagai prasyarat lingkungan.
+| Skenario | Lapisan utama | Alasan singkat |
+|---|---|---|
+| S01 SQL injection | 7 + 3 | Perintah SQL diselipkan di kata kunci pencarian (7). Setelah ketahuan, IP-nya diblokir (3) |
+| S02 Web defacement (orang dalam) | 7 | Yang dirusak file aplikasi web (konfigurasi Nginx, `.env`). Pelaku punya akses sah, jadi tidak ada IP yang diblokir |
+| S03 Brute force | 7 (V1) · 7 + 3 (V2) | Tebakan password lewat form login (7). Hanya login dari skrip, yang tidak membawa token Turnstile, yang diblokir IP-nya (3) |
+| S04 Credential stuffing | 7 (V1) · 7 + 3 (V2) | Daftar kredensial dicoba ke banyak akun lewat form login (7). Skrip tanpa token Turnstile diblokir (3) |
+| S05 BOLA | 7 + 3 | Kode pesanan di URL diganti; hanya aplikasi yang tahu pesanan itu milik siapa (7). Percobaan berulang diblokir (3) |
+| S06 Fake order (bot) | 7 + 3 | Pembeda bot dan pembeli adalah token Turnstile di isi permintaan (7). Pola berulang dari satu IP diblokir (3) |
+| S07 Voucher (diskon diubah) | 7 + 3 | Kolom diskon atau harga ditambahkan ke isi permintaan (7). Toko tidak pernah mengirim kolom itu, jadi IP-nya diblokir (3) |
+| S08 XSS | 7 + 3 | Kode skrip diselipkan di kolom pencarian (7). Setelah ketahuan, IP-nya diblokir (3) |
+| S09 Webhook | 7 + 3 | Tanda tangan dan nominal hanya bisa dicocokkan aplikasi (7). Pelanggan tidak pernah mengirim webhook, jadi pengirim palsu diblokir (3) |
+| S10 Reset password abuse | 7 + 3 | Token palsu dimasukkan ke tautan reset (7). Tiga token palsu dari satu IP diblokir (3) |
 
-| Skenario | 7 App | 6 Pres | 5 Sess | 4 Trans | 3 Net | 2–1 |
-|---|---|---|---|---|---|---|
-| S01 SQL injection | ● | ○ | ○ | — | ● | — |
-| S02 Web defacement (orang dalam) | ● | — | ○ | — | — | — |
-| S03 Brute force | ● | ○ | ○ | — | ● | — |
-| S04 Credential stuffing | ● | — | ○ | — | ● | — |
-| S05 BOLA | ● | — | ● | — | ● | — |
-| S06 Fake order (bot) | ● | — | ○ | — | ● | — |
-| S07 Voucher (diskon diubah) | ● | — | ○ | — | ● | — |
-| S08 XSS | ● | ● | ○ | — | ● | — |
-| S09 Webhook | ● | ● | — | — | ● | — |
-| S10 Reset password abuse | ● | ○ | ● | — | ● | — |
+**Arti parameter yang muncul di tabel-tabel skenario.**
 
-**Contoh jawaban untuk dosen (S05 BOLA).** “Layer 4 membuka koneksi HTTPS agar browser bisa sampai ke layanan. Pada fungsi sesi (layer 5), aplikasi tahu akun mana yang sedang login. Pada layer 7, aplikasi mencocokkan ID akun itu dengan pemilik pesanan dan menolak jika tidak cocok. Saya memeriksa status 404, bahwa data pesanan tidak muncul, serta event akses ditolak. Jika kemudian ada tindakan blokir, saya periksa IP dan waktu berlakunya pada bagian jaringan. Nginx yang menegakkan penolakan HTTP berdasarkan IP.”
+| Parameter | Artinya | Contoh |
+|---|---|---|
+| **level** | Tingkat bahaya rule Wazuh, skala 0–15. Alert yang diteruskan ke n8n dikirim ke Telegram kalau levelnya **10 ke atas**. Di bawah 10 hanya dicatat | 110100 level 12 → Telegram; 110301 level 8 → dicatat saja |
+| **frequency + timeframe** | Rule baru aktif kalau kejadian yang sama terulang sebanyak *frequency* kali dalam *timeframe* detik dari IP yang sama | frequency 3, timeframe 300 = 3 kali dalam 5 menit |
+| **timeout 1800 detik** | Lama blokir IP oleh Active Response. Setelah 30 menit IP dibuka otomatis | Semua skenario yang memblokir |
+| **kunci 15 menit** | Lama login ditolak (429) setelah 5 kali gagal. IP tidak diblokir, halaman toko lain tetap terbuka | S03 dan S04 varian browser |
+| **decode 3 putaran** | URL diterjemahkan ulang sampai 3 kali sebelum dicek, supaya serangan yang disamarkan (`%27` → `'`) tetap terbaca | S01 dan S08 |
+
+**Contoh jawaban untuk dosen (S05 BOLA).** "Lapisan utamanya dua. Lapisan 7, karena serangannya ada di isi permintaan: akun B mengganti kode pesanan di URL, dan hanya aplikasi yang tahu pesanan itu milik siapa, jadi dijawab 404. Lapisan 3, karena setelah tiga percobaan dalam 5 menit Wazuh memblokir alamat IP-nya selama 30 menit lewat Nginx. HTTPS dan cookie sesi juga terlibat, tapi hanya pendukung."
 
 **Kalau ditanya alat yang bertanggung jawab.** Sebutkan fungsi yang diukur. Browser menampilkan hasil request. Next.js memutuskan hak akses. Agent mengirim catatan. Wazuh Manager mencocokkan rule. n8n meneruskan notifikasi sesuai workflow. Pada skenario dengan respons IP, Active Response memperbarui deny list dan Nginx menerapkannya. Status HTTP, event, alert, dan tindakan masing-masing membutuhkan bukti sendiri.
 
@@ -334,14 +340,12 @@ Metrik yang dihitung: detection rate, false positive, waktu deteksi (serangan �
 | Penyerang kembali | **Nginx** menolak IP itu sebelum request sampai ke aplikasi | curl menjawab 403 |
 | Ganti IP lewat VPN, browser sama | IP berubah, tetapi cookie `sv_did` sama. **Middleware** mengecek ban perangkat di RDS | 403 JSON "Akses perangkat ini dibatasi" |
 
-**Pemetaan 7 lapisan, tools, dan parameter.**
+**Lapisan utama dan parameternya.**
 
-| Lapisan | Peran di skenario ini | Tools yang terlibat | Parameter |
+| Lapisan | Kenapa lapisan ini | Tools | Parameter dan artinya |
 |---|---|---|---|
-| 7 Application | Menolak input berpola SQL dan mencegah input mengubah query | Middleware Next.js, API (`detectSQLi`), Prisma ORM | Pola `UNION…SELECT`, `OR 1=1`, `--`, `SLEEP()`; respons 400 |
-| 6 Presentation | Mengurai input yang di-encode browser sebelum dicek | `query-inspection` (decode URL) | Decode hingga 3 putaran (`%27` menjadi `'`) |
-| 5 Session | Mengenali perangkat penyerang walau IP berubah | Cookie `sv_did`, tabel `security_penalties` (RDS) | Ban 30 menit, 60 menit jika mengulang < 24 jam |
-| 3 Network | Memblokir IP penyerang | Wazuh Active Response + script, Nginx `deny` | Rule 110100; timeout 1800 detik; hanya IPv4 publik |
+| 7 Aplikasi | Perintah SQL diselipkan di kata kunci pencarian. Isinya baru terbaca setelah permintaan sampai di aplikasi, jadi serangan dan penolakannya ada di sini | Middleware Next.js, `detectSQLi`, Prisma, Wazuh | Decode URL sampai 3 putaran; pola `UNION…SELECT`, `OR 1=1`, `--`, `SLEEP()` → **400**; rule **110100** level 12 (langsung blokir dan Telegram) |
+| 3 Jaringan | Setelah ketahuan, yang ditahan adalah alamat IP penyerang. Nginx menolaknya sebelum isi permintaan dibaca | Active Response, Nginx `deny` | Timeout **1800 detik** (30 menit); hanya IPv4 publik, IP privat dan IP pengecualian tidak diblokir; ditambah ban perangkat 30 menit supaya ganti IP lewat VPN tidak membebaskan penyerang |
 
 **Yang menutup akar masalah.**
 
@@ -412,12 +416,13 @@ Pesan dari tabel ini: **yang dikenali server adalah cookie dan IP, bukan orangny
 
 **Kenapa tidak diblokir IP.** Pelaku masuk dengan kunci SSH yang sah, biasanya lewat Tailscale atau IP admin. Blokir IP tidak menghentikannya dan bisa mengunci admin sendiri. Respons yang tepat adalah **mencabut akses akunnya**.
 
-**Pemetaan 7 lapisan, tools, dan parameter.**
+**Lapisan utama dan parameternya.**
 
-| Lapisan | Peran di skenario ini | Tools yang terlibat | Parameter |
+| Lapisan | Kenapa lapisan ini | Tools | Parameter dan artinya |
 |---|---|---|---|
-| 7 Application | Mendeteksi perubahan file penting dan menyebut pelakunya | Wazuh FIM (syscheck) mode whodata, auditd, rule 110200/110201/110202, n8n, Telegram | `/etc/nginx`, `.env`, `docker-compose.aws.yml`, `Dockerfile`; `report_changes` hanya untuk Nginx dan compose |
-| 5 Session | Mengaitkan perubahan dengan sesi login pelaku | Login SSH per akun, audit login UID | Akun `pengelola2` dengan kunci SSH sendiri |
+| 7 Aplikasi | Yang dirusak adalah file aplikasi web: konfigurasi Nginx (tampilan toko) dan `.env` (kunci pembayaran). Ini bukan lalu lintas jaringan, jadi tidak ada IP yang perlu diblokir | Wazuh FIM (syscheck) mode whodata, auditd, n8n, Telegram | Dipantau: `/etc/nginx`, `.env`, `docker-compose.aws.yml`, `Dockerfile`; whodata = alert menyebut akun dan proses pelaku; rule **110200 / 110201 / 110202** level 12 (file diubah / ditambah / dihapus) |
+
+Lapisan 3 tidak dipakai: pelaku masuk dengan akses sah, jadi responsnya pemulihan file dan pencabutan akses, bukan blokir IP.
 
 **Langkah uji.** Siapkan bagian 2.2 lebih dulu (whodata aktif, akun `pengelola2` ada). Simpan cadangan **di luar folder yang dipantau**, karena file baru di `/etc/nginx` ikut memicu alert.
 
@@ -499,68 +504,67 @@ Cek: halaman utama normal kembali, `ssh -i ~/.ssh/pengelola2_uji pengelola2@100.
 
 **Apa dan kenapa bisa terjadi.** Penyerang mencoba banyak password pada **satu akun** sampai ada yang cocok. Ini bisa berhasil bila login tidak membatasi percobaan dan password pengguna lemah. Akar masalahnya: **tidak ada batas percobaan dan tidak ada pemantauan pola**.
 
-**Rantai sebab-akibat.**
+**Dua varian, dua respons.** Pelanggan yang lupa password juga bisa salah 5 kali, jadi salah password lewat **browser** cukup **dibatasi** (limiting). Yang **diblokir** hanya percobaan dengan **skrip atau terminal** (curl, Hydra, Python dari Kali), yang dikenali dari jejak teknisnya: permintaan login **tanpa token Turnstile yang sah**. Browser asli selalu lolos Turnstile, skrip tidak.
 
-| Tahap | Penjelasan |
-|---|---|
-| **Sebab** | Login mengizinkan percobaan password berulang, dan sebagian pengguna memakai password yang mudah ditebak |
-| **Yang dilakukan penyerang** | Mencoba daftar password umum terhadap satu akun sampai ada yang cocok |
-| **Akibat bila tidak dijaga** | Akun diambil alih: riwayat pesanan, data pribadi, dan produk digital terbuka |
-| **Titik pemutus di sistem ini** | Pembatas laju memperlambat, bcrypt membuat tiap tebakan mahal, Turnstile menghalangi otomatisasi, dan Wazuh menghitung 5 kegagalan pada akun yang sama dalam 15 menit lalu memicu blokir |
+| Varian | Cara | Respons | Rule |
+|---|---|---|---|
+| **V1 — browser** | 5 password salah ke 1 akun dalam 15 menit | **Limiting**: login akun itu dari IP itu dijawab 429 selama **15 menit**. Tidak ada blokir IP, tidak ada Telegram, tidak ada ban perangkat. Dicatat ke dasbor | **110301** (admin **110303**), level 8 |
+| **V2 — skrip/terminal** | 3 permintaan login tanpa token Turnstile dalam 5 menit | **Blokir IP 30 menit + Telegram** | **110306** (admin **110307**) |
+
+**Landasan angka (CIS Microsoft Windows 11 Enterprise Benchmark v5.1.1).** 1.2.2 *Account lockout threshold* paling banyak **5** percobaan, 1.2.4 *Reset account lockout counter after* paling sedikit **15 menit**, 1.2.1 *Account lockout duration* paling sedikit **15 menit**. Jadi: 5 kali gagal dalam 15 menit → login dikunci 15 menit. Blokir IP tetap 30 menit (PCI DSS 8.3.4) dan hanya untuk V2.
 
 **Di balik layar saat uji.**
 
 | Langkah uji | Yang terjadi di dalam sistem | Bukti |
 |---|---|---|
-| Password salah ke-1 sampai ke-4 | Tiap kegagalan menulis `user_login_failed` dengan `failures_for_account` yang naik | Log aplikasi |
-| Password salah ke-5 | Setiap kegagalan ditulis sebagai `user_login_failed` (rule 110300). Kegagalan ke-5 pada akun yang sama dalam 15 menit memicu rule korelasi 110301. Detektor aplikasi juga menulis `user_bruteforce_attempt` untuk ban perangkat | Alert rule **110301** |
-| Respons | Active Response memblokir IP, aplikasi mem-ban **perangkat** (bukan akun korban, supaya pemilik akun tidak ikut terkunci) | `deny` dan baris di Device & Akun Ban |
+| V1: password salah ke-1 sampai ke-4 | Tiap kegagalan menulis `user_login_failed` (rule 110300) dengan `failures_for_account` yang naik | Log aplikasi |
+| V1: password salah ke-5 | Detektor menulis `user_bruteforce_attempt` (`lockout_minutes=15`) dan mengunci pasangan IP + akun selama 15 menit. Wazuh memicu **110301** (level 8) | Laporan Efektivitas, tanpa Telegram |
+| V1: password benar dari IP yang sama | Ditolak **429** sampai 15 menit habis. Halaman toko lain tetap bisa dibuka | Respons 429 |
+| V2: curl tanpa token Turnstile | Aplikasi menolak **403** sebelum memeriksa password, menulis `user_login_bot_attempt` (rule 110304). Kejadian ke-3 dalam 5 menit memicu **110306** | Alert 110306, Telegram, `deny` di Nginx |
 
-**Pemetaan 7 lapisan, tools, dan parameter.**
+**Lapisan utama dan parameternya.**
 
-| Lapisan | Peran di skenario ini | Tools yang terlibat | Parameter |
+| Lapisan | Kenapa lapisan ini | Tools | Parameter dan artinya |
 |---|---|---|---|
-| 7 Application | Membatasi dan mendeteksi tebakan password | Pembatas login, Turnstile, detektor (`credential-stuffing-detector`), Wazuh 110301/110303 | Customer 30 per 15 menit; admin 5 per 15 menit + Nginx 5 per menit (burst 3); 5 gagal per akun dalam 10 menit |
-| 6 Presentation | Password disimpan sebagai hash, bukan teks asli | bcrypt (`bcryptjs`) | Salt 10 putaran |
-| 5 Session | Membatasi perangkat penyerang (akun korban tidak diban) | Cookie `sv_did`, RDS | Ban perangkat 30 menit |
-| 3 Network | Memblokir IP penyerang | Wazuh Active Response + script, Nginx `deny` | Timeout 1800 detik |
+| 7 Aplikasi | Tebakan password dikirim lewat form login. Benar-salahnya password dan ada-tidaknya token Turnstile hanya bisa diperiksa aplikasi | Turnstile, `credential-stuffing-detector`, pembatas login admin, Wazuh | V1: **5** gagal dalam **15 menit** (timeframe 900) → login dikunci **15 menit** (429); rule **110301 / 110303** level 8, dicatat saja. V2: login tanpa token → **403**, rule 110304 / 110305 per kejadian |
+| 3 Jaringan (V2 saja) | Login tanpa token Turnstile pasti dari skrip, jadi sumbernya ditahan berdasarkan IP | Active Response, Nginx `deny` | **3** kejadian dalam **300 detik** → rule **110306 / 110307** level 12 / 13 → blokir **1800 detik** + Telegram |
 
-**Yang menutup akar masalah.**
+**Langkah uji V1 (browser).**
 
-| Lapisan | Tools | Parameter |
-|---|---|---|
-| Memperlambat | Pembatas request login; **bcrypt** untuk hash password; **Cloudflare Turnstile**; pesan gagal seragam ("Email atau password salah") | Customer 30 request per 15 menit; admin 5 per 15 menit + Nginx 5 per menit (burst 3) |
-| Deteksi | **5 kegagalan ke 1 akun dalam 15 menit** (Wazuh `frequency=5`, `timeframe=900`; detektor aplikasi memakai jendela geser yang sama) | `user_login_failed` → 110300 → **110301**; admin `admin_login_failed` → 110302 → **110303** |
-| Respons | Active Response + ban perangkat | Blokir IP 1800 detik. Yang diban perangkat, **bukan akun korban**, supaya korban tidak ikut terkunci |
-
-**Langkah uji.**
-
-1. Siapkan akun customer uji terverifikasi.
-2. Di halaman login (browser PENGUJI), masukkan email akun uji dengan **password salah**, selesaikan CAPTCHA setiap kali, ulangi **5 kali**. Hasil: 401, lalu 429 setelah ambang.
-3. ADMIN:
+1. Siapkan akun customer uji terverifikasi. Tekan **Mulai** di Laporan Efektivitas (S03, Serangan, varian `V1 ulangan N`).
+2. Di halaman login (browser PENGUJI), masukkan email akun uji dengan **password salah**, selesaikan CAPTCHA setiap kali, ulangi **5 kali**. Hasil: 401 empat kali, lalu kegagalan ke-5.
+3. Coba login dengan **password benar** dari browser yang sama → **429** "coba lagi dalam 15 menit". Buka halaman toko lain → tetap bisa (IP tidak diblokir).
+4. ADMIN:
 
    ```bash
-   sudo grep -E 'user_login_failed|user_bruteforce_attempt|device_banned' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 8 | cut -c1-230
+   sudo grep -E 'user_login_failed|user_bruteforce_attempt' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 6 | cut -c1-230
    ```
 
-   Alert **110301**, Telegram, `deny` di Nginx, PENGUJI **403**. Varian VPN: tetap 403.
-4. Untuk admin: ulangi di `/admin/login` dengan akun admin uji. Rule **110303**. Jangan lakukan ini dari jaringan atau Tailscale yang dipakai administrasi.
-5. Kontrol normal: salah password 1–2 kali lalu benar → berhasil, tanpa alert.
+   Harus ada `user_bruteforce_attempt` dengan `lockout_minutes=15`. Tekan **Selesai**: hasil **TP** dengan rule **110301**, kolom Telegram dan Blokir bertanda "-" (memang tidak diwajibkan). **Tidak ada** Telegram dan **tidak ada** baris baru di IP Response.
+5. Setelah 15 menit, login dengan password benar → berhasil.
+6. Untuk admin: ulangi di `/admin/login` dengan akun admin uji → rule **110303**, admin dikunci 15 menit. Jangan lakukan dari jaringan atau Tailscale yang dipakai administrasi.
 
-**Bukti identitas: mengapa VPN di browser yang sama tetap terblokir, tetapi browser lain lolos.**
+**Langkah uji V2 (terminal Kali).**
 
-Lakukan **Prosedur Bukti Identitas (Lampiran D)** setelah IP penguji terblokir. Hasil yang diharapkan:
+1. Tekan **Mulai** (S03, Serangan, varian `V2 ulangan N`, IP publik Kali).
+2. Di terminal Kali:
 
-| Percobaan | IP | Cookie `sv_did` | Hasil | Penyebabnya |
-|---|---|---|---|---|
-| 1. Chrome, tanpa VPN | IP-A | cookie-1 | **403 dari Nginx** | IP-A diblokir |
-| 2. Chrome yang sama + VPN | IP-B | cookie-1 (sama) | **403 dari middleware** | Perangkat cookie-1 diban |
-| 3. Firefox atau incognito + VPN | IP-B | cookie-2 (baru) | **Halaman bisa dibuka (200)** | Identitas baru |
-| 4. Firefox + VPN, **login ke akun korban dengan password benar** | IP-B | cookie-2 | **Berhasil login** | **Akun korban tidak diban** (sengaja, supaya pemilik sah tidak ikut terkunci) |
+   ```bash
+   for p in tebakan1 tebakan2 tebakan3 tebakan4; do
+     curl -s -o /dev/null -w "%{http_code}\n" -X POST https://saladinshop.duckdns.org/api/auth/login \
+       -H "Content-Type: application/json" \
+       -d "{\"email\":\"akun.uji@example.com\",\"password\":\"$p\"}"
+   done
+   ```
 
-Baris 4 penting dijelaskan: pada brute force, yang diban adalah **perangkat penyerang**, bukan akun yang diserang. Jika akun ikut diban, penyerang bisa mengunci pemilik akun sah hanya dengan menebak password-nya (*denial of service*).
+   Hasil: **403** (Turnstile gagal). Setelah permintaan ke-3, Wazuh memicu **110306** dan IP Kali diblokir, jadi permintaan berikutnya juga 403 tetapi dari Nginx.
+3. Tekan **Selesai**: hasil **TP** dengan rule **110306**, Telegram ✓ dan Blokir ✓.
+4. Untuk admin: ganti URL menjadi `https://saladinshop.duckdns.org/api/admin/login` → rule **110307**.
+5. Tunggu blokir habis (30 menit) atau buka dari dashboard sebelum uji berikutnya.
 
-**Penjelasan untuk dosen.** "Brute force bisa terjadi karena password dapat ditebak berulang. Sistem membatasi laju login dan menghitung kegagalan dalam jendela 15 menit, sesuai baseline Microsoft. Lima kegagalan memicu rule 110301 dan IP diblokir 30 menit. Yang dibatasi perangkat penyerang, bukan akun korban."
+**Kontrol normal.** Salah password 1–2 kali lalu benar → berhasil, tanpa pembatasan dan tanpa alert.
+
+**Penjelasan untuk dosen.** "Pelanggan bisa saja lupa password, jadi lima kali salah lewat browser hanya membuat login dikunci 15 menit, sesuai CIS Benchmark (maksimal 5 percobaan, kunci dan jendela 15 menit). Itu dicatat, tapi tidak dikirim ke Telegram dan IP tidak diblokir. Yang diblokir adalah tebakan password memakai skrip dari terminal: permintaannya tidak membawa token Turnstile, sesuatu yang tidak mungkin terjadi dari browser biasa. Tiga permintaan seperti itu dalam 5 menit memicu rule 110306 dan IP diblokir 30 menit."
 
 ---
 
@@ -568,61 +572,56 @@ Baris 4 penting dijelaskan: pada brute force, yang diban adalah **perangkat peny
 
 **Apa dan kenapa bisa terjadi.** Banyak orang memakai password yang sama di banyak situs. Penyerang membawa daftar email dan password hasil kebocoran situs lain, lalu mencobanya ke banyak akun, **masing-masing sekali**. Pembatas per akun tidak terpicu karena tiap akun hanya dicoba satu kali. Akar masalahnya: **pemakaian ulang password** ditambah **tidak ada pemantauan lintas akun**.
 
-**Rantai sebab-akibat.**
+**Dua varian, dua respons.**
 
-| Tahap | Penjelasan |
-|---|---|
-| **Sebab** | Banyak orang memakai password yang sama di banyak situs, dan daftar email-password hasil kebocoran beredar. Pembatas per akun tidak terpicu karena tiap akun hanya dicoba satu kali |
-| **Yang dilakukan penyerang** | Mencoba banyak pasangan email dan password, satu percobaan per akun |
-| **Akibat bila tidak dijaga** | Akun yang password-nya sama dengan situs yang bocor diambil alih, tanpa memicu pembatas apa pun |
-| **Titik pemutus di sistem ini** | Yang dihitung adalah **jumlah akun berbeda per IP** dalam jendela geser 15 menit. Lima akun atau lebih memicu rule 110400, dan login dari IP itu dijawab 429 walaupun password-nya benar |
+| Varian | Cara | Respons | Rule |
+|---|---|---|---|
+| **V1 — browser** | Login ke 5 email berbeda dari 1 IP dalam 15 menit | **Limiting**: semua login dari IP itu dijawab 429 selama **15 menit**, walaupun password benar. Dicatat ke dasbor, tanpa Telegram dan tanpa blokir | **110400**, level 8 |
+| **V2 — skrip** | Daftar kredensial dicoba dengan skrip tanpa token Turnstile | **Blokir IP 30 menit + Telegram** | **110306** |
 
 **Di balik layar saat uji.**
 
 | Langkah uji | Yang terjadi di dalam sistem | Bukti |
 |---|---|---|
-| Email berbeda ke-1 sampai ke-4 | Tiap kegagalan menambah `distinct_accounts` (1, 2, 3, 4) | Log `user_login_failed` |
-| Email berbeda ke-5 | `distinct_accounts=5` memicu `credential_stuffing_attempt` | Alert rule **110400** |
-| Respons | IP diblokir, perangkat diban | `deny` dan Device & Akun Ban |
+| V1: email berbeda ke-1 sampai ke-4 | Tiap kegagalan menambah `distinct_accounts` (1, 2, 3, 4) | Log `user_login_failed` |
+| V1: email berbeda ke-5 | `distinct_accounts=5` memicu `credential_stuffing_attempt` (`lockout_minutes=15`) dan mengunci login dari IP itu 15 menit | Rule **110400** di Laporan Efektivitas |
+| V2: skrip daftar kredensial | Setiap permintaan ditolak 403 karena tanpa token Turnstile (`user_login_bot_attempt`) | Rule **110306**, Telegram, `deny` |
 
-**Pemetaan 7 lapisan, tools, dan parameter.**
+**Langkah uji V1 (browser).**
 
-| Lapisan | Peran di skenario ini | Tools yang terlibat | Parameter |
-|---|---|---|---|
-| 7 Application | Mendeteksi banyak akun berbeda dari satu sumber | Turnstile, detektor jendela geser, Wazuh 110400 | 5 email berbeda per IP dalam 15 menit; login benar pun dijawab 429 bila IP mencurigakan |
-| 5 Session | Membatasi perangkat penyerang | Cookie `sv_did`, RDS | Ban perangkat 30 menit |
-| 3 Network | Memblokir IP penyerang | Wazuh Active Response + script, Nginx `deny` | Timeout 1800 detik |
-
-**Yang menutup akar masalah.**
-
-| Lapisan | Tools | Parameter |
-|---|---|---|
-| Pencegahan | Turnstile. Login dengan password benar pun **ditolak (429)** jika IP yang sama baru saja mencoba ≥ 5 akun berbeda | Jendela geser 15 menit |
-| Deteksi | **5 email berbeda dari 1 IP dalam 15 menit** | `credential_stuffing_attempt` → rule **110400** |
-| Respons | Active Response + ban perangkat | Blokir IP 1800 detik |
-
-**Langkah uji.**
-
-1. Mulai dari jendela bersih (≥ 15 menit sejak uji login terakhir dari IP yang sama).
+1. Mulai dari jendela bersih (≥ 15 menit sejak uji login terakhir dari IP yang sama). Tekan **Mulai** (S04, `V1 ulangan N`).
 2. Di form login, masukkan **5 email berbeda** (boleh tidak terdaftar) dengan password salah, CAPTCHA diselesaikan tiap kali.
-3. ADMIN: `grep -F 'credential_stuffing_attempt' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 3`. Cari `distinct_accounts=5`. Alert **110400**, Telegram, blokir IP, PENGUJI 403, varian VPN tetap 403.
-4. Kontrol normal: pengguna salah ketik email sekali lalu benar → tanpa alert.
+3. Login dengan akun yang **benar** dari IP yang sama → **429**. IP tidak diblokir, halaman toko tetap terbuka.
+4. ADMIN: `grep -F 'credential_stuffing_attempt' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 3`. Cari `distinct_accounts=5` dan `lockout_minutes=15`. Tekan **Selesai**: **TP** rule **110400**, tanpa Telegram, tanpa blokir.
 
-**Batasan.** Dihitung per IP. Penyerang yang memutar IP **dan** perangkat setiap percobaan tidak dijamin terdeteksi.
+**Langkah uji V2 (terminal Kali).**
 
-**Bukti identitas: mengapa VPN di browser yang sama tetap terblokir, tetapi browser lain lolos.**
+1. Tekan **Mulai** (S04, `V2 ulangan N`).
+2. Buat daftar kredensial uji dan jalankan:
 
-Lakukan **Prosedur Bukti Identitas (Lampiran D)** setelah IP penguji terblokir. Hasil yang diharapkan:
+   ```bash
+   printf 'a1@example.com:salah1\na2@example.com:salah2\na3@example.com:salah3\na4@example.com:salah4\n' > kredensial.txt
+   while IFS=: read -r e p; do
+     curl -s -o /dev/null -w "%{http_code}\n" -X POST https://saladinshop.duckdns.org/api/auth/login \
+       -H "Content-Type: application/json" -d "{\"email\":\"$e\",\"password\":\"$p\"}"
+   done < kredensial.txt
+   ```
 
-| Percobaan | IP | Cookie `sv_did` | Hasil | Penyebabnya |
-|---|---|---|---|---|
-| 1. Browser yang dipakai menyerang, tanpa VPN | IP-A | cookie-1 | **403 dari Nginx** | IP-A diblokir |
-| 2. Browser yang sama + VPN | IP-B | cookie-1 (sama) | **403 dari middleware** | Perangkat cookie-1 diban |
-| 3. Browser lain + VPN | IP-B | cookie-2 (baru) | **Lolos** | IP dan cookie sama-sama baru |
+   Hasil: **403** semua. Rule **110306**, Telegram, IP Kali diblokir 30 menit.
+3. Tekan **Selesai**: **TP** rule **110306**, Telegram ✓, Blokir ✓.
 
-Batasan yang perlu disampaikan: karena yang dihitung adalah akun berbeda **per IP**, penyerang yang memutar IP **dan** perangkat setiap percobaan tidak dijamin terdeteksi. Ia tetap terdeteksi lagi begitu mencapai 5 akun pada identitas barunya.
+**Kontrol normal.** Pengguna salah ketik email sekali lalu benar → tanpa pembatasan dan tanpa alert.
 
-**Penjelasan untuk dosen.** "Credential stuffing memanfaatkan password yang dipakai ulang. Karena tiap akun hanya dicoba sekali, pembatas per akun tidak berguna. Maka sistem menghitung jumlah akun berbeda per IP: lima akun dalam 10 menit memicu rule 110400 dan blokir 30 menit."
+**Batasan.** V1 dihitung per IP. Penyerang yang memutar IP **dan** perangkat setiap percobaan tidak dijamin terdeteksi, tetapi skrip tetap tertahan Turnstile.
+
+**Lapisan utama dan parameternya.**
+
+| Lapisan | Kenapa lapisan ini | Tools | Parameter dan artinya |
+|---|---|---|---|
+| 7 Aplikasi | Daftar email dan password curian dicoba di form login. Yang dihitung adalah jumlah akun berbeda dari satu IP, dan itu hanya terlihat di aplikasi | Turnstile, `credential-stuffing-detector`, Wazuh | V1: **5 akun berbeda** dari 1 IP dalam **15 menit** → semua login dari IP itu dijawab 429 selama **15 menit**; rule **110400** level 8, dicatat saja |
+| 3 Jaringan (V2 saja) | Skrip tidak membawa token Turnstile, jadi IP sumbernya diblokir | Active Response, Nginx `deny` | Sama dengan S03 V2: 3 login tanpa token dalam 300 detik → rule **110306** → blokir **1800 detik** + Telegram |
+
+**Penjelasan untuk dosen.** "Credential stuffing memanfaatkan password yang dipakai ulang. Karena tiap akun hanya dicoba sekali, pembatas per akun tidak berguna, jadi sistem menghitung jumlah akun berbeda per IP. Lima akun dalam 15 menit lewat browser hanya membuat login dari IP itu dikunci 15 menit. Serangan nyata memakai skrip dengan daftar kredensial besar, dan skrip itu tidak membawa token Turnstile, sehingga ditangkap rule 110306 dan diblokir 30 menit."
 
 ---
 
@@ -648,13 +647,12 @@ Batasan yang perlu disampaikan: karena yang dihitung adalah akun berbeda **per I
 | Percobaan ke-3 dalam 10 menit | Aplikasi mem-ban perangkat dan akun B, lalu `sessionVersion` dinaikkan sehingga sesi B keluar | 401/403, baris di Device & Akun Ban |
 | Berulang dari IP yang sama | Rule korelasi memicu Active Response | Alert **110501**, `deny` |
 
-**Pemetaan 7 lapisan, tools, dan parameter.**
+**Lapisan utama dan parameternya.**
 
-| Lapisan | Peran di skenario ini | Tools yang terlibat | Parameter |
+| Lapisan | Kenapa lapisan ini | Tools | Parameter dan artinya |
 |---|---|---|---|
-| 7 Application | Memeriksa kepemilikan pesanan pada setiap query | Prisma (`orderCode` + `userId`), pembatas `order_detail`, Wazuh 110500/110501 | Respons 404 tanpa data; 30 request per menit; 110501: berulang dari IP sama (panduan: 3 kali dalam 300 detik) |
-| 5 Session | Sesi menentukan pemilik; sesi akun penyerang dicabut | JWT HS256 (`jose`), cookie `customer_session_token`, `sessionVersion` | Sesi 7 hari; ban akun menaikkan `sessionVersion`; ban setelah 3 kali dalam 10 menit |
-| 3 Network | Memblokir IP penyerang | Wazuh Active Response + script, Nginx `deny` | Rule 110501; timeout 1800 detik |
+| 7 Aplikasi | Penyerang login dengan akunnya sendiri lalu mengganti kode pesanan di URL. Apakah pesanan itu miliknya hanya bisa diperiksa aplikasi | Prisma (`orderCode` + `userId`), Wazuh | Query pesanan mensyaratkan pemilik = akun yang login → **404** tanpa data; rule **110500** level 8 per kejadian |
+| 3 Jaringan | Percobaan berulang berarti disengaja, jadi IP-nya ditahan | Active Response, Nginx `deny` | **3** kali dalam **300 detik** → rule **110501** level 12 → blokir **1800 detik** + Telegram; akun dan perangkat ikut dibatasi |
 
 **Yang menutup akar masalah.**
 
@@ -727,13 +725,12 @@ Baris 3 dan 4 menjelaskan kenapa ada **lapis ketiga (akun)**: cookie dan IP bisa
 | Tanpa CAPTCHA | Verifikasi Turnstile gagal sebelum pesanan dibuat | 400, event `bot_order_attempt`, rule **110602** |
 | Setelah 15 menit | Worker mengubah pesanan tak dibayar menjadi `expired` | Log worker |
 
-**Pemetaan 7 lapisan, tools, dan parameter.**
+**Lapisan utama dan parameternya.**
 
-| Lapisan | Peran di skenario ini | Tools yang terlibat | Parameter |
+| Lapisan | Kenapa lapisan ini | Tools | Parameter dan artinya |
 |---|---|---|---|
-| 7 Application | Membatasi alur checkout | Turnstile, `checkout-abuse.ts`, pembatas `checkout`, worker kedaluwarsa, Wazuh 110600/110602 (kejadian) dan 110601/110603 (pola berulang, untuk notifikasi) | Pending 3 per akun dan 5 per IP; kedaluwarsa 15 menit; 10 request per menit |
-| 5 Session | Batas per akun memakai akun dari sesi login | JWT sesi | ID akun dari sesi |
-| 3 Network | Batas per IP di pintu depan (tanpa blokir) | Nginx `limit_req` (`checkout_limit`) | 10 request per menit, burst 5; lewat dari itu dijawab 503 |
+| 7 Aplikasi | Bot mengirim checkout berulang. Pembeda bot dan pembeli adalah token Turnstile di isi permintaan, dan itu diperiksa aplikasi | Turnstile, `checkout-abuse.ts`, Wazuh | Checkout tanpa token sah ditolak, rule **110602** level 6 per kejadian; maksimal 3 pesanan belum dibayar per akun dan 5 per IP (kedaluwarsa 15 menit) |
+| 3 Jaringan | Tiga checkout tanpa token dari IP yang sama pasti skrip, jadi IP-nya ditahan | Active Response, Nginx `deny`, Nginx `limit_req` | **3** kali dalam **300 detik** → rule **110603** level 10 → blokir **1800 detik** + Telegram; Nginx juga membatasi 10 request per menit per IP (burst 5, lebih dari itu 503) |
 
 **Yang menutup akar masalah.**
 
@@ -801,12 +798,12 @@ Untuk 10 percobaan, pakai beberapa akun uji bergantian atau tunggu 15 menit agar
 | Pakai ulang lewat API langsung | Pemeriksaan yang sama berjalan di `POST /api/orders`, jadi melewati tampilan tidak membantu | 400 tanpa pesanan baru |
 | Pencatatan | Event `voucher_abuse_attempt` dengan `reason=reuse` | Alert rule **110700** dan **110701** |
 
-**Pemetaan 7 lapisan, tools, dan parameter.**
+**Lapisan utama dan parameternya.**
 
-| Lapisan | Peran di skenario ini | Tools yang terlibat | Parameter |
+| Lapisan | Kenapa lapisan ini | Tools | Parameter dan artinya |
 |---|---|---|---|
-| 7 Application | Memaksa aturan voucher di server | Route voucher dan order, Prisma transaction, `pg_advisory_xact_lock`, Wazuh 110700/110701/110702 | Sekali pakai per akun; 20 validasi per menit; field harga dari klien ditolak |
-| 5 Session | Voucher hanya untuk akun yang login | JWT sesi | Wajib login |
+| 7 Aplikasi | Penyerang menambahkan kolom diskon atau total harga ke isi permintaan checkout. Isi itu dibandingkan dengan aturan harga di server | Route order dan voucher, Prisma transaction, Wazuh | Diskon dan harga selalu dihitung ulang server; permintaan yang membawa kolom harga ditolak; voucher sekali pakai per akun; rule **110702** level 10 |
+| 3 Jaringan | Tampilan toko tidak pernah mengirim kolom harga, jadi permintaan seperti itu pasti disengaja dan IP-nya ditahan | Active Response, Nginx `deny` | Rule 110702 langsung memblokir **1800 detik** + Telegram |
 
 **Yang menutup akar masalah.**
 
@@ -907,14 +904,12 @@ Untuk 10 percobaan, pakai beberapa akun uji bergantian atau tunggu 15 menit agar
 | Respons | IP diblokir dan perangkat diban | `deny`, 403 |
 | Bukti tambahan `<b>` | React mengganti `<` menjadi `&lt;`, sehingga tampil sebagai teks | Inspect elemen: `&lt;b&gt;` |
 
-**Pemetaan 7 lapisan, tools, dan parameter.**
+**Lapisan utama dan parameternya.**
 
-| Lapisan | Peran di skenario ini | Tools yang terlibat | Parameter |
+| Lapisan | Kenapa lapisan ini | Tools | Parameter dan artinya |
 |---|---|---|---|
-| 7 Application | Mendeteksi pola XSS dan menolak | Middleware (`query-inspection`), API (`detectXSS`), Wazuh 110800 | Respons 400; rule 110800 |
-| 6 Presentation | Mencegah input dijalankan sebagai kode | **Output encoding React**, decode URL | Teks tampil apa adanya (`&lt;b&gt;`); decode hingga 3 putaran |
-| 5 Session | Cookie tidak bisa dicuri skrip | Cookie `HttpOnly`, `SameSite=Lax`, `Secure` | — |
-| 3 Network | Memblokir IP penyerang | Wazuh Active Response + script, Nginx `deny` | Timeout 1800 detik; ditambah ban perangkat 30 menit |
+| 7 Aplikasi | Kode skrip diselipkan di kolom pencarian supaya dijalankan di browser pengunjung. Isinya baru terbaca setelah sampai di aplikasi | Middleware (`query-inspection`), `detectXSS`, React, Wazuh | Decode URL sampai 3 putaran; pola skrip → **400**; React menampilkan input sebagai teks (`&lt;b&gt;`), jadi tidak pernah dijalankan; rule **110800** level 10 |
+| 3 Jaringan | Setelah ketahuan, IP penyerang ditahan | Active Response, Nginx `deny` | Blokir **1800 detik** + Telegram; ditambah ban perangkat 30 menit |
 
 **Yang menutup akar masalah.**
 
@@ -982,12 +977,12 @@ Kaitan dengan XSS: cookie `sv_did` berstatus `HttpOnly`, sehingga skrip yang dis
 | Varian B: tanda tangan sah, nominal 1000 | Tanda tangan lolos (dihitung di EC2 App dengan kunci yang benar), tetapi 1000 tidak sama dengan total pesanan di database | **400** `Payment amount mismatch`, alert rule **110901** |
 | Akhir | Status pesanan tidak berubah | `paymentStatus: 'pending'` |
 
-**Pemetaan 7 lapisan, tools, dan parameter.**
+**Lapisan utama dan parameternya.**
 
-| Lapisan | Peran di skenario ini | Tools yang terlibat | Parameter |
+| Lapisan | Kenapa lapisan ini | Tools | Parameter dan artinya |
 |---|---|---|---|
-| 7 Application | Menolak notifikasi pembayaran palsu | Route webhook, Prisma `updateMany` atomik, Wazuh 110900/110901 | 403 tanda tangan salah; 400 nominal beda; status `paid` diklaim sekali |
-| 6 Presentation | Membuktikan keaslian pengirim dengan tanda tangan digital | SHA-512 + `MIDTRANS_SERVER_KEY`, `crypto.timingSafeEqual` | `SHA512(order_id + status_code + gross_amount + server key)`, 128 karakter heksadesimal |
+| 7 Aplikasi | Pemberitahuan pembayaran palsu dikirim ke alamat webhook. Tanda tangan dan nominalnya hanya bisa dicocokkan aplikasi dengan data pesanan | Route webhook, Prisma `updateMany`, Wazuh | Tanda tangan = `SHA512(order_id + status_code + gross_amount + server key)`; salah → **403**, rule **110900** level 12; nominal beda dari database → **400**, rule **110901** level 13 |
+| 3 Jaringan | Pelanggan tidak pernah mengirim webhook, jadi pengirim pemberitahuan palsu ditahan berdasarkan IP | Active Response, Nginx `deny` | Blokir **1800 detik** + Telegram; IP resmi Midtrans dikecualikan supaya pembayaran sah tidak terblokir |
 
 **Yang menutup akar masalah.**
 
@@ -1070,13 +1065,12 @@ p.order.findUnique({ where: { orderCode: process.argv[1] }, select: { paymentSta
 | Token palsu ke-3 dalam 15 menit | Korelasi 3 kejadian 111002 dari IP yang sama | Rule **111003**, Telegram, Active Response, akses berikutnya **403** |
 | Klik tautan lama (kontrol) | Token ditemukan tetapi kedaluwarsa atau sudah dipakai | **410/400**, `reason=expired_token`/`used_token`, rule **111000** saja |
 
-**Pemetaan 7 lapisan, tools, dan parameter.**
+**Lapisan utama dan parameternya.**
 
-| Lapisan | Peran di skenario ini | Tools yang terlibat | Parameter |
+| Lapisan | Kenapa lapisan ini | Tools | Parameter dan artinya |
 |---|---|---|---|
-| 7 Application | Memvalidasi token dan mengenali token palsu | Route `reset-password`, `auth-tokens.ts`, Turnstile, Wazuh 111002/111003 | Token 32 byte, berlaku 1 jam, sekali pakai; 3 token palsu dalam 900 detik |
-| 5 Session | Sesi lama dicabut setelah reset berhasil | `sessionVersion` | Semua sesi lama tidak berlaku |
-| 3 Network | Memblokir IP penebak token | Active Response + Nginx `deny` | Blokir 1800 detik |
+| 7 Aplikasi | Token palsu dimasukkan ke tautan reset untuk mengambil alih akun. Token hanya bisa dicocokkan aplikasi dengan token yang pernah diterbitkan | Route `reset-password`, `auth-tokens.ts`, Turnstile, Wazuh | Token acak 32 byte (256 bit), berlaku 1 jam, sekali pakai; token tidak dikenal → rule **111002** level 8 per kejadian; reset berhasil mencabut semua sesi lama |
+| 3 Jaringan | Tautan sah selalu berisi token dari server, jadi tiga token palsu dari IP yang sama pasti tebakan dan IP-nya ditahan | Active Response, Nginx `deny` | **3** kali dalam **900 detik** → rule **111003** level 12 → blokir **1800 detik** + Telegram |
 
 **Yang menutup akar masalah.**
 
@@ -1108,8 +1102,8 @@ p.order.findUnique({ where: { orderCode: process.argv[1] }, select: { paymentSta
 |---|---|---|---|---|
 | S01 | SQL injection | Payload SQL di pencarian atau URL | 110100 | **Blokir** IP + ban perangkat |
 | S02 | Web defacement oleh orang dalam | V1 Nginx → halaman judi online; V2 kunci Midtrans di `.env` diganti | 110200 / 110201 / 110202 (whodata) | Notifikasi + pemulihan + cabut akses, **tanpa blokir IP** |
-| S03 | Brute force | 5 password salah ke 1 akun | 110301 / 110303 | **Blokir** IP + ban perangkat |
-| S04 | Credential stuffing | 5 email berbeda dari 1 IP | 110400 | **Blokir** IP + ban perangkat |
+| S03 | Brute force | V1: 5 password salah ke 1 akun lewat browser. V2: login dari skrip tanpa Turnstile | V1: 110301 / 110303. V2: 110306 / 110307 | V1: **limiting 15 menit**, dicatat tanpa Telegram. V2: **blokir** IP + Telegram |
+| S04 | Credential stuffing | V1: 5 email berbeda dari 1 IP lewat browser. V2: daftar kredensial dari skrip | V1: 110400. V2: 110306 | V1: **limiting 15 menit**, dicatat tanpa Telegram. V2: **blokir** IP + Telegram |
 | S05 | BOLA | Akun B membuka pesanan akun A | 110500 / 110501 | **Blokir** IP + ban perangkat dan akun |
 | S06 | Fake order oleh bot | 3 checkout tanpa token Turnstile dalam 5 menit | 110602 → 110603 | **Blokir** IP + Telegram |
 | S07 | Voucher abuse (manipulasi diskon) | Kolom diskon diubah sampai 100% | 110702 | **Blokir** IP + Telegram |

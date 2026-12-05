@@ -14,6 +14,7 @@ import { getTurnstileConfigurationStatus, verifyTurnstileToken } from '@/lib/tur
 import { createAccountReference } from '@/lib/account-reference';
 import {
   assessSuccessfulLogin,
+  getLoginLock,
   recordCredentialFailure,
 } from '@/lib/credential-stuffing-detector';
 
@@ -141,6 +142,19 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // 5. Login limiting (S03/S04): after 5 failures on one account, or failures
+  // on 5 accounts from one IP, within 15 minutes, this IP waits 15 minutes.
+  // Limiting only: no IP block and no Telegram, since a customer who forgot
+  // the password can trigger it from a normal browser.
+  const lock = getLoginLock(ip, accountRef);
+  if (lock.locked) {
+    const retryAfter = Math.max(1, Math.ceil((lock.until - Date.now()) / 1000));
+    return NextResponse.json(
+      { error: 'Too Many Requests', message: 'Terlalu banyak percobaan login. Silakan coba lagi dalam 15 menit.' },
+      { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+    );
+  }
+
   const rejectInvalidCredentials = async (reason: string) => {
     const detection = recordCredentialFailure(ip, accountRef);
 
@@ -167,7 +181,7 @@ export async function POST(req: NextRequest) {
         method: 'POST',
         endpoint: '/api/auth/login',
         userAgent,
-        payloadSnippet: `distinct_accounts=${detection.distinctAccountCount}; window_minutes=10`,
+        payloadSnippet: `distinct_accounts=${detection.distinctAccountCount}; window_minutes=15; lockout_minutes=15`,
         statusCode: 429,
         description: 'Credential stuffing detected: one source targeted multiple customer accounts',
         requestId,
@@ -184,7 +198,7 @@ export async function POST(req: NextRequest) {
         method: 'POST',
         endpoint: '/api/auth/login',
         userAgent,
-        payloadSnippet: `failures_for_account=${detection.failuresForAccount}; window_minutes=10`,
+        payloadSnippet: `failures_for_account=${detection.failuresForAccount}; window_minutes=15; lockout_minutes=15`,
         statusCode: 429,
         description: 'Customer brute-force login detected: repeated failures against one account',
         requestId,
@@ -201,7 +215,7 @@ export async function POST(req: NextRequest) {
         method: 'POST',
         endpoint: '/api/auth/login',
         userAgent,
-        payloadSnippet: `distinct_source_ips=${detection.distinctIpCount}; window_minutes=10`,
+        payloadSnippet: `distinct_source_ips=${detection.distinctIpCount}; window_minutes=15`,
         statusCode: 401,
         description: 'Possible account takeover: one customer account targeted by multiple sources',
         requestId,

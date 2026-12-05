@@ -58,7 +58,7 @@ type Run = {
   dashboardMatch: boolean | null;
   evaluation: Evaluation;
 };
-type Scenario = { id: string; name: string; alertRules: string[]; blocks: boolean; ipless?: boolean };
+type Scenario = { id: string; name: string; alertRules: string[]; ipless?: boolean };
 type Data = {
   version: string;
   versions: string[];

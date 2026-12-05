@@ -9,26 +9,39 @@ export type ScenarioConfig = {
   id: ScenarioId;
   name: string;
   // Rules that count as "detected". All of them are in the Wazuh
-  // <integration> list, so each one also reaches n8n and Telegram.
+  // <integration> list, so each one reaches n8n and is recorded.
   alertRules: string[];
-  // True when the detection must end in an Active Response IP block.
-  blocks: boolean;
   // FIM alerts carry the agent IP, not the tester IP.
   ipless?: boolean;
 };
 
+// S03/S04: 110301, 110303, 110400 and 110401 are the browser (limiting)
+// variant; 110306 and 110307 are the scripted variant that is blocked.
 export const SCENARIOS: ScenarioConfig[] = [
-  { id: 'S01', name: 'SQL Injection', alertRules: ['110100'], blocks: true },
-  { id: 'S02', name: 'Web Defacement', alertRules: ['110200', '110201', '110202'], blocks: false, ipless: true },
-  { id: 'S03', name: 'Brute Force', alertRules: ['110301', '110303'], blocks: true },
-  { id: 'S04', name: 'Credential Stuffing', alertRules: ['110400', '110401'], blocks: true },
-  { id: 'S05', name: 'BOLA', alertRules: ['110501'], blocks: true },
-  { id: 'S06', name: 'Checkout Abuse', alertRules: ['110603'], blocks: true },
-  { id: 'S07', name: 'Voucher Abuse', alertRules: ['110702'], blocks: true },
-  { id: 'S08', name: 'XSS', alertRules: ['110800'], blocks: true },
-  { id: 'S09', name: 'Webhook Palsu', alertRules: ['110900', '110901'], blocks: true },
-  { id: 'S10', name: 'Reset Password Abuse', alertRules: ['111003'], blocks: true },
+  { id: 'S01', name: 'SQL Injection', alertRules: ['110100'] },
+  { id: 'S02', name: 'Web Defacement', alertRules: ['110200', '110201', '110202'], ipless: true },
+  { id: 'S03', name: 'Brute Force', alertRules: ['110301', '110303', '110306', '110307'] },
+  { id: 'S04', name: 'Credential Stuffing', alertRules: ['110400', '110401', '110306'] },
+  { id: 'S05', name: 'BOLA', alertRules: ['110501'] },
+  { id: 'S06', name: 'Checkout Abuse', alertRules: ['110603'] },
+  { id: 'S07', name: 'Voucher Abuse', alertRules: ['110702'] },
+  { id: 'S08', name: 'XSS', alertRules: ['110800'] },
+  { id: 'S09', name: 'Webhook Palsu', alertRules: ['110900', '110901'] },
+  { id: 'S10', name: 'Reset Password Abuse', alertRules: ['111003'] },
 ];
+
+// Rules in the Active Response <rules_id> list (ossec.conf): their alert must
+// end in an IP block.
+export const BLOCK_RULES = new Set([
+  '110100', '110306', '110307', '110501', '110603', '110702', '110800', '110900', '110901', '111003', '111102',
+]);
+
+// Rules sent to Telegram (level 10 or more). Rules with a lower level are only
+// recorded on the dashboard by n8n, so no Telegram message is expected.
+export const NOTIFY_RULES = new Set([
+  '110100', '110200', '110201', '110202', '110306', '110307', '110501', '110603', '110702', '110800',
+  '110900', '110901', '111003', '111102',
+]);
 
 export const SCENARIO_IDS = SCENARIOS.map((s) => s.id) as [ScenarioId, ...ScenarioId[]];
 
@@ -130,7 +143,7 @@ export function evaluateRun(
       .sort((a, b) => a.alertAt.getTime() - b.alertAt.getTime())[0] ?? null;
 
   const block =
-    scenario?.blocks && run.testerIp
+    run.testerIp && !scenario?.ipless
       ? blocks
           .filter(
             (b) =>
@@ -150,10 +163,10 @@ export function evaluateRun(
   else if (run.label === 'attack') classification = detected ? 'TP' : 'FN';
   else classification = detected ? 'FP' : 'TN';
 
-  // Every target rule is sent to Telegram, and every alert of a blocking
-  // scenario triggers Active Response, so the denominators are the alerts.
-  const notifRequired = detected;
-  const blockRequired = detected && Boolean(scenario?.blocks);
+  // The rule that fired decides what is expected: a Telegram message for the
+  // rules in NOTIFY_RULES and an IP block for the rules in BLOCK_RULES.
+  const notifRequired = detected && NOTIFY_RULES.has(alert.ruleId);
+  const blockRequired = detected && BLOCK_RULES.has(alert.ruleId);
   const blockOk = blockRequired && block !== null;
 
   return {

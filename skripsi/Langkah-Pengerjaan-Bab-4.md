@@ -12,7 +12,7 @@ Kerjakan sekali saja sebelum mulai.
 
 1. **Deploy versi final** di EC2 App (`git pull`, build ulang kontainer, jalankan migrasi). Catat hash commit dengan `git rev-parse --short HEAD`.
 2. **Samakan konfigurasi Wazuh** dengan rancangan Bab 3:
-   - semua rule di Tabel 3.19 sudah terpasang;
+   - semua rule di Tabel 3.18 sudah terpasang;
    - timeout Active Response rule 110100 diubah dari 600 menjadi **1800** (langkahnya di dokumen 22 bagian 3.4);
    - jalankan `sudo /var/ossec/bin/wazuh-analysisd -t`, lalu restart manager.
 3. **Bekukan versi.** Beri nama versi, misalnya `V1`, lalu catat tanggal, commit aplikasi, dan tanggal file rule. Selama pengujian versi ini, **jangan mengubah kode atau rule**. Jika terpaksa mengubah, data sesudahnya diberi nama versi baru (`V2`).
@@ -163,7 +163,7 @@ Langkah klik demi klik saat membuat EC2 dan RDS (wizard *Launch instance* dan *C
 **Yang diisi:** Gambar 4.47–4.50. **Gambar 4.47–4.49 sudah selesai (30 November 2026).** Gambar 4.50 diambil setelah pengujian resmi dari halaman Laporan Efektivitas.
 
 1. Ambil tangkapan layar halaman **Security Events**, **IP Response** (daftar aktif dan riwayat), dan **Device & Akun Ban** ketika ada data dari pengujian.
-2. Bandingkan IP Response dengan wireframe Gambar 3.5, lalu tulis persamaan dan perbedaannya di naskah.
+2. Bandingkan IP Response dengan wireframe Gambar 3.4, lalu tulis persamaan dan perbedaannya di naskah.
 3. **Gambar 4.50 Laporan Efektivitas:** halaman `/admin/effectiveness` sudah dibangun (30 November 2026). Setelah deploy, tambahkan node *Record Alert to Dashboard* di workflow 1 (panduan 15 bagian 2.6), catat setiap percobaan resmi dengan tombol Mulai dan Selesai, lalu ambil screenshot halaman setelah semua skenario selesai. Gambar 4.31 sudah diganti dengan kanvas yang memuat node baru (eksekusi #484). `Rekap-efektivitas.xlsx` tidak dipakai lagi.
 
 ---
@@ -194,8 +194,8 @@ Untuk naskah, cukup **satu tangkapan layar perwakilan** per skenario. Sisanya di
 |---|---|---|---|
 | 4.6.1 S01 | Kirim `' OR 1=1 --` di pencarian. Setelah terblokir: buka ulang tanpa VPN, lalu dengan VPN di browser sama, lalu dengan browser lain (Lampiran D dokumen 15) | Log `sql_injection_attempt` dan `banned_device_request`; alert 110100; Telegram; baris `deny`; 403 Nginx; 403 *middleware* | Tabel 4.7, Tabel 4.8, Gambar 4.51 |
 | 4.6.2 S02 | Sebagai `pengelola2`: V1 ubah konfigurasi Nginx ke halaman tiruan judi online, V2 ganti kunci Midtrans di `.env` dengan nilai uji. Lalu pulihkan dan cabut akses. Kontrol: `git pull` | Alert 110200 dengan `login_user` pengelola2; Telegram; halaman pulih; SSH pengelola2 ditolak; `git pull` tanpa alert | Tabel 4.9, rekap, Gambar 4.52 (panduan 15, S02) |
-| 4.6.3 S03 | Lima password salah ke satu akun pelanggan, lalu ulangi di login admin. Kontrol: login benar dan satu salah ketik | Kejadian di Security Events; alert 110301/110303; log AR `blocked` lalu `unblocked` setelah 30 menit; pemilik akun tetap bisa login dari jaringan lain | Tabel 4.10, rekap terpisah pelanggan dan admin, Gambar 4.53 |
-| 4.6.4 S04 | Login ke 5 email berbeda dari satu IP dalam 15 menit, lalu login dengan password benar dari IP yang sama | Kejadian `credential_stuffing_attempt`; alert 110400; 429 pada login benar; 403 sesudahnya | Tabel 4.11, rekap, Gambar 4.54 |
+| 4.6.3 S03 | V1: lima password salah ke satu akun lewat browser (pelanggan, lalu admin). V2: curl dari Kali tanpa token Turnstile. Kontrol: login benar dan satu salah ketik | V1: rule 110301/110303 di Laporan Efektivitas tanpa Telegram, 429 selama 15 menit, IP tidak diblokir. V2: rule 110306/110307, Telegram, `blocked` lalu `unblocked` setelah 30 menit (panduan 15, S03) | Tabel 4.10, rekap V1/V2, Gambar 4.53 |
+| 4.6.4 S04 | V1: login ke 5 email berbeda dari satu IP lewat browser, lalu login benar dari IP yang sama. V2: daftar kredensial dengan skrip dari Kali | V1: rule 110400 tanpa Telegram, 429 selama 15 menit. V2: rule 110306, Telegram, blokir 30 menit (panduan 15, S04) | Tabel 4.11, rekap V1/V2, Gambar 4.54 |
 | 4.6.5 S05 | Akun A buka pesanannya. Akun B buka, cek, verifikasi, dan batalkan pesanan A, diulang 3 kali | Respons A (200) dan B (404); status pesanan sebelum dan sesudah; alert 110500 dan 110501; ban perangkat dan akun B | Tabel 4.12, rekap, Gambar 4.55 |
 | 4.6.6 S06 | Dari IP uji, kirim 3 checkout tanpa token Turnstile dalam 5 menit (`curl`), lalu buka toko. Kontrol: checkout normal lewat browser | 400 ×3; alert 110602 lalu 110603; Telegram; 403 sesudahnya | Tabel S06, rekap, gambar bukti S06 (panduan 15, S06) |
 | 4.6.7 S07 | Dari IP uji, checkout dengan HEMAT5K dan `discount_amount` sebesar harga produk (diskon 100%). Kontrol: voucher lewat tampilan | Ditolak; alert 110702; Telegram; 403 sesudahnya; kontrol diskon tepat Rp5.000 | Tabel S07, rekap, gambar bukti S07 (panduan 15, S07) |

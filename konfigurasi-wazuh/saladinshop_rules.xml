@@ -6,7 +6,10 @@
   Keterangan "Blokir IP" berarti rule tersebut tercantum di <rules_id>
   Active Response (timeout 1800 detik = 30 menit) pada ossec.conf.
   Keterangan "Telegram" berarti rule tersebut tercantum di <rule_id>
-  blok <integration> custom-n8n.
+  blok <integration> custom-n8n dan level-nya 10 atau lebih.
+  Keterangan "catat ke dasbor" berarti rule tercantum di <integration>
+  tetapi level-nya di bawah 10, sehingga n8n hanya mencatatnya ke dasbor
+  (Laporan Efektivitas) tanpa mengirim Telegram.
 
   Rule induk selalu ditulis sebelum rule turunannya (if_sid / if_matched_sid).
 -->
@@ -79,9 +82,14 @@
 
 <!-- =====================================================================
      S03 - BRUTE FORCE
-     5 login gagal dalam 15 menit (900 detik).
-     Respons: 110301 dan 110303 Blokir IP + Telegram.
-     110300 dan 110302 hanya dicatat.
+     Lewat browser: 5 login gagal pada satu akun dalam 15 menit membuat
+     aplikasi membatasi login 15 menit (CIS Windows 11 Benchmark 1.2.1,
+     1.2.2, 1.2.4). Rule 110301 dan 110303 hanya dicatat ke dasbor
+     (level di bawah 10, tanpa Telegram, tanpa blokir).
+     Lewat skrip atau terminal: login tanpa token Turnstile yang sah
+     (user_login_bot_attempt / admin_login_bot_attempt). Tiga kali dalam
+     5 menit memicu 110306 atau 110307: Blokir IP + Telegram.
+     Rule 110306 juga menangkap credential stuffing berbasis skrip (S04).
      ===================================================================== -->
 <group name="saladinshop,authentication,brute_force,">
 
@@ -93,14 +101,14 @@
     <group>authentication_failed,customer_login,</group>
   </rule>
 
-  <!-- 5 kegagalan pada akun pelanggan yang sama dalam 15 menit -->
-  <rule id="110301" level="12" frequency="5" timeframe="900">
+  <!-- 5 kegagalan pada akun pelanggan yang sama dalam 15 menit: limiting (catat ke dasbor) -->
+  <rule id="110301" level="8" frequency="5" timeframe="900">
     <if_matched_sid>110300</if_matched_sid>
     <same_field>account_ref</same_field>
-    <description>SALADINSHOP: Customer brute-force login detected from $(ip_address)</description>
-    <group>authentication_failures,brute_force,active_response,</group>
+    <description>SALADINSHOP: Customer login limited after repeated failures from $(ip_address)</description>
+    <group>authentication_failures,brute_force,login_limited,</group>
     <mitre>
-      <id>T1110</id>
+      <id>T1110.001</id>
     </mitre>
   </rule>
 
@@ -112,11 +120,49 @@
     <group>authentication_failed,admin_login,</group>
   </rule>
 
-  <!-- 5 kegagalan login administrator dari IP yang sama dalam 15 menit -->
-  <rule id="110303" level="13" frequency="5" timeframe="900">
+  <!-- 5 kegagalan login administrator dari IP yang sama dalam 15 menit: limiting (catat ke dasbor) -->
+  <rule id="110303" level="8" frequency="5" timeframe="900">
     <if_matched_sid>110302</if_matched_sid>
     <same_field>ip_address</same_field>
-    <description>SALADINSHOP: Administrator brute-force login detected from $(ip_address)</description>
+    <description>SALADINSHOP: Administrator login limited after repeated failures from $(ip_address)</description>
+    <group>authentication_failures,brute_force,login_limited,</group>
+    <mitre>
+      <id>T1110.001</id>
+    </mitre>
+  </rule>
+
+  <!-- Login pelanggan tanpa token Turnstile yang sah (dicatat) -->
+  <rule id="110304" level="6">
+    <decoded_as>json</decoded_as>
+    <field name="event_type" type="pcre2">^user_login_bot_attempt$</field>
+    <description>SALADINSHOP: Customer login without a valid Turnstile token from $(ip_address)</description>
+    <group>authentication_failed,customer_login,bot,</group>
+  </rule>
+
+  <!-- Login administrator tanpa token Turnstile yang sah (dicatat) -->
+  <rule id="110305" level="7">
+    <decoded_as>json</decoded_as>
+    <field name="event_type" type="pcre2">^admin_login_bot_attempt$</field>
+    <description>SALADINSHOP: Administrator login without a valid Turnstile token from $(ip_address)</description>
+    <group>authentication_failed,admin_login,bot,</group>
+  </rule>
+
+  <!-- 3 login pelanggan berbasis skrip dalam 5 menit: Blokir IP + Telegram -->
+  <rule id="110306" level="12" frequency="3" timeframe="300">
+    <if_matched_sid>110304</if_matched_sid>
+    <same_field>ip_address</same_field>
+    <description>SALADINSHOP: Scripted customer login attack (brute force or credential stuffing tool) from $(ip_address)</description>
+    <group>authentication_failures,brute_force,credential_stuffing,active_response,</group>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+  </rule>
+
+  <!-- 3 login administrator berbasis skrip dalam 5 menit: Blokir IP + Telegram -->
+  <rule id="110307" level="13" frequency="3" timeframe="300">
+    <if_matched_sid>110305</if_matched_sid>
+    <same_field>ip_address</same_field>
+    <description>SALADINSHOP: Scripted administrator login attack from $(ip_address)</description>
     <group>authentication_failures,brute_force,active_response,</group>
     <mitre>
       <id>T1110</id>
@@ -128,23 +174,28 @@
 
 <!-- =====================================================================
      S04 - CREDENTIAL STUFFING
-     5 akun berbeda dari satu IP dalam 15 menit (dihitung aplikasi).
-     Respons: Blokir IP + Telegram.
+     Lewat browser: kegagalan pada 5 akun berbeda dari satu IP dalam 15
+     menit (dihitung aplikasi) membuat login dari IP tersebut dibatasi
+     15 menit. Rule 110400 dan 110401 hanya dicatat ke dasbor.
+     Lewat skrip: ditangkap rule 110306 (Blokir IP + Telegram).
      ===================================================================== -->
 <group name="saladinshop,authentication,credential_stuffing,">
 
-  <rule id="110400" level="13">
+  <rule id="110400" level="8">
     <decoded_as>json</decoded_as>
     <field name="event_type" type="pcre2">^credential_stuffing_attempt$</field>
-    <description>SALADINSHOP: Credential stuffing detected from $(ip_address)</description>
-    <group>authentication_failed,credential_stuffing,account_takeover,</group>
+    <description>SALADINSHOP: Login limited after failures on many accounts from $(ip_address)</description>
+    <group>authentication_failed,credential_stuffing,login_limited,</group>
+    <mitre>
+      <id>T1110.004</id>
+    </mitre>
   </rule>
 
-  <rule id="110401" level="13">
+  <rule id="110401" level="8">
     <decoded_as>json</decoded_as>
     <field name="event_type" type="pcre2">^account_takeover_attempt$</field>
-    <description>SALADINSHOP: Possible account takeover from $(ip_address)</description>
-    <group>authentication_failed,account_takeover,</group>
+    <description>SALADINSHOP: One account targeted from many sources, last from $(ip_address)</description>
+    <group>authentication_failed,account_takeover,login_limited,</group>
   </rule>
 
 </group>

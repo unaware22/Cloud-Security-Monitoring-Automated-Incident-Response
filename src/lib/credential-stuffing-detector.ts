@@ -1,7 +1,9 @@
-// 15-minute observation window, the Windows security baseline value for
-// "Reset account lockout counter after". It stays shorter than the 30-minute
-// block, so a counter never outlives the penalty it leads to.
+// CIS Microsoft Windows 11 Enterprise Benchmark v5.1.1: at most 5 failures
+// (1.2.2), counted over 15 minutes (1.2.4), then a 15-minute lockout (1.2.1).
+// Browser login failures are only limited; scripted logins are blocked by
+// Wazuh through the Turnstile failures they leave behind.
 const DETECTION_WINDOW_MS = 15 * 60 * 1000;
+export const LOGIN_LOCKOUT_MS = 15 * 60 * 1000;
 const CREDENTIAL_STUFFING_ACCOUNT_THRESHOLD = 5;
 const ACCOUNT_TAKEOVER_IP_THRESHOLD = 5;
 const SUSPICIOUS_SUCCESS_THRESHOLD = 3;
@@ -42,6 +44,24 @@ export interface LoginSuccessAssessment {
 const accountsByIp = new Map<string, DistinctBucket>();
 const ipsByAccount = new Map<string, DistinctBucket>();
 const failuresByIpAndAccount = new Map<string, FailureBucket>();
+const accountLocks = new Map<string, number>(); // "ip:account" -> locked until
+const ipLocks = new Map<string, number>(); // ip -> locked until (credential stuffing)
+
+export interface LoginLock {
+  locked: boolean;
+  until: number;
+  reason: 'brute_force' | 'credential_stuffing' | null;
+}
+
+// Lockout check done before the password is verified, so a correct password
+// does not get through while the lockout is running.
+export function getLoginLock(ipAddress: string, accountRef: string, now: number = Date.now()): LoginLock {
+  const ipUntil = ipLocks.get(ipAddress) ?? 0;
+  if (ipUntil > now) return { locked: true, until: ipUntil, reason: 'credential_stuffing' };
+  const accountUntil = accountLocks.get(`${ipAddress}:${accountRef}`) ?? 0;
+  if (accountUntil > now) return { locked: true, until: accountUntil, reason: 'brute_force' };
+  return { locked: false, until: 0, reason: null };
+}
 
 function pruneDistinct(bucket: DistinctBucket, now: number): void {
   for (const [value, seenAt] of bucket.lastSeen) {
@@ -108,15 +128,20 @@ export function recordCredentialFailure(
   const distinctIpCount = accountBucket.lastSeen.size;
   const failuresForAccount = failureBucket.times.length;
 
+  const credentialStuffingActive = distinctAccountCount >= CREDENTIAL_STUFFING_ACCOUNT_THRESHOLD;
+  const bruteForceActive = failuresForAccount >= CREDENTIAL_STUFFING_ACCOUNT_THRESHOLD;
+  if (credentialStuffingActive) ipLocks.set(ipAddress, now + LOGIN_LOCKOUT_MS);
+  if (bruteForceActive) accountLocks.set(`${ipAddress}:${accountRef}`, now + LOGIN_LOCKOUT_MS);
+
   return {
     credentialStuffingDetected: shouldAlert(
       distinctAccountCount, CREDENTIAL_STUFFING_ACCOUNT_THRESHOLD, ipBucket, now
     ),
-    credentialStuffingActive: distinctAccountCount >= CREDENTIAL_STUFFING_ACCOUNT_THRESHOLD,
+    credentialStuffingActive,
     bruteForceDetected: shouldAlert(
       failuresForAccount, CREDENTIAL_STUFFING_ACCOUNT_THRESHOLD, failureBucket, now
     ),
-    bruteForceActive: failuresForAccount >= CREDENTIAL_STUFFING_ACCOUNT_THRESHOLD,
+    bruteForceActive,
     accountTakeoverDetected: shouldAlert(
       distinctIpCount, ACCOUNT_TAKEOVER_IP_THRESHOLD, accountBucket, now
     ),
@@ -152,6 +177,9 @@ const cleanupTimer = setInterval(() => {
       pruneDistinct(bucket, now);
       if (bucket.lastSeen.size === 0 && bucket.alertedUntil <= now) store.delete(key);
     }
+  }
+  for (const locks of [accountLocks, ipLocks]) {
+    for (const [key, until] of locks) if (until <= now) locks.delete(key);
   }
   for (const [key, bucket] of failuresByIpAndAccount) {
     bucket.times = bucket.times.filter((t) => now - t < DETECTION_WINDOW_MS);

@@ -11,15 +11,12 @@ import { DEVICE_HEADER_NAME, deviceReference } from './device-id';
 // Checkout abuse, bot orders (S06), voucher abuse (S07) and password-reset
 // abuse (S10) are only limited by their own rules (rate limits, CAPTCHA,
 // single-use tokens) and monitored by Wazuh: those users are restricted,
-// never banned.
+// never banned. Login failures from a browser (S03/S04) are limited by the
+// login lockout only; scripted logins are blocked by Wazuh (110306/110307).
 const BAN_EVENT_TYPES = new Set<string>([
   'sql_injection_attempt',
   'xss_attempt',
   'sensitive_path_scan',
-  'user_bruteforce_attempt',
-  'admin_bruteforce_attempt',
-  'credential_stuffing_attempt',
-  'account_takeover_attempt',
   'order_enumeration_attempt',
   'unauthorized_order_access',
   'unauthorized_object_access_attempt',

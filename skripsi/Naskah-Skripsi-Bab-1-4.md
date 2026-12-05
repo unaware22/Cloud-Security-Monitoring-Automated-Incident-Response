@@ -2,7 +2,7 @@
 
 ## 1.1 Latar Belakang Masalah
 
-Perdagangan elektronik memudahkan pelaku usaha kecil menjual produk tanpa toko fisik. Salah satu bentuknya adalah toko produk digital, yaitu toko yang menjual barang tanpa wujud fisik seperti akun permainan, mata uang dalam permainan, dan item virtual. SALADINSHOP merupakan toko jenis ini. Toko menjual produk untuk beberapa permainan populer, seperti Minecraft, Blox Fruit, Fish It, dan Grow a Garden 2, yang terbagi ke dalam empat kategori: akun permainan, mata uang dan item dalam permainan, item kosmetik, serta langganan layanan permainan. Seluruh produk dikirim secara otomatis begitu pembayaran dinyatakan berhasil, baik berupa data akun maupun kode produk.
+Perdagangan elektronik memudahkan pelaku usaha kecil menjual produk tanpa toko fisik. Salah satu bentuknya adalah toko produk digital, yaitu toko yang menjual barang tanpa wujud fisik dan mengirimkannya secara otomatis begitu pembayaran dinyatakan berhasil. SALADINSHOP merupakan toko jenis ini, yang menjual produk digital untuk permainan daring.
 
 Pengiriman otomatis membuat toko produk digital memiliki risiko yang berbeda dari toko barang fisik. Barang fisik masih dapat ditahan apabila pembayaran ternyata bermasalah, sedangkan produk digital yang sudah terkirim tidak dapat ditarik kembali. Akibatnya, setiap kelemahan pada alur transaksi langsung menjadi kerugian, misalnya status pembayaran yang dapat dipalsukan, voucher yang dapat dipakai berulang kali, atau pesanan milik pelanggan lain yang dapat dibuka. Selain itu, toko menyimpan data akun, alamat email, dan riwayat pesanan pelanggan yang harus dijaga kerahasiaannya.
 
@@ -65,7 +65,7 @@ Sesuai dengan pertanyaan penelitian, tujuan penelitian ini adalah sebagai beriku
 ## 1.6 Batasan Masalah
 
 1. Objek penelitian adalah aplikasi SALADINSHOP milik peneliti di AWS (EC2 dan RDS), dengan Wazuh sebagai SIEM dan n8n pada *homelab*. Pengujian memakai data sintetis dan Midtrans Sandbox, tanpa transaksi uang sungguhan.
-2. Pengujian mencakup sepuluh skenario serangan pada lapisan aplikasi beserta lalu lintas normal sebagai pembanding. Serangan volumetrik seperti DDoS tidak diuji.
+2. Pengujian mencakup sepuluh skenario serangan terhadap aplikasi dan file penting di server, beserta lalu lintas normal sebagai pembanding. Serangan volumetrik seperti DDoS tidak diuji.
 3. Penyerang dimodelkan sebagai pengguna dengan kemampuan menengah yang memakai browser, `curl`, skrip sederhana, dan VPN, tanpa eksploitasi *zero-day*. Khusus skenario *web defacement*, pelaku dimodelkan sebagai orang dalam yang memiliki akses sah ke server.
 4. Pengenalan perangkat hanya memakai cookie bertanda tangan, tanpa *browser fingerprinting*. Penyerang yang berganti IP sekaligus berganti browser atau menghapus cookie, tanpa masuk ke akun yang sama, tidak dapat dikenali sebagai orang yang sama.
 
@@ -103,7 +103,7 @@ SIEM adalah sistem yang mengumpulkan log dari berbagai sumber, menganalisisnya d
 3. **Wazuh Indexer** menyimpan alert agar dapat dicari.
 4. **Wazuh Dashboard** menampilkan alert dalam bentuk antarmuka web.
 
-Wazuh mengizinkan pembuatan rule sendiri (*custom rule*) agar deteksi sesuai dengan aplikasi yang dipantau [14]. Rule dapat bersifat tunggal, yaitu terpicu oleh satu kejadian, atau bersifat korelasi, yaitu terpicu apabila kejadian yang sama muncul beberapa kali dalam jangka waktu tertentu. Rule korelasi memakai atribut `frequency` (jumlah kejadian), `timeframe` (jendela waktu dalam detik), dan `same_field` (kolom yang harus sama, misalnya alamat IP). Misalnya, rule dengan `frequency="5"` dan `timeframe="60"` terpicu apabila lima kejadian dari IP yang sama muncul dalam 60 detik.
+Wazuh mengizinkan pembuatan rule sendiri (*custom rule*) agar deteksi sesuai dengan aplikasi yang dipantau [14]. Rule dapat bersifat tunggal, yaitu terpicu oleh satu kejadian, atau bersifat korelasi, yaitu terpicu apabila kejadian yang sama muncul beberapa kali dalam jangka waktu tertentu. Rule korelasi memakai atribut `frequency` (jumlah kejadian), `timeframe` (jendela waktu dalam detik), dan `same_field` (kolom yang harus sama, misalnya alamat IP). Misalnya, rule dengan `frequency="5"` dan `timeframe="900"` terpicu apabila lima kejadian dari IP yang sama muncul dalam 15 menit.
 
 FIM pada Wazuh menyimpan nilai *checksum* dan atribut setiap file yang dipantau sebagai acuan, lalu membandingkannya dengan kondisi terbaru. Penambahan, perubahan, dan penghapusan file menghasilkan kejadian yang memuat *hash* sebelum dan sesudah perubahan [8]. Pada mode *whodata*, FIM memanfaatkan subsistem audit Linux sehingga setiap kejadian juga memuat pengguna dan proses yang mengubah file [8].
 
@@ -117,7 +117,7 @@ Nginx adalah server web yang dapat berperan sebagai *reverse proxy*, yaitu satu-
 
 ### 2.1.6 n8n dan Telegram
 
-n8n adalah platform otomasi alur kerja (*workflow*) berbasis *low-code* yang menghubungkan berbagai layanan melalui *webhook* dan API [16]. n8n dapat dipasang sendiri (*self-hosted*) sehingga data alert tidak melewati layanan pihak ketiga. Telegram Bot API memungkinkan program mengirim pesan ke akun atau grup Telegram melalui permintaan HTTP. Dalam penelitian ini, n8n menerima alert dari Wazuh, memilah alert berdasarkan nomor rule, mengirim pesan Telegram, serta meneruskan hasil tindakan blokir ke dasbor administrator.
+n8n adalah platform otomasi alur kerja (*workflow*) berbasis *low-code* yang menghubungkan berbagai layanan melalui *webhook* dan API [16]. n8n dapat dipasang sendiri (*self-hosted*) sehingga data alert tidak melewati layanan pihak ketiga. Telegram Bot API memungkinkan program mengirim pesan ke akun atau grup Telegram melalui permintaan HTTP. Dalam penelitian ini, n8n menerima alert dari Wazuh, memilah alert berdasarkan nomor rule, mengirim pesan Telegram, mencatat alert ke dasbor untuk laporan efektivitas, serta meneruskan hasil tindakan blokir ke dasbor administrator.
 
 ### 2.1.7 Infrastruktur AWS dan Tailscale
 
@@ -148,7 +148,7 @@ NIST SP 800-63B-4 mewajibkan pembatasan percobaan autentikasi yang gagal, dengan
 
 ### 2.1.10 Model OSI
 
-Model *Open Systems Interconnection* (OSI) membagi komunikasi jaringan menjadi tujuh lapisan, yaitu fisik, data link, jaringan, transport, sesi, presentasi, dan aplikasi. Model ini dipakai untuk menunjukkan lapisan mana yang menjadi sasaran setiap serangan dan lapisan mana yang menjadi tempat pertahanan diterapkan. Pada aplikasi web, lapisan sesi, presentasi, dan aplikasi sering digabung menjadi satu lapisan aplikasi dalam model TCP/IP. Pemetaan ke tujuh lapisan OSI tetap berguna untuk menjelaskan cakupan dan batasan pengujian.
+Model *Open Systems Interconnection* (OSI) membagi komunikasi jaringan menjadi tujuh lapisan, yaitu fisik, data link, jaringan, transport, sesi, presentasi, dan aplikasi. Model ini dipakai untuk menunjukkan lapisan mana yang menjadi sasaran setiap serangan dan lapisan mana yang menjadi tempat pertahanan diterapkan. Pada aplikasi web, lapisan sesi, presentasi, dan aplikasi sering digabung menjadi satu lapisan aplikasi dalam model TCP/IP. Penelitian ini hanya memetakan lapisan utama, yaitu lapisan tempat serangan terjadi dan lapisan tempat respons diterapkan.
 
 ### 2.1.11 Penanganan Insiden dan Metrik Evaluasi
 
@@ -174,10 +174,10 @@ Penelitian terdahulu menunjukkan bahwa Wazuh mampu mendeteksi serangan dan menja
 Penelitian ini tidak mengusulkan algoritma deteksi baru. Kontribusi penelitian ini adalah rancangan dan evaluasi sistem pertahanan tertutup (*closed-loop*) pada toko produk digital, yang mencakup:
 
 1. log keamanan khusus aplikasi untuk sepuluh skenario, termasuk serangan pada logika bisnis;
-2. respons bertingkat, yaitu blokir untuk serangan yang jelas berbahaya, pembatasan dan notifikasi untuk perilaku yang dapat juga dilakukan pelanggan biasa, serta penolakan dan peringatan untuk pemberitahuan pembayaran palsu;
+2. respons bertingkat, yaitu blokir untuk serangan yang memerlukan pengetahuan dan alat peretasan, pembatasan dan pencatatan untuk perilaku yang dapat juga dilakukan pelanggan biasa, serta pemberitahuan dan pemulihan untuk perubahan file oleh orang dalam;
 3. pembatasan berlapis berdasarkan IP, perangkat, dan akun untuk menghadapi pergantian IP melalui VPN;
 4. konfirmasi hasil tindakan dari server ke dasbor administrator; dan
-5. evaluasi yang memisahkan deteksi, notifikasi, penegakan, dan kesesuaian status, dengan prosedur yang dapat diulang.
+5. evaluasi yang memisahkan deteksi, notifikasi, penegakan, dan kesesuaian status, dihitung otomatis pada laporan efektivitas dengan prosedur yang dapat diulang.
 
 # BAB III. METODOLOGI PENELITIAN
 
@@ -185,22 +185,13 @@ Penelitian ini tidak mengusulkan algoritma deteksi baru. Kontribusi penelitian i
 
 Penelitian ini menggunakan pendekatan rancang bangun dengan evaluasi melalui eksperimen terkendali pada satu studi kasus. Artefak yang dihasilkan adalah sistem monitoring dan respons insiden yang terdiri atas pencatatan kejadian keamanan di aplikasi, aturan deteksi Wazuh, respons otomatis, integrasi notifikasi, dan dasbor administrator.
 
-**Profil target.** Target pengujian adalah SALADINSHOP, toko produk digital yang menjual akun permainan, mata uang dalam permainan, dan item virtual dengan pengiriman otomatis setelah pembayaran berhasil. Fitur yang tersedia meliputi katalog dan pencarian produk, pendaftaran dan login pelanggan, lupa kata sandi, keranjang dan *checkout*, voucher, pembayaran melalui Midtrans Sandbox, serta dasbor administrator. Aset yang paling berharga adalah produk digital yang terkirim otomatis, status pembayaran, data akun pelanggan, dan akses administrator. Katalog toko pada lingkungan penelitian berisi dua belas produk yang dikelompokkan pada Tabel 3.1.
-
-Tabel 3.1. Kategori produk pada SALADINSHOP.
-
-| Kategori | Contoh produk | Rentang harga | Dampak bila transaksi dicurangi |
-|---|---|---|---|
-| Akun permainan | Akun Minecraft Java & Bedrock, akun Blox Fruit level maksimal, akun Fish It VIP, akun Grow a Garden 2 VIP | Rp150.000–Rp320.000 | Data akun terkirim dan tidak dapat ditarik kembali |
-| Mata uang dan item | Minecoins 3200, Kitsune Fruit, Mythic Poseidon Fishing Rod, paket Golden Sprinkler | Rp65.000–Rp285.000 | Item atau saldo terpakai sebelum kecurangan diketahui |
-| Item kosmetik | *Custom skin*, *custom cape*, paket akun dan *skin* | Rp19.999–Rp211.000 | Produk terkirim tanpa pembayaran yang sah |
-| Langganan | Minecraft Realms Plus 3 bulan | Rp299.000 | Masa langganan aktif tanpa pembayaran yang sah |
+**Profil target.** Target pengujian adalah SALADINSHOP, toko produk digital dengan pengiriman otomatis setelah pembayaran berhasil. Penelitian ini tidak membahas isi dan harga produk, melainkan fitur yang menjadi sasaran serangan, yaitu pencarian produk, pendaftaran dan login pelanggan, lupa kata sandi, *checkout*, voucher, pemberitahuan pembayaran Midtrans Sandbox, serta dasbor administrator. Aset yang paling berharga adalah produk digital yang terkirim otomatis, status pembayaran, data akun pelanggan, dan akses administrator.
 
 **Profil penyerang.** Penyerang dimodelkan sebagai pengguna internet dengan kemampuan tingkat menengah. Penyerang dapat membuat akun sendiri, memakai browser dan alat pengembang browser, mengirim permintaan dengan `curl` atau skrip Python sederhana, serta mengganti alamat IP menggunakan VPN komersial. Penyerang tidak memiliki akses ke server, kode sumber, maupun kunci rahasia aplikasi (pengujian *gray-box*), dan tidak memakai eksploitasi *zero-day*. Profil ini dipilih karena mewakili ancaman yang paling mungkin dihadapi toko kecil, yaitu pelaku oportunis yang memakai teknik dan alat yang tersedia bebas.
 
 **Profil orang dalam.** Skenario S02 memakai pelaku yang berbeda, yaitu pengelola lain yang ikut mengurus server, misalnya rekan atau pengembang lepas. Pelaku memiliki akun Linux dan kunci SSH sendiri dengan hak `sudo` pada EC2 aplikasi, sehingga tidak perlu menembus sistem dari luar. Pelaku menyalahgunakan akses tersebut untuk merugikan pemilik toko. Ancaman ini dipilih karena perubahan file di server hanya mungkin dilakukan oleh pihak yang memiliki akses, dan toko kecil sering berbagi akses server dengan pihak lain.
 
-Tabel 3.2. Model ancaman.
+Tabel 3.1. Model ancaman.
 
 | Pelaku | Kemampuan | Tujuan | Skenario |
 |---|---|---|---|
@@ -224,9 +215,9 @@ Penelitian terdiri atas tujuh tahap. Tahap analisis kebutuhan menentukan apa yan
 
 ### 3.2.1 Analisis Kebutuhan
 
-Kebutuhan sistem diturunkan dari pekerjaan administrator ketika terjadi serangan. Administrator perlu mengetahui serangan apa yang terjadi, siapa yang dibatasi, apakah pembatasan benar-benar berlaku, dan kapan akses dipulihkan. Kebutuhan fungsional ditunjukkan pada Tabel 3.3 dan kebutuhan nonfungsional pada Tabel 3.4.
+Kebutuhan sistem diturunkan dari pekerjaan administrator ketika terjadi serangan. Administrator perlu mengetahui serangan apa yang terjadi, siapa yang dibatasi, apakah pembatasan benar-benar berlaku, dan kapan akses dipulihkan. Kebutuhan fungsional ditunjukkan pada Tabel 3.2 dan kebutuhan nonfungsional pada Tabel 3.3.
 
-Tabel 3.3. Kebutuhan fungsional.
+Tabel 3.2. Kebutuhan fungsional.
 
 | Kode | Kebutuhan | Kriteria penerimaan |
 |---|---|---|
@@ -239,7 +230,7 @@ Tabel 3.3. Kebutuhan fungsional.
 | F7 | Administrator dapat memblokir dan membuka blokir dari dasbor | Perintah sampai ke server dan hasilnya kembali ke dasbor |
 | F8 | Dasbor menyajikan laporan efektivitas | Laporan menampilkan metrik per skenario beserta pembilang dan penyebutnya |
 
-Tabel 3.4. Kebutuhan nonfungsional.
+Tabel 3.3. Kebutuhan nonfungsional.
 
 | Kode | Kebutuhan | Penjelasan |
 |---|---|---|
@@ -253,9 +244,9 @@ Tabel 3.4. Kebutuhan nonfungsional.
 
 Data sekunder terdiri atas laporan industri [1]–[3], penelitian terdahulu pada Tabel 2.1, standar dan pedoman [5], [19], [20], serta dokumentasi resmi perangkat lunak yang digunakan. Data sekunder dipakai untuk menentukan skenario, parameter, dan dasar kebijakan respons.
 
-Data primer diperoleh dari pengujian. Sumber data primer ditunjukkan pada Tabel 3.5. Setiap percobaan diberi `test_id` sebelum dimulai, misalnya S01-V1-U01 untuk percobaan serangan dan S01-V1-N01 untuk kontrol normal. `test_id` dihubungkan dengan `request_id` pada log aplikasi, ID alert Wazuh, dan ID eksekusi n8n. Seluruh waktu disimpan dalam UTC, dan jam semua mesin disinkronkan sebelum pengujian.
+Data primer diperoleh dari pengujian. Sumber data primer ditunjukkan pada Tabel 3.4. Setiap percobaan diberi `test_id` sebelum dimulai, misalnya S01-V1-U01 untuk percobaan serangan dan S01-V1-N01 untuk kontrol normal. `test_id` dihubungkan dengan `request_id` pada log aplikasi, ID alert Wazuh, dan ID eksekusi n8n. Seluruh waktu disimpan dalam UTC, dan jam semua mesin disinkronkan sebelum pengujian.
 
-Tabel 3.5. Sumber data primer.
+Tabel 3.4. Sumber data primer.
 
 | Sumber | Lokasi | Data yang diambil |
 |---|---|---|
@@ -273,9 +264,9 @@ Tabel 3.5. Sumber data primer.
 
 #### a. Pembagian peran komponen
 
-Pemblokiran tidak dilakukan oleh satu komponen saja. Tabel 3.6 menunjukkan pembagian peran dari pencatatan sampai penegakan.
+Pemblokiran tidak dilakukan oleh satu komponen saja. Tabel 3.5 menunjukkan pembagian peran dari pencatatan sampai penegakan.
 
-Tabel 3.6. Peran komponen dalam pertahanan.
+Tabel 3.5. Peran komponen dalam pertahanan.
 
 | Peran | Komponen | Tugas |
 |---|---|---|
@@ -290,9 +281,9 @@ Dengan pembagian ini, Wazuh Manager yang memutuskan, agent yang menjalankan, dan
 
 #### b. Identitas yang dibatasi
 
-Sistem membatasi tiga identitas sekaligus, yaitu alamat IP, perangkat, dan akun. Perangkat dikenali dengan cookie `sv_did` yang berisi UUID acak dan tanda tangan HMAC-SHA256. Cookie ini bersifat `HttpOnly`, `Secure`, dan `SameSite=Lax`, serta berlaku 30 hari. Untuk keperluan log, aplikasi tidak mencatat isi cookie, melainkan 12 karakter pertama dari *hash* SHA-256 sebagai `device_ref`. Tabel 3.7 menunjukkan hasil yang diharapkan ketika penyerang mencoba menghindari blokir.
+Sistem membatasi tiga identitas sekaligus, yaitu alamat IP, perangkat, dan akun. Perangkat dikenali dengan cookie `sv_did` yang berisi UUID acak dan tanda tangan HMAC-SHA256. Cookie ini bersifat `HttpOnly`, `Secure`, dan `SameSite=Lax`, serta berlaku 30 hari. Untuk keperluan log, aplikasi tidak mencatat isi cookie, melainkan 12 karakter pertama dari *hash* SHA-256 sebagai `device_ref`. Tabel 3.6 menunjukkan hasil yang diharapkan ketika penyerang mencoba menghindari blokir.
 
-Tabel 3.7. Perilaku sistem terhadap upaya penghindaran blokir.
+Tabel 3.6. Perilaku sistem terhadap upaya penghindaran blokir.
 
 | Tindakan penyerang setelah diblokir | IP | Cookie perangkat | Akun | Hasil yang diharapkan |
 |---|---|---|---|---|
@@ -306,17 +297,17 @@ Baris terakhir merupakan batasan yang dinyatakan secara terbuka. Server tidak da
 
 #### c. Respons bertingkat
 
-Tidak semua kejadian mencurigakan pantas dibalas dengan blokir. Pelanggan biasa dapat saja memiliki beberapa pesanan belum dibayar atau salah memasukkan kode voucher. Sebaliknya, ada serangan yang berbahaya tetapi tidak dapat dihentikan dengan blokir IP. Karena itu, respons dibagi menjadi tiga tingkat sebagaimana ditunjukkan pada Tabel 3.8.
+Tidak semua kejadian mencurigakan pantas dibalas dengan blokir. Pelanggan biasa dapat saja memiliki beberapa pesanan belum dibayar atau salah memasukkan kode voucher. Sebaliknya, ada serangan yang berbahaya tetapi tidak dapat dihentikan dengan blokir IP. Karena itu, respons dibagi menjadi tiga tingkat sebagaimana ditunjukkan pada Tabel 3.7.
 
-Tabel 3.8. Tingkat respons.
+Tabel 3.7. Tingkat respons.
 
 | Tingkat | Skenario | Alasan | Tindakan |
 |---|---|---|---|
-| Blokir | S01, S03, S04, S05, S06 (pesanan oleh bot), S07 (manipulasi diskon), S08, S09, S10 (token reset palsu) | Serangan yang memerlukan pengetahuan dan alat peretasan, seperti mengubah permintaan, memakai skrip, atau memalsukan pemberitahuan, sehingga tidak dilakukan pelanggan biasa | Blokir IP 30 menit oleh Nginx; pada S01, S03, S04, S05, dan S08 ditambah pembatasan perangkat atau akun oleh aplikasi |
-| Batasi dan catat | Kejadian pendukung S06 (batas pesanan belum dibayar), S07 (pemakaian ulang voucher), dan S10 (tautan reset kedaluwarsa atau banjir permintaan reset) | Perilaku yang juga dapat dilakukan pelanggan biasa, dan aplikasi sudah menahannya sehingga pelaku tidak memperoleh keuntungan | Permintaan ditolak atau dibatasi (kode 400/429); kejadian dicatat di Wazuh tanpa Telegram |
+| Blokir | S01, S03 dan S04 melalui skrip, S05, S06 (pesanan oleh bot), S07 (manipulasi diskon), S08, S09, S10 (token reset palsu) | Serangan yang memerlukan pengetahuan dan alat peretasan, seperti mengubah permintaan, memakai skrip dari terminal, atau memalsukan pemberitahuan, sehingga tidak dilakukan pelanggan biasa | Blokir IP 30 menit oleh Nginx; pada S01, S05, dan S08 ditambah pembatasan perangkat atau akun oleh aplikasi |
+| Batasi dan catat | Login gagal berulang S03 dan S04 melalui browser, serta kejadian pendukung S06 (batas pesanan belum dibayar), S07 (pemakaian ulang voucher), dan S10 (tautan reset kedaluwarsa atau banjir permintaan reset) | Perilaku yang juga dapat dilakukan pelanggan biasa, misalnya lupa kata sandi, dan aplikasi sudah menahannya sehingga pelaku tidak memperoleh keuntungan | Permintaan ditolak atau dibatasi (kode 400/429); login dikunci 15 menit setelah lima kegagalan; kejadian dicatat tanpa Telegram |
 | Beri tahu dan pulihkan | S02 | Pelaku memakai akses sah ke server melalui SSH, sehingga blokir IP tidak menghentikannya dan dapat mengunci administrator yang sah | Alert dan Telegram memuat file, pengguna, dan proses yang mengubah file; administrator memulihkan file dan mencabut akses pelaku |
 
-Untuk mencegah kelelahan akibat terlalu banyak peringatan (*alert fatigue*), Telegram hanya dikirim untuk dua jenis kejadian. Pertama, serangan yang memicu blokir, karena administrator perlu tahu ada IP yang sedang diblokir. Kedua, perubahan file penting (S02), yang berdampak tinggi walaupun tidak diblokir. Kejadian pada tingkat "batasi dan catat" serta pemberitahuan pembatasan perangkat dan akun yang menyertai serangan hanya dicatat di Wazuh dan dapat ditinjau melalui Wazuh Dashboard.
+Untuk mencegah kelelahan akibat terlalu banyak peringatan (*alert fatigue*), Telegram hanya dikirim untuk dua jenis kejadian. Pertama, serangan yang memicu blokir, karena administrator perlu tahu ada IP yang sedang diblokir. Kedua, perubahan file penting (S02), yang berdampak tinggi walaupun tidak diblokir. Kejadian pada tingkat "batasi dan catat" serta pemberitahuan pembatasan perangkat dan akun yang menyertai serangan hanya dicatat di Wazuh dan dapat ditinjau melalui Wazuh Dashboard. Khusus pembatasan login S03 dan S04, alert tetap diteruskan ke n8n tetapi hanya dicatat ke dasbor tanpa Telegram, sehingga tetap terhitung pada laporan efektivitas.
 
 Blokir otomatis pada S09 memerlukan pengaman tambahan, karena pemberitahuan pembayaran yang sah juga datang dari internet, yaitu dari server Midtrans. Alamat IP pengirim notifikasi resmi yang dipublikasikan Midtrans [25] dimasukkan ke daftar pengecualian skrip blokir, sehingga hanya pengirim pemberitahuan palsu yang diblokir. Midtrans menyarankan keaslian pemberitahuan diverifikasi dengan tanda tangan, bukan dengan alamat IP [25]. Karena itu, verifikasi tanda tangan tetap menjadi pencegah utama, sedangkan daftar pengecualian hanya mencegah salah blokir.
 
@@ -324,9 +315,9 @@ Server tidak dapat membaca niat atau keahlian pengirim permintaan. Karena itu, s
 
 #### d. Durasi pembatasan
 
-Durasi blokir merupakan keputusan kebijakan yang menimbang dua kepentingan. Blokir yang terlalu singkat tidak menghambat penyerang, sedangkan blokir yang terlalu lama atau permanen berisiko mengunci pelanggan sah yang kebetulan memakai IP yang sama. Tabel 3.9 membandingkan pilihan durasi yang dipertimbangkan.
+Durasi blokir merupakan keputusan kebijakan yang menimbang dua kepentingan. Blokir yang terlalu singkat tidak menghambat penyerang, sedangkan blokir yang terlalu lama atau permanen berisiko mengunci pelanggan sah yang kebetulan memakai IP yang sama. Tabel 3.8 membandingkan pilihan durasi yang dipertimbangkan.
 
-Tabel 3.9. Perbandingan pilihan durasi blokir otomatis.
+Tabel 3.8. Perbandingan pilihan durasi blokir otomatis.
 
 | Durasi | Kelebihan | Kekurangan | Keputusan |
 |---|---|---|---|
@@ -336,15 +327,15 @@ Tabel 3.9. Perbandingan pilihan durasi blokir otomatis.
 | 60 menit | Efek jera lebih kuat | Pelanggan yang salah terblokir menunggu lebih lama | Dipakai hanya untuk pelanggaran berulang dalam 24 jam pada pembatasan perangkat dan akun |
 | Permanen | IP tertutup selamanya | IP bukan identitas tetap, mudah berpindah tangan, dan penyerang cukup mengganti IP | Hanya dapat dilakukan administrator secara manual |
 
-Selain lama blokir, kebijakan penguncian memerlukan dua angka lain, yaitu jumlah kegagalan yang memicu tindakan (*lockout threshold*) dan rentang waktu penghitungan kegagalan tersebut (*observation window*) [26]. Jumlah kegagalan ditetapkan lima kali, lebih ketat dari batas paling banyak sepuluh kali pada PCI DSS 8.3.4 [20]. Rentang waktu penghitungan ditetapkan 15 menit, sesuai nilai *Reset account lockout counter after* yang direkomendasikan *Windows security baseline* [27]. Pedoman yang sama mensyaratkan rentang penghitungan tidak lebih panjang dari lama penguncian [27]. Syarat ini terpenuhi karena rentang 15 menit lebih singkat dari blokir 30 menit, sehingga hitungan kegagalan selalu habis sebelum masa blokir berakhir. Rentang ini dipakai oleh detektor *brute force* dan *credential stuffing* pada aplikasi serta rule 110301 dan 110303 pada Wazuh.
+Selain lama blokir, kebijakan penguncian memerlukan dua angka lain, yaitu jumlah kegagalan yang memicu tindakan (*lockout threshold*) dan rentang waktu penghitungan kegagalan tersebut (*observation window*) [26]. Untuk login, ketiga angka diambil dari CIS Microsoft Windows 11 Enterprise Benchmark v5.1.1 [27], yang merekomendasikan penguncian setelah paling banyak lima percobaan gagal, rentang penghitungan sedikitnya 15 menit, dan lama penguncian sedikitnya 15 menit. Jumlah lima kali juga lebih ketat dari batas paling banyak sepuluh kali pada PCI DSS 8.3.4 [20]. Karena itu, lima login gagal dalam 15 menit, baik pada satu akun (S03) maupun pada lima akun berbeda dari satu IP (S04), hanya membuat login dari IP tersebut dikunci selama 15 menit dan kejadiannya dicatat, tanpa blokir IP dan tanpa Telegram, karena pelanggan yang lupa kata sandi dapat memicunya dari browser biasa. Blokir IP 30 menit baru diterapkan apabila login dikirim tanpa token Turnstile yang sah sebanyak tiga kali dalam lima menit. Kondisi ini hanya muncul apabila login dikirim dengan skrip atau alat dari terminal, karena browser yang sah selalu menyelesaikan Turnstile. Rentang 15 menit dipakai oleh detektor pada aplikasi serta rule korelasi 110301 dan 110303 pada Wazuh.
 
-Kebijakan yang dipakai adalah blokir IP otomatis selama 1800 detik (30 menit), serta pembatasan perangkat dan akun selama 30 menit yang naik menjadi 60 menit apabila pelanggaran berulang dalam 24 jam. Kenaikan durasi ini sejalan dengan prinsip waktu tunggu yang bertambah pada NIST SP 800-63B-4 [19]. Keputusan jangka panjang, termasuk blokir permanen, diserahkan kepada administrator setelah meninjau alert, sesuai dengan prinsip penanganan insiden yang menempatkan keputusan penahanan pada analisis petugas [5].
+Kebijakan yang dipakai adalah penguncian login selama 15 menit untuk kegagalan login melalui browser, blokir IP otomatis selama 1800 detik (30 menit), serta pembatasan perangkat dan akun selama 30 menit yang naik menjadi 60 menit apabila pelanggaran berulang dalam 24 jam. Kenaikan durasi ini sejalan dengan prinsip waktu tunggu yang bertambah pada NIST SP 800-63B-4 [19]. Keputusan jangka panjang, termasuk blokir permanen, diserahkan kepada administrator setelah meninjau alert, sesuai dengan prinsip penanganan insiden yang menempatkan keputusan penahanan pada analisis petugas [5].
 
 #### e. Pemilihan teknologi
 
-Tabel 3.10 menjelaskan alasan pemilihan setiap teknologi beserta alternatif yang dipertimbangkan.
+Tabel 3.9 menjelaskan alasan pemilihan setiap teknologi beserta alternatif yang dipertimbangkan.
 
-Tabel 3.10. Alasan pemilihan teknologi.
+Tabel 3.9. Alasan pemilihan teknologi.
 
 | Komponen | Alasan dipilih | Alternatif | Alasan alternatif tidak dipilih |
 |---|---|---|---|
@@ -364,11 +355,31 @@ Tabel 3.10. Alasan pemilihan teknologi.
 
 #### a. Arsitektur sistem
 
-Arsitektur sistem ditunjukkan pada Gambar 3.2.
+Sistem monitoring dibangun di atas lingkungan AWS yang menjadi tempat seluruh komponen berjalan. Layanan AWS yang digunakan adalah Amazon EC2 untuk server aplikasi dan server Wazuh, Amazon RDS untuk basis data PostgreSQL, Amazon EBS sebagai penyimpanan kedua EC2, serta Amazon VPC beserta subnet, tabel rute, *internet gateway*, dan Security Group untuk mengatur jaringan. Lingkungan ini terdiri atas dua instance EC2 dan satu instance RDS di region Asia Pacific (Singapore), ap-southeast-1. Region ini dipilih karena paling dekat dengan pengguna di Indonesia. Konfigurasi setiap sumber daya ditunjukkan pada Tabel 3.10.
 
-![Arsitektur pertahanan](arsitektur-sistem-bab-3.png)
+Tabel 3.10. Konfigurasi sumber daya AWS.
 
-Gambar 3.2. Arsitektur sistem pertahanan SALADINSHOP.
+| Parameter | EC2 aplikasi | EC2 Wazuh | RDS PostgreSQL |
+|---|---|---|---|
+| Nama | ecommerce-app-skripsi | WAZUH | ecommerce-skripsi-rds |
+| Tipe dan kapasitas | t3.micro (2 vCPU, 1 GiB RAM) | t3.medium (2 vCPU, 4 GiB RAM) | db.t3.micro (2 vCPU, 1 GiB RAM) |
+| Sistem operasi atau *engine* | Ubuntu Server 24.04 LTS | Ubuntu Server 24.04 LTS | PostgreSQL 16.9 |
+| Penyimpanan | EBS 20 GiB | EBS 50 GiB | gp3 20 GiB, *autoscaling* sampai 30 GiB |
+| Enkripsi penyimpanan | Tidak aktif | Tidak aktif | Aktif (AWS KMS) |
+| VPC | *Default VPC* saladinshop-vpc (172.31.0.0/16) | VPC yang sama | VPC yang sama |
+| Subnet dan *availability zone* | saladinshop-subnet-1c (ap-southeast-1c) | saladinshop-subnet-1b (ap-southeast-1b) | *DB subnet group* berisi ketiga subnet; instance berada di ap-southeast-1a; Single-AZ |
+| Alamat | IP publik untuk pelanggan dan IP privat | IP publik dan IP privat | Hanya IP privat; *Publicly accessible* = *No* |
+| Security Group | app-sg | wazuh-sg | rds-sg |
+
+Arsitektur sistem secara keseluruhan ditunjukkan pada Gambar 3.2. Gambar ini memperlihatkan penempatan setiap server di dalam VPC, subnet, dan Security Group, komponen yang berjalan di dalam setiap server, serta alur kerja sistem dari pencatatan kejadian sampai pemblokiran. Setiap alur diberi nomor yang sama dengan daftar alur pada gambar.
+
+<!-- landscape -->
+
+![Arsitektur sistem](arsitektur-sistem-bab-3.png)
+
+Gambar 3.2. Arsitektur sistem monitoring SALADINSHOP pada AWS.
+
+<!-- /landscape -->
 
 Pelanggan mengakses toko melalui HTTPS ke Nginx pada TCP 443. Nginx meneruskan permintaan ke aplikasi Next.js yang hanya mendengarkan alamat lokal 127.0.0.1:3000, sehingga aplikasi tidak dapat diakses langsung dari internet. Aplikasi mengakses RDS PostgreSQL melalui jaringan privat pada TCP 5432. Aplikasi menulis log keamanan ke direktori yang dibaca Wazuh Agent, lalu agent mengirimkannya ke Wazuh Manager di EC2 terpisah. Manager mengirim alert terpilih ke n8n di *homelab* melalui Tailscale, lalu n8n meneruskannya ke Telegram. Untuk blokir otomatis, manager memerintahkan agent menjalankan skrip blokir, dan hasilnya dikirim kembali ke dasbor melalui n8n. Tabel 3.11 merangkum jalur jaringan yang digunakan.
 
@@ -386,54 +397,15 @@ Tabel 3.11. Jalur jaringan antarkomponen.
 | n8n | Telegram | HTTPS | Notifikasi |
 | n8n | Aplikasi | HTTPS | Sinkronisasi hasil tindakan dan pencatatan alert untuk laporan efektivitas |
 
-Jalur yang membawa alert atau perintah keamanan dilindungi kunci rahasia, sehingga pihak yang mengetahui alamat sebuah jalur tetap tidak dapat mengirim alert palsu atau memerintahkan blokir. Rancangan autentikasi setiap jalur ditunjukkan pada Tabel 3.12.
-
-Tabel 3.12. Rancangan autentikasi antarkomponen.
-
-| Jalur | Kunci di sisi pengirim | Cara pengiriman | Pencocokan di sisi penerima |
-|---|---|---|---|
-| Wazuh Manager → n8n workflow 1 | `<api_key>` pada blok `<integration>` | Header `X-Wazuh-Token` melalui HTTPS di jaringan Tailscale | Kredensial *Header Auth* "Wazuh Manager" pada node *Webhook* workflow 1 |
-| Aplikasi → n8n workflow 2 | `N8N_IP_CONTROL_WEBHOOK_URL` dan `N8N_IP_CONTROL_WEBHOOK_TOKEN` pada `.env` aplikasi | Header `X-Admin-Control-Token` melalui HTTPS di jaringan Tailscale | Kredensial *Header Auth* pada node *Webhook* workflow 2 |
-| n8n workflow 1 → aplikasi | Header pada node *Sync IP Response to Dashboard* | Header `X-Security-Automation-Token` melalui HTTPS | `SECURITY_AUTOMATION_TOKEN` pada `.env` aplikasi |
-| n8n workflow 2 → Wazuh API | Kredensial *Basic Auth* akun API Wazuh | *Basic Auth* untuk memperoleh token sesi JWT, lalu header `Authorization: Bearer` | Wazuh API pada TCP 55000 |
-| n8n → Telegram | Kredensial bot Telegram | Token bot pada permintaan ke Telegram Bot API melalui HTTPS | Telegram Bot API |
-| Aplikasi → RDS | `DATABASE_URL` pada `.env` aplikasi | Koneksi PostgreSQL terenkripsi TLS (`sslmode=require`) | Akun basis data pada RDS dan aturan rds-sg |
-
-Setiap jalur memakai kunci yang berbeda, sehingga bocornya satu kunci tidak membuka jalur lain. Token dibuat acak dengan `openssl rand -hex 32` dan hanya disimpan di `.env` pada server serta di penyimpanan kredensial n8n, tidak di repositori kode. Aplikasi menolak memakai konfigurasi workflow 2 apabila token lebih pendek dari 32 karakter atau alamatnya bukan HTTPS, dan membandingkan `X-Security-Automation-Token` dengan perbandingan waktu konstan agar isi token tidak dapat ditebak dari selisih waktu respons.
-
-#### b. Rancangan lingkungan AWS
-
-Lingkungan AWS terdiri atas dua instance EC2 dan satu instance RDS di region Asia Pacific (Singapore), ap-southeast-1. Region ini dipilih karena paling dekat dengan pengguna di Indonesia. Konfigurasi setiap sumber daya ditunjukkan pada Tabel 3.13.
-
-Tabel 3.13. Konfigurasi sumber daya AWS.
-
-| Parameter | EC2 aplikasi | EC2 Wazuh | RDS PostgreSQL |
-|---|---|---|---|
-| Nama | ecommerce-app-skripsi | WAZUH | ecommerce-skripsi-rds |
-| Tipe dan kapasitas | t3.micro (2 vCPU, 1 GiB RAM) | t3.medium (2 vCPU, 4 GiB RAM) | db.t3.micro (2 vCPU, 1 GiB RAM) |
-| Sistem operasi atau *engine* | Ubuntu Server 24.04 LTS | Ubuntu Server 24.04 LTS | PostgreSQL 16.9 |
-| Penyimpanan | EBS 20 GiB | EBS 50 GiB | gp3 20 GiB, *autoscaling* sampai 30 GiB |
-| Enkripsi penyimpanan | Tidak aktif | Tidak aktif | Aktif (AWS KMS) |
-| VPC | *Default VPC* saladinshop-vpc (172.31.0.0/16) | VPC yang sama | VPC yang sama |
-| Subnet dan *availability zone* | saladinshop-subnet-1c (ap-southeast-1c) | saladinshop-subnet-1b (ap-southeast-1b) | *DB subnet group* berisi ketiga subnet; instance berada di ap-southeast-1a; Single-AZ |
-| Alamat | IP publik untuk pelanggan dan IP privat | IP publik dan IP privat | Hanya IP privat; *Publicly accessible* = *No* |
-| Security Group | app-sg | wazuh-sg | rds-sg |
-
 Ketiga sumber daya ditempatkan pada satu VPC agar komunikasi antarkomponen, yaitu aplikasi ke basis data dan agent ke manager, berjalan melalui alamat privat dan tidak melewati internet. Setiap server berada pada subnet yang berbeda karena *default VPC* menyediakan satu subnet untuk setiap AZ, dan AWS menempatkan instance pada AZ yang tersedia ketika tidak dipilih secara khusus. Perbedaan AZ tidak memengaruhi konektivitas, karena rute `local` pada tabel rute VPC menghubungkan seluruh subnet. Konsekuensinya, lalu lintas antar-AZ dikenai biaya transfer data yang kecil dan latensi sedikit lebih tinggi daripada lalu lintas dalam satu AZ. Penempatan ini juga tidak memberikan ketersediaan tinggi, karena setiap komponen tetap berjalan sebagai satu instance.
 
 Ketiga subnet memakai satu *route table* utama yang berisi dua rute. Rute 172.31.0.0/16 dengan tujuan *local* mengirim lalu lintas antaralamat di dalam VPC, seperti aplikasi ke basis data dan agent ke manager, langsung di dalam jaringan AWS. Rute 0.0.0.0/0 dengan tujuan *internet gateway* mengirim lalu lintas lain ke internet, sehingga pelanggan dapat mengakses toko dan kedua EC2 dapat menghubungi Midtrans, Telegram, serta jaringan Tailscale. VPC ini tidak memakai *NAT gateway*, karena seluruh server yang perlu menghubungi internet sudah memiliki IP publik dan basis data tidak perlu memulai koneksi keluar.
 
-Penempatan sumber daya tersebut di dalam VPC, subnet, tabel rute, dan Security Group ditunjukkan pada Gambar 3.3.
+Blok alamat 172.31.0.0/16 merupakan blok bawaan *default VPC* dan termasuk rentang alamat privat 172.16.0.0/12 menurut RFC 1918, sehingga tidak bertabrakan dengan alamat internet. Ukuran /16 adalah ukuran VPC terbesar yang diizinkan AWS, yaitu 65.536 alamat. Blok ini dibagi menjadi tiga subnet /20 berisi masing-masing 4.096 alamat, yaitu 172.31.0.0/20 di ap-southeast-1c untuk EC2 aplikasi, 172.31.16.0/20 di ap-southeast-1b untuk EC2 Wazuh, dan 172.31.32.0/20 di ap-southeast-1a untuk RDS. Rentang ini juga tidak bertabrakan dengan alamat Tailscale (100.64.0.0/10) yang menghubungkan n8n di *homelab*. Subnet tidak dikenai biaya, sehingga jumlah subnet tidak memengaruhi biaya penelitian. RDS mewajibkan *DB subnet group* yang mencakup paling sedikit dua *availability zone*, sehingga ketiga subnet dimasukkan ke dalam grup tersebut. Penempatan pada *availability zone* yang berbeda tidak dimaksudkan sebagai ketersediaan tinggi, karena setiap komponen hanya berjalan sebagai satu instance tanpa cadangan di zona lain.
 
-[Sisipkan gambar: rancangan jaringan AWS (VPC, tiga subnet, tabel rute, internet gateway, dan Security Group), disimpan sebagai `rancangan-jaringan-aws.png`.]
+Aturan Security Group ditunjukkan pada Tabel 3.12. Security Group dirancang dengan prinsip hak akses minimum, baik untuk lalu lintas masuk maupun keluar. Aturan keluar tidak dibiarkan terbuka ke semua tujuan, melainkan dibatasi pada port yang benar-benar dipakai. Aturan rds-sg dan wazuh-sg tidak menggunakan alamat IP, melainkan merujuk langsung ke app-sg. Dengan cara ini, hanya instance yang memakai app-sg yang dapat membuka koneksi PostgreSQL dan mengirim kejadian ke manager, walaupun alamat IP instance tersebut berubah.
 
-Gambar 3.3. Rancangan jaringan AWS.
-
-Ketiga subnet memakai tabel rute utama yang sama. Rute 172.31.0.0/16 bertujuan *local*, sehingga EC2 aplikasi, EC2 Wazuh, dan RDS saling terhubung melalui alamat privat. Rute 0.0.0.0/0 diarahkan ke *internet gateway*, sehingga EC2 aplikasi dapat dijangkau pelanggan dan kedua EC2 dapat mengunduh pembaruan. RDS tidak memiliki IP publik, sehingga rute tersebut tidak membuatnya dapat dijangkau dari internet. Setiap panah antarkomponen pada gambar hanya diizinkan oleh aturan Security Group yang dirinci pada Tabel 3.14.
-
-Aturan Security Group ditunjukkan pada Tabel 3.14. Security Group dirancang dengan prinsip hak akses minimum, baik untuk lalu lintas masuk maupun keluar. Aturan keluar tidak dibiarkan terbuka ke semua tujuan, melainkan dibatasi pada port yang benar-benar dipakai. Aturan rds-sg dan wazuh-sg tidak menggunakan alamat IP, melainkan merujuk langsung ke app-sg. Dengan cara ini, hanya instance yang memakai app-sg yang dapat membuka koneksi PostgreSQL dan mengirim kejadian ke manager, walaupun alamat IP instance tersebut berubah.
-
-Tabel 3.14. Aturan Security Group.
+Tabel 3.12. Aturan Security Group.
 
 | Security Group | Arah | Port | Sumber atau tujuan | Kegunaan |
 |---|---|---|---|---|
@@ -463,9 +435,9 @@ Basis data memakai kelas db.t3.micro karena beban yang dilayani hanya transaksi 
 
 Kedua EC2 memakai *image* resmi Ubuntu Server 24.04 LTS yang sama agar konfigurasi dan pembaruan keamanannya seragam. Akses administrator ke kedua EC2 menggunakan *key pair* yang berbeda untuk setiap server, bukan kata sandi, sehingga hanya pemilik kunci privat yang dapat masuk. Kedua instance juga mewajibkan IMDSv2, yaitu versi layanan metadata EC2 yang memerlukan token sesi sehingga lebih sulit disalahgunakan melalui permintaan palsu dari aplikasi. Langkah pembuatan setiap sumber daya tidak diuraikan pada bab ini. Nilai konfigurasi yang benar-benar dipakai, beserta tangkapan layarnya, disajikan pada Subbab 4.1, sedangkan langkah lengkapnya dimuat pada lampiran.
 
-Komponen yang berada di luar AWS, yaitu n8n di *homelab*, dihubungkan dengan kedua EC2 melalui jaringan privat Tailscale. Setiap perangkat yang tergabung memperoleh alamat privat 100.x.x.x yang hanya dapat dijangkau oleh perangkat lain di jaringan yang sama. Perangkat yang dirancang tergabung ditunjukkan pada Tabel 3.15.
+Komponen yang berada di luar AWS, yaitu n8n di *homelab*, dihubungkan dengan kedua EC2 melalui jaringan privat Tailscale. Setiap perangkat yang tergabung memperoleh alamat privat 100.x.x.x yang hanya dapat dijangkau oleh perangkat lain di jaringan yang sama. Perangkat yang dirancang tergabung ditunjukkan pada Tabel 3.13.
 
-Tabel 3.15. Rancangan perangkat pada jaringan Tailscale.
+Tabel 3.13. Rancangan perangkat pada jaringan Tailscale.
 
 | Perangkat | Lokasi | Peran pada jaringan privat |
 |---|---|---|
@@ -476,11 +448,26 @@ Tabel 3.15. Rancangan perangkat pada jaringan Tailscale.
 
 Dengan rancangan ini, port n8n dan Wazuh API tidak dibuka ke internet. Wazuh Dashboard juga dibuka melalui alamat Tailscale EC2 Wazuh, sehingga akses administrator tidak bergantung pada IP publik rumah yang dapat berubah sewaktu-waktu. Aturan port 443 dari IP administrator pada wazuh-sg hanya berfungsi sebagai akses cadangan.
 
-#### c. Rancangan pencatatan
+Jalur yang membawa alert atau perintah keamanan dilindungi kunci rahasia, sehingga pihak yang mengetahui alamat sebuah jalur tetap tidak dapat mengirim alert palsu atau memerintahkan blokir. Rancangan autentikasi setiap jalur ditunjukkan pada Tabel 3.14.
 
-Pencatatan dirancang agar setiap kejadian dapat ditelusuri dari aplikasi sampai alert. Wazuh Agent pada EC2 aplikasi membaca sumber log yang ditunjukkan pada Tabel 3.16. Log milik aplikasi dan skrip respons ditulis dalam format JSON, karena Wazuh dapat langsung memecah setiap baris menjadi kolom dengan *decoder* bawaan, sehingga rule cukup memeriksa nilai kolom tanpa *decoder* tambahan. Log Nginx memakai format bawaannya dan dibaca dengan *decoder* Nginx yang tersedia di Wazuh.
+Tabel 3.14. Rancangan autentikasi antarkomponen.
 
-Tabel 3.16. Sumber log yang dibaca Wazuh Agent.
+| Jalur | Kunci di sisi pengirim | Cara pengiriman | Pencocokan di sisi penerima |
+|---|---|---|---|
+| Wazuh Manager → n8n workflow 1 | `<api_key>` pada blok `<integration>` | Header `X-Wazuh-Token` melalui HTTPS di jaringan Tailscale | Kredensial *Header Auth* "Wazuh Manager" pada node *Webhook* workflow 1 |
+| Aplikasi → n8n workflow 2 | `N8N_IP_CONTROL_WEBHOOK_URL` dan `N8N_IP_CONTROL_WEBHOOK_TOKEN` pada `.env` aplikasi | Header `X-Admin-Control-Token` melalui HTTPS di jaringan Tailscale | Kredensial *Header Auth* pada node *Webhook* workflow 2 |
+| n8n workflow 1 → aplikasi | Header pada node *Sync IP Response to Dashboard* | Header `X-Security-Automation-Token` melalui HTTPS | `SECURITY_AUTOMATION_TOKEN` pada `.env` aplikasi |
+| n8n workflow 2 → Wazuh API | Kredensial *Basic Auth* akun API Wazuh | *Basic Auth* untuk memperoleh token sesi JWT, lalu header `Authorization: Bearer` | Wazuh API pada TCP 55000 |
+| n8n → Telegram | Kredensial bot Telegram | Token bot pada permintaan ke Telegram Bot API melalui HTTPS | Telegram Bot API |
+| Aplikasi → RDS | `DATABASE_URL` pada `.env` aplikasi | Koneksi PostgreSQL terenkripsi TLS (`sslmode=require`) | Akun basis data pada RDS dan aturan rds-sg |
+
+Setiap jalur memakai kunci yang berbeda, sehingga bocornya satu kunci tidak membuka jalur lain. Token dibuat acak dengan `openssl rand -hex 32` dan hanya disimpan di `.env` pada server serta di penyimpanan kredensial n8n, tidak di repositori kode. Aplikasi menolak memakai konfigurasi workflow 2 apabila token lebih pendek dari 32 karakter atau alamatnya bukan HTTPS, dan membandingkan `X-Security-Automation-Token` dengan perbandingan waktu konstan agar isi token tidak dapat ditebak dari selisih waktu respons.
+
+#### b. Rancangan pencatatan
+
+Pencatatan dirancang agar setiap kejadian dapat ditelusuri dari aplikasi sampai alert. Wazuh Agent pada EC2 aplikasi membaca sumber log yang ditunjukkan pada Tabel 3.15. Log milik aplikasi dan skrip respons ditulis dalam format JSON, karena Wazuh dapat langsung memecah setiap baris menjadi kolom dengan *decoder* bawaan, sehingga rule cukup memeriksa nilai kolom tanpa *decoder* tambahan. Log Nginx memakai format bawaannya dan dibaca dengan *decoder* Nginx yang tersedia di Wazuh.
+
+Tabel 3.15. Sumber log yang dibaca Wazuh Agent.
 
 | File log | Penulis | Isi | Dipakai untuk |
 |---|---|---|---|
@@ -488,9 +475,9 @@ Tabel 3.16. Sumber log yang dibaca Wazuh Agent.
 | `/var/log/nginx/access.log` dan `error.log` | Nginx | Setiap permintaan HTTP, termasuk permintaan yang ditolak dengan kode 403 karena IP terblokir | Bukti penegakan blokir dan pelacakan permintaan |
 | `saladinshop-active-response.log` | Skrip `saladinshop-ip-control.py` | Hasil blokir dan buka blokir beserta statusnya | Rule 120000 untuk sinkronisasi dasbor |
 
-Setiap baris pada `security_events.log` memuat kolom yang ditunjukkan pada Tabel 3.17. Kolom yang sama dipakai oleh seluruh jenis kejadian, sedangkan keterangan tambahan, misalnya jumlah akun berbeda pada *credential stuffing*, ditambahkan sesuai jenis kejadian.
+Setiap baris pada `security_events.log` memuat kolom yang ditunjukkan pada Tabel 3.16. Kolom yang sama dipakai oleh seluruh jenis kejadian, sedangkan keterangan tambahan, misalnya jumlah akun berbeda pada *credential stuffing*, ditambahkan sesuai jenis kejadian.
 
-Tabel 3.17. Kolom log kejadian keamanan.
+Tabel 3.16. Kolom log kejadian keamanan.
 
 | Kolom | Isi | Kegunaan |
 |---|---|---|
@@ -503,9 +490,9 @@ Tabel 3.17. Kolom log kejadian keamanan.
 
 Nilai cookie, token, kata sandi, dan alamat email asli tidak dicatat. Apabila akun perlu dirujuk, aplikasi mencatat referensi akun yang sudah di-*hash*. Dengan cara ini, log tidak menjadi sumber kebocoran data baru apabila dibaca pihak lain.
 
-Selain membaca log, agent memantau integritas file penting melalui FIM. Cakupan pemantauan ditunjukkan pada Tabel 3.18.
+Selain membaca log, agent memantau integritas file penting melalui FIM. Cakupan pemantauan ditunjukkan pada Tabel 3.17.
 
-Tabel 3.18. Cakupan FIM pada EC2 aplikasi.
+Tabel 3.17. Cakupan FIM pada EC2 aplikasi.
 
 | Lokasi | Alasan dipantau | Contoh penyalahgunaan |
 |---|---|---|
@@ -513,20 +500,20 @@ Tabel 3.18. Cakupan FIM pada EC2 aplikasi.
 | `.env` aplikasi | Menyimpan kunci Midtrans dan kunci rahasia lain | Mengganti kunci Midtrans dengan kunci milik pelaku agar pembayaran pelanggan masuk ke akun pelaku |
 | `docker-compose.aws.yml` dan `Dockerfile` | Menentukan isi kontainer aplikasi saat *deploy* | Menanam perubahan yang ikut ter-*build* pada *deploy* berikutnya |
 
-Folder kode sumber (`src` dan `public`) tidak dipantau karena isinya berubah pada setiap *deploy* yang sah, dan pemantauan folder tersebut sebelumnya menimbulkan alert palsu setiap kali administrator menjalankan `git pull` (Tabel 4.5 nomor 12). Perubahan pada folder tersebut juga tidak langsung mengubah situs, karena aplikasi berjalan dari *image* kontainer yang harus di-*build* ulang terlebih dahulu. FIM dijalankan dalam mode *whodata*, sehingga setiap alert memuat pengguna yang login, pengguna efektif setelah `sudo`, dan nama proses yang mengubah file. Pencatatan isi perubahan (`report_changes`) diaktifkan pada konfigurasi Nginx agar administrator melihat baris yang disisipkan, tetapi tidak diaktifkan pada `.env` agar kunci rahasia tidak ikut tersalin ke alert. Setiap pengelola memakai akun Linux dan kunci SSH masing-masing, karena tanpa akun terpisah pelaku tidak dapat dibedakan dari pengelola lain. Rule FIM hanya terpicu untuk path pada Tabel 3.18, sehingga perubahan pada folder sistem seperti `/etc/apt` saat pembaruan paket tidak mengirim notifikasi. File daftar blokir `/etc/nginx/conf.d/90-saladinshop-blocklist.conf` dikecualikan dari rule tersebut, karena file ini diubah oleh Active Response setiap kali IP diblokir atau dibuka blokirnya.
+Folder kode sumber (`src` dan `public`) tidak dipantau karena isinya berubah pada setiap *deploy* yang sah, dan pemantauan folder tersebut sebelumnya menimbulkan alert palsu setiap kali administrator menjalankan `git pull` (Tabel 4.5 nomor 12). Perubahan pada folder tersebut juga tidak langsung mengubah situs, karena aplikasi berjalan dari *image* kontainer yang harus di-*build* ulang terlebih dahulu. FIM dijalankan dalam mode *whodata*, sehingga setiap alert memuat pengguna yang login, pengguna efektif setelah `sudo`, dan nama proses yang mengubah file. Pencatatan isi perubahan (`report_changes`) diaktifkan pada konfigurasi Nginx agar administrator melihat baris yang disisipkan, tetapi tidak diaktifkan pada `.env` agar kunci rahasia tidak ikut tersalin ke alert. Setiap pengelola memakai akun Linux dan kunci SSH masing-masing, karena tanpa akun terpisah pelaku tidak dapat dibedakan dari pengelola lain. Rule FIM hanya terpicu untuk path pada Tabel 3.17, sehingga perubahan pada folder sistem seperti `/etc/apt` saat pembaruan paket tidak mengirim notifikasi. File daftar blokir `/etc/nginx/conf.d/90-saladinshop-blocklist.conf` dikecualikan dari rule tersebut, karena file ini diubah oleh Active Response setiap kali IP diblokir atau dibuka blokirnya.
 
-#### d. Rancangan aturan deteksi dan respons
+#### c. Rancangan aturan deteksi dan respons
 
-Setiap jenis kejadian yang dicatat aplikasi dipetakan ke rule Wazuh. Rule tunggal terpicu oleh satu kejadian, sedangkan rule korelasi terpicu oleh kejadian berulang dari IP yang sama dalam jendela waktu tertentu. Tabel 3.19 menunjukkan rancangan rule beserta parameternya. Nomor rule dan parameter dicocokkan kembali dengan konfigurasi aktif pada hari pengujian.
+Setiap jenis kejadian yang dicatat aplikasi dipetakan ke rule Wazuh. Rule tunggal terpicu oleh satu kejadian, sedangkan rule korelasi terpicu oleh kejadian berulang dari IP yang sama dalam jendela waktu tertentu. Tabel 3.18 menunjukkan rancangan rule beserta parameternya. Nomor rule dan parameter dicocokkan kembali dengan konfigurasi aktif pada hari pengujian.
 
-Tabel 3.19. Rancangan rule Wazuh.
+Tabel 3.18. Rancangan rule Wazuh.
 
 | Skenario | Kejadian aplikasi | Rule dan parameter | Tindakan |
 |---|---|---|---|
 | S01 | `sql_injection_attempt` | 110100 tunggal (level 12) | Blokir otomatis; Telegram |
-| S02 | Perubahan file penting yang dipantau FIM (mode *whodata*) | 110200 file diubah, 110201 file ditambah, dan 110202 file dihapus (level 12), hanya untuk path pada Tabel 3.18; alert memuat pengguna dan proses | Telegram, tanpa blokir; pemulihan dan pencabutan akses oleh administrator |
-| S03 | `user_login_failed`, `admin_login_failed` | Pelanggan: 110300 tunggal (level 5) dan 110301 korelasi, 5 kegagalan pada akun yang sama dalam 900 detik (level 12). Admin: 110302 tunggal (level 6) dan 110303 korelasi, 5 kegagalan dari IP yang sama dalam 900 detik (level 13) | Blokir otomatis; Telegram |
-| S04 | `credential_stuffing_attempt`, `account_takeover_attempt` | 110400 *credential stuffing* (level 13); 110401 pengambilalihan akun (level 13) | Blokir otomatis; Telegram |
+| S02 | Perubahan file penting yang dipantau FIM (mode *whodata*) | 110200 file diubah, 110201 file ditambah, dan 110202 file dihapus (level 12), hanya untuk path pada Tabel 3.17; alert memuat pengguna dan proses | Telegram, tanpa blokir; pemulihan dan pencabutan akses oleh administrator |
+| S03 | `user_login_failed`, `admin_login_failed`, `user_login_bot_attempt`, `admin_login_bot_attempt` | Melalui browser: 110300 tunggal (level 5) dan 110301 korelasi, 5 kegagalan pada akun yang sama dalam 900 detik (level 8); admin 110302 tunggal (level 6) dan 110303 korelasi, 5 kegagalan dari IP yang sama dalam 900 detik (level 8). Melalui skrip: 110304 dan 110305, login tanpa token Turnstile yang sah (level 6 dan 7), serta 110306 dan 110307 korelasi, 3 kejadian dari IP yang sama dalam 300 detik (level 12 dan 13) | 110301 dan 110303: login dikunci 15 menit, dicatat ke dasbor tanpa Telegram. 110306 dan 110307: blokir otomatis; Telegram |
+| S04 | `credential_stuffing_attempt`, `account_takeover_attempt` | 110400 kegagalan pada lima akun berbeda dari satu IP dalam 15 menit (level 8); 110401 satu akun dicoba dari lima IP berbeda (level 8); varian skrip ditangkap rule 110306 | 110400 dan 110401: login dikunci 15 menit, dicatat ke dasbor tanpa Telegram. Varian skrip: blokir otomatis melalui 110306; Telegram |
 | S05 | `unauthorized_object_access_attempt` | 110500 tunggal (level 8); 110501 korelasi, 3 kejadian dalam 300 detik (level 12) | Blokir otomatis dan Telegram oleh 110501 |
 | S06 | `checkout_abuse`, `bot_order_attempt` | 110600 dan 110602 tunggal (level 6); 110601 korelasi 3 dalam 600 detik (level 10); 110603 korelasi 3 dalam 300 detik (level 10) | Blokir otomatis dan Telegram oleh 110603; 110600–110602 dicatat |
 | S07 | `voucher_abuse_attempt`, `checkout_tampering_attempt` | 110700 voucher ditolak (level 5); 110701 pemakaian ulang (level 8); 110702 manipulasi harga (level 10) | 110700 dan 110701 dicatat tanpa Telegram; blokir otomatis dan Telegram oleh 110702 |
@@ -536,36 +523,36 @@ Tabel 3.19. Rancangan rule Wazuh.
 | Lintas skenario | Pembatasan perangkat dan akun | 111100 dan 111101 (level 10); 111103 (level 8); 111102 perangkat terblokir kembali dari IP baru (level 12) | Blokir otomatis dan Telegram oleh 111102; 111100, 111101, dan 111103 dicatat |
 | — | Hasil tindakan agent | 120000 (level 12) | Sinkronisasi ke dasbor |
 
-Tindakan setelah rule terpicu diatur pada konfigurasi Wazuh Manager dengan parameter yang ditunjukkan pada Tabel 3.20.
+Tindakan setelah rule terpicu diatur pada konfigurasi Wazuh Manager dengan parameter yang ditunjukkan pada Tabel 3.19.
 
-Tabel 3.20. Parameter respons pada Wazuh Manager.
+Tabel 3.19. Parameter respons pada Wazuh Manager.
 
 | Blok konfigurasi | Parameter | Nilai | Arti |
 |---|---|---|---|
 | `<command>` | `name` dan `executable` | saladinshop-ip-control, `saladinshop-ip-control.py` | Skrip blokir yang dijalankan agent |
 | `<command>` | `timeout_allowed` | yes | Skrip dapat dipanggil ulang untuk membuka blokir |
 | `<active-response>` | `location` | local | Skrip dijalankan oleh agent yang mengirim kejadian, yaitu agent EC2 aplikasi |
-| `<active-response>` | `rules_id` | 110100, 110301, 110303, 110400, 110401, 110501, 110603, 110702, 110800, 110900, 110901, 111003, 111102 | Rule yang memicu blokir otomatis (tingkat "blokir" pada Tabel 3.8) |
+| `<active-response>` | `rules_id` | 110100, 110306, 110307, 110501, 110603, 110702, 110800, 110900, 110901, 111003, 111102 | Rule yang memicu blokir otomatis (tingkat "blokir" pada Tabel 3.7) |
 | `<active-response>` | `timeout` | 1800 | Blokir dibuka otomatis setelah 30 menit |
 | `<integration>` | `name` | custom-n8n | Skrip integrasi yang mengirim alert ke n8n |
 | `<integration>` | `hook_url` | Alamat *webhook* wazuh-alert pada n8n melalui nama host Tailscale | Tujuan pengiriman alert (disamarkan pada naskah) |
 | `<integration>` | `api_key` | Token rahasia | Dikirim pada header `X-Wazuh-Token` dan dicocokkan *Header Auth* n8n |
 | `<integration>` | `alert_format` | json | Alert dikirim utuh dalam format JSON |
 | `<integration>` | `timeout`, `retries` | 10 detik, 3 kali | Pengiriman dicoba ulang apabila n8n tidak menjawab |
-| `<integration>` | `rule_id` | Rule yang memicu blokir, rule S02, serta 120000 | Rule yang diteruskan ke n8n; 120000 diteruskan ke dasbor, sisanya ke Telegram |
+| `<integration>` | `rule_id` | Rule yang memicu blokir, rule S02, rule pembatasan login 110301, 110303, 110400, dan 110401, serta 120000 | Rule yang diteruskan ke n8n; 120000 diteruskan ke dasbor sebagai hasil tindakan, rule dengan level di bawah 10 hanya dicatat ke dasbor, dan sisanya dikirim ke Telegram lalu dicatat |
 
-Rule yang dapat dipicu pelanggan biasa, yaitu 110600–110602, 110700, 110701, rule S10 111000–111002, rule tunggal 110300, 110302, dan 110500, serta rule pembatasan perangkat dan akun 111100, 111101, dan 111103 sengaja tidak dimasukkan ke `<integration>` maupun `<active-response>`. Rule tersebut tetap tercatat dan dapat dilihat pada Wazuh Dashboard. Rule S02 juga tidak dimasukkan ke `<active-response>` karena pelakunya berada di dalam server. Sebaliknya, rule 110603, 110702, 110900, 110901, dan 111003 dimasukkan karena kejadiannya hanya muncul apabila pengirim sengaja membuat permintaan dengan alat peretasan: browser yang sah selalu membawa token Turnstile, tampilan toko tidak pernah mengirim kolom harga atau diskon, pemberitahuan pembayaran hanya dikirim Midtrans, dan tautan reset yang sah selalu berisi token yang diterbitkan server.
+Rule yang dapat dipicu pelanggan biasa, yaitu 110600–110602, 110700, 110701, rule S10 111000–111002, rule tunggal 110300, 110302, 110304, 110305, dan 110500, serta rule pembatasan perangkat dan akun 111100, 111101, dan 111103 sengaja tidak dimasukkan ke `<integration>` maupun `<active-response>`. Rule tersebut tetap tercatat dan dapat dilihat pada Wazuh Dashboard. Rule pembatasan login 110301, 110303, 110400, dan 110401 dimasukkan ke `<integration>` dengan level 8, sehingga n8n hanya mencatatnya ke dasbor tanpa Telegram, tetapi tidak dimasukkan ke `<active-response>`. Rule S02 juga tidak dimasukkan ke `<active-response>` karena pelakunya berada di dalam server. Sebaliknya, rule 110306, 110307, 110603, 110702, 110900, 110901, dan 111003 dimasukkan karena kejadiannya hanya muncul apabila pengirim sengaja membuat permintaan dengan alat peretasan: browser yang sah selalu membawa token Turnstile pada login dan *checkout*, tampilan toko tidak pernah mengirim kolom harga atau diskon, pemberitahuan pembayaran hanya dikirim Midtrans, dan tautan reset yang sah selalu berisi token yang diterbitkan server.
 
-Alur lengkap sejak serangan dikirim sampai blokir berakhir ditunjukkan pada Tabel 3.21. Alur ini berlaku untuk seluruh rule yang tercantum pada `<rules_id>`.
+Alur lengkap sejak serangan dikirim sampai blokir berakhir ditunjukkan pada Tabel 3.20. Alur ini berlaku untuk seluruh rule yang tercantum pada `<rules_id>`.
 
-Tabel 3.21. Alur respons otomatis.
+Tabel 3.20. Alur respons otomatis.
 
 | No | Tahap | Komponen | Keterangan |
 |---|---|---|---|
-| 1 | Serangan diterima | Nginx, aplikasi Next.js | Permintaan diteruskan Nginx ke aplikasi. Aplikasi menolaknya (400, 403, 404, atau 429) dan, untuk S01, S03, S04, S05, dan S08, membatasi perangkat atau akun pelaku |
-| 2 | Kejadian dicatat | Aplikasi | Satu baris JSON ditulis ke `security_events.log` dengan kolom pada Tabel 3.17 |
+| 1 | Serangan diterima | Nginx, aplikasi Next.js | Permintaan diteruskan Nginx ke aplikasi. Aplikasi menolaknya (400, 403, 404, atau 429) dan, untuk S01, S05, dan S08, membatasi perangkat atau akun pelaku |
+| 2 | Kejadian dicatat | Aplikasi | Satu baris JSON ditulis ke `security_events.log` dengan kolom pada Tabel 3.16 |
 | 3 | Log dikirim | Wazuh Agent | Agent membaca baris baru dan mengirimkannya ke manager melalui TCP 1514 |
-| 4 | Rule dicocokkan | Wazuh Manager | Kejadian dicocokkan dengan rule pada Tabel 3.19. Rule korelasi menunggu sampai ambang jumlah kejadian dalam jendela waktunya terpenuhi |
+| 4 | Rule dicocokkan | Wazuh Manager | Kejadian dicocokkan dengan rule pada Tabel 3.18. Rule korelasi menunggu sampai ambang jumlah kejadian dalam jendela waktunya terpenuhi |
 | 5 | Perintah blokir | Wazuh Manager | Apabila nomor rule tercantum pada `<rules_id>`, manager memerintahkan agent menjalankan `saladinshop-ip-control.py` dengan aksi tambah dan IP penyerang |
 | 6 | IP diperiksa | Skrip pada EC2 aplikasi | Skrip menolak memblokir IP privat, jaringan yang dilindungi, dan IP pada daftar pengecualian `/etc/nginx/saladinshop-allowlist.txt`, yang berisi antara lain IP notifikasi Midtrans dan IP publik EC2 aplikasi |
 | 7 | Blokir ditegakkan | Skrip, Nginx | Skrip menulis `deny IP;` ke `/etc/nginx/conf.d/90-saladinshop-blocklist.conf`, menguji konfigurasi dengan `nginx -t`, memuat ulang Nginx, lalu mencatat hasilnya ke `saladinshop-active-response.log` |
@@ -574,55 +561,76 @@ Tabel 3.21. Alur respons otomatis.
 | 10 | Dasbor diperbarui | Agent, Wazuh Manager, n8n | Baris hasil tindakan memicu rule 120000, lalu workflow 1 mengirimnya ke halaman IP Response |
 | 11 | Blokir berakhir | Wazuh Manager, skrip, Nginx | Setelah 1800 detik, manager memanggil skrip dengan aksi hapus. Baris `deny` dihapus, Nginx dimuat ulang, dan status *unblocked* kembali ke dasbor melalui rule 120000 |
 
-Daftar pengecualian dan konfigurasi Nginx berada di `/etc/nginx` yang dipantau FIM (Tabel 3.18). Dengan demikian, perubahan daftar pengecualian, misalnya orang dalam yang menambahkan IP penyerang agar tidak pernah diblokir, ikut terdeteksi sebagai S02. Hanya berkas daftar blokir yang dikecualikan dari rule FIM, karena berkas itu ditulis oleh skrip setiap kali IP diblokir.
+Daftar pengecualian dan konfigurasi Nginx berada di `/etc/nginx` yang dipantau FIM (Tabel 3.17). Dengan demikian, perubahan daftar pengecualian, misalnya orang dalam yang menambahkan IP penyerang agar tidak pernah diblokir, ikut terdeteksi sebagai S02. Hanya berkas daftar blokir yang dikecualikan dari rule FIM, karena berkas itu ditulis oleh skrip setiap kali IP diblokir.
 
-#### e. Rancangan alur kerja n8n
+#### d. Rancangan alur kerja n8n
 
-Alur kerja pertama ditunjukkan pada Gambar 3.4. Alur ini menerima alert dari Wazuh dan memilih tujuan berdasarkan nomor rule.
+Alur kerja pertama ditunjukkan pada Gambar 3.3. Alur ini menerima alert dari Wazuh dan memilih tujuan berdasarkan nomor rule.
 
 ![Alur notifikasi dan sinkronisasi](workflow-1-alert-dan-hasil.png)
 
-Gambar 3.4. Alur kerja penerima alert dan hasil tindakan.
+Gambar 3.3. Alur kerja penerima alert dan hasil tindakan.
 
-Node *Webhook* menerima alert dan memeriksa token pengirim. Node *Edit Fields* merapikan kolom yang dibutuhkan. Node *Switch* memilih cabang berdasarkan nomor rule. Untuk rule skenario, cabang *Send to Telegram* mengirim pesan kepada administrator. Untuk rule 120000, cabang *Sync IP Response to Dashboard* mengirim hasil tindakan agent ke API aplikasi, sehingga dasbor dapat membedakan perintah yang masih menunggu dari blokir yang sudah berlaku. Setelah pesan Telegram dikirim, node *Record Alert to Dashboard* mencatat alert tersebut ke aplikasi beserta waktu alert dan status pengiriman Telegram, yang kemudian dipakai oleh laporan efektivitas.
+Node *Webhook* menerima alert dan memeriksa token pengirim. Node *Edit Fields* merapikan kolom yang dibutuhkan. Node *Switch* memilih cabang berdasarkan nomor rule dan level alert. Untuk rule 120000, cabang *Sync IP Response to Dashboard* mengirim hasil tindakan agent ke API aplikasi, sehingga dasbor dapat membedakan perintah yang masih menunggu dari blokir yang sudah berlaku. Untuk alert dengan level di bawah 10, yaitu pembatasan login S03 dan S04, cabang *Record Alert (tanpa Telegram)* hanya mencatat alert ke aplikasi. Untuk alert lainnya, cabang *Send to Telegram* mengirim pesan kepada administrator, lalu node *Record Alert to Dashboard* mencatat alert tersebut ke aplikasi beserta waktu alert dan status pengiriman Telegram. Catatan alert dari kedua cabang dipakai oleh laporan efektivitas.
 
-Alur kerja kedua ditunjukkan pada Gambar 3.5. Alur ini menjalankan perintah blokir dan buka blokir yang diminta administrator dari dasbor.
+Alur kerja kedua ditunjukkan pada Gambar 3.4. Alur ini menjalankan perintah blokir dan buka blokir yang diminta administrator dari dasbor.
 
 ![Alur pengendalian IP manual](workflow-2-kontrol-manual.png)
 
-Gambar 3.5. Alur kerja pengendalian IP manual.
+Gambar 3.4. Alur kerja pengendalian IP manual.
 
 Aplikasi memeriksa sesi administrator, lalu mengirim permintaan ke *webhook* n8n. n8n meminta token sesi dari Wazuh API, kemudian mengirim perintah Active Response ke agent tujuan. Agent menjalankan skrip blokir, dan hasilnya kembali ke dasbor melalui cabang rule 120000 pada alur kerja pertama.
 
-#### f. Rancangan antarmuka administrator
+#### e. Rancangan antarmuka administrator
 
-Dasbor administrator terdiri atas lima halaman. Halaman Security Events menampilkan kejadian keamanan beserta nomor rule yang dipetakan. Halaman IP Response menampilkan daftar IP yang sedang diblokir, mode dan masa berlakunya, serta riwayat tindakan. Halaman Device & Akun Ban menampilkan perangkat dan akun yang sedang dibatasi. Halaman Audit Logs menampilkan tindakan administrator. Halaman Laporan Efektivitas menampilkan hasil pengujian per skenario. Rancangan halaman IP Response ditunjukkan pada Gambar 3.6 dan rancangan laporan efektivitas pada Gambar 3.7.
+Dasbor administrator memiliki empat halaman utama untuk pemantauan dan respons, yang rancangannya ditunjukkan pada Gambar 3.5 sampai Gambar 3.8. Selain itu terdapat dua halaman pendukung, yaitu Audit Logs yang mencatat setiap tindakan administrator beserta waktu dan alamat IP-nya, dan Keamanan Akun untuk mengganti kata sandi administrator. Kedua halaman pendukung tidak digambarkan karena hanya berisi satu tabel dan satu formulir. Halaman pengelolaan produk, pesanan, dan pembayaran merupakan fitur toko dan berada di luar lingkup rancangan keamanan.
+
+Halaman Security Events menampilkan kejadian keamanan dari aplikasi beserta nomor rule Wazuh yang dipetakan, sehingga administrator dapat mencocokkan kejadian dengan alert tanpa membuka Wazuh Dashboard. Kejadian dapat dicari berdasarkan IP, *endpoint*, atau *payload* dan disaring menurut tingkat keparahan. Rancangannya ditunjukkan pada Gambar 3.5.
+
+![Wireframe Security Events](wireframe-security-events.png)
+
+Gambar 3.5. Rancangan antarmuka Security Events.
+
+Halaman IP Response menampilkan daftar IP yang sedang diblokir beserta mode, masa berlaku, dan sumber tindakannya, formulir blokir manual, serta riwayat tindakan. Rancangannya ditunjukkan pada Gambar 3.6.
 
 ![Wireframe IP Response](wireframe-ip-response.png)
 
 Gambar 3.6. Rancangan antarmuka IP Response.
 
+Halaman Device & Akun Ban menampilkan perangkat dan akun yang sedang dibatasi, pemicu pembatasan, IP awal, IP terakhir yang ditolak, dan sisa waktu, beserta tombol untuk membuka pembatasan dan riwayatnya. Kolom IP terakhir yang ditolak memberi tanda apabila perangkat kembali dari IP berbeda, yang menunjukkan kemungkinan pemakaian VPN. Rancangannya ditunjukkan pada Gambar 3.7.
+
+![Wireframe Device & Akun Ban](wireframe-device-ban.png)
+
+Gambar 3.7. Rancangan antarmuka Device & Akun Ban.
+
+Rancangan halaman Laporan Efektivitas ditunjukkan pada Gambar 3.8.
+
 ![Wireframe laporan efektivitas](wireframe-laporan-efektivitas.png)
 
-Gambar 3.7. Rancangan antarmuka laporan efektivitas.
+Gambar 3.8. Rancangan antarmuka laporan efektivitas.
 
-Pada laporan efektivitas, administrator mencatat setiap percobaan dengan memilih skenario, jenis percobaan (serangan atau kontrol normal), dan IP penguji, lalu menekan tombol *Mulai* sebelum percobaan dan *Selesai* sesudahnya. Sistem mencocokkan alert Wazuh, hasil pengiriman Telegram, dan riwayat blokir di antara kedua waktu tersebut, kemudian menghitung metrik pada Tabel 3.25 secara otomatis. Halaman ini memuat kartu ringkasan metrik, rekap per skenario, dan riwayat percobaan beserta klasifikasinya. Setiap persentase ditampilkan bersama pembilang dan penyebutnya agar dapat dihitung ulang, dan data percobaan dapat diekspor ke CSV.
+Pada laporan efektivitas, administrator mencatat setiap percobaan dengan memilih skenario, jenis percobaan (serangan atau kontrol normal), dan IP penguji, lalu menekan tombol *Mulai* sebelum percobaan dan *Selesai* sesudahnya. Sistem mencocokkan alert Wazuh, hasil pengiriman Telegram, dan riwayat blokir di antara kedua waktu tersebut, kemudian menghitung metrik pada Tabel 3.24 secara otomatis. Halaman ini memuat kartu ringkasan metrik, rekap per skenario, dan riwayat percobaan beserta klasifikasinya. Setiap persentase ditampilkan bersama pembilang dan penyebutnya agar dapat dihitung ulang, dan data percobaan dapat diekspor ke CSV.
 
-#### g. Pemetaan pada lapisan OSI
+#### f. Pemetaan lapisan OSI utama
 
-Tabel 3.22 memetakan pertahanan dan pengujian pada tujuh lapisan OSI.
+Pemetaan OSI pada penelitian ini hanya mencakup lapisan utama, yaitu lapisan tempat serangan terjadi dan lapisan tempat respons diterapkan. Seluruh serangan menyasar lapisan 7 (aplikasi) karena serangan dikirim sebagai isi permintaan HTTP, seperti kata kunci pencarian, form login, data *checkout*, kode pesanan, atau token reset, dan isi tersebut baru dapat dinilai setelah sampai di aplikasi. Respons blokir bekerja pada lapisan 3 (jaringan) karena yang ditahan adalah alamat IP sumber. Penolakan dilakukan oleh Nginx sebelum isi permintaan diproses aplikasi, tetapi dasar keputusannya adalah alamat IP. Lapisan 4 sampai 6 hanya berperan sebagai pendukung, seperti port pada *Security Group*, TLS, dan cookie sesi, sedangkan lapisan 1 dan 2 dikelola AWS, sehingga keduanya tidak dipetakan per skenario. Tabel 3.21 merinci lapisan utama setiap skenario.
 
-Tabel 3.22. Pemetaan pertahanan pada lapisan OSI.
+Tabel 3.21. Lapisan OSI utama pada setiap skenario.
 
-| Lapisan | Yang diamankan | Komponen dan parameter | Skenario |
+| Skenario | Lapisan utama | Alasan | Parameter utama |
 |---|---|---|---|
-| 7 Aplikasi | Masukan, logika bisnis, dan autentikasi | Validasi dan deteksi pola di Next.js, pemeriksaan pemilik pesanan, Turnstile, pembatas laju, rule Wazuh, n8n, Telegram | S01–S10 |
-| 6 Presentasi | Pengodean dan tanda tangan data | TLS; *decode* URL sampai tiga putaran sebelum deteksi; HMAC-SHA256 pada cookie perangkat; SHA-512 pada *webhook* Midtrans | S01, S08, S09, varian VPN |
-| 5 Sesi | Sesi login dan pencabutannya | JWT HS256 dalam cookie `HttpOnly`, berlaku 7 hari; pembatasan akun mencabut sesi | S03, S04, S05, S10 |
-| 4 Transport | Port yang terbuka | Security Group: 443/80 publik; 5432 hanya dari aplikasi; 1514/1515 antar-EC2 | Pemeriksaan konfigurasi |
-| 3 Jaringan | Alamat IP dan isolasi jaringan | `deny` Nginx melalui Active Response (1800 detik); VPC; Tailscale; IP privat dikecualikan dari blokir | S01, S03–S10, varian VPN |
-| 2 Data link | — | Dikelola AWS | Di luar cakupan |
-| 1 Fisik | — | Pusat data AWS | Di luar cakupan |
+| S01 SQL injection | 7 dan 3 | Perintah SQL diselipkan pada kata kunci pencarian sehingga serangan berada di isi permintaan; setelah terdeteksi, IP penyerang diblokir | URL di-*decode* sampai tiga putaran, pola SQL ditolak 400; rule 110100 level 12; blokir 1800 detik |
+| S02 *Web defacement* | 7 | Yang diubah adalah file aplikasi web, yaitu konfigurasi Nginx dan `.env`; pelaku memiliki akses sah sehingga tidak ada IP yang diblokir | FIM *whodata* pada `/etc/nginx`, `.env`, file *compose*, dan Dockerfile; rule 110200–110202 level 12 |
+| S03 *Brute force* | 7 (V1); 7 dan 3 (V2) | Tebakan kata sandi dikirim melalui form login; login dari skrip tidak membawa token Turnstile sehingga IP-nya diblokir | V1: 5 kegagalan dalam 900 detik, login dikunci 15 menit, rule 110301/110303 level 8. V2: 3 login tanpa token dalam 300 detik, rule 110306/110307 level 12/13, blokir 1800 detik |
+| S04 *Credential stuffing* | 7 (V1); 7 dan 3 (V2) | Daftar kredensial dicoba pada banyak akun melalui form login; jumlah akun berbeda per IP hanya terlihat di aplikasi | V1: 5 akun berbeda dari satu IP dalam 900 detik, login dari IP itu dikunci 15 menit, rule 110400 level 8. V2: rule 110306, blokir 1800 detik |
+| S05 BOLA | 7 dan 3 | Penyerang mengganti kode pesanan pada URL; kepemilikan pesanan hanya dapat diperiksa aplikasi; percobaan berulang diblokir | Pesanan milik akun lain dijawab 404; rule 110501 level 12 setelah 3 kejadian dalam 300 detik; blokir 1800 detik |
+| S06 *Checkout abuse* | 7 dan 3 | Pembeda bot dan pembeli adalah token Turnstile pada isi permintaan; pola berulang dari satu IP diblokir | Rule 110603 level 10 setelah 3 *checkout* tanpa token dalam 300 detik; maksimal 3 pesanan belum dibayar per akun dan 5 per IP; blokir 1800 detik |
+| S07 *Voucher abuse* | 7 dan 3 | Kolom diskon atau harga ditambahkan pada isi permintaan; tampilan toko tidak pernah mengirim kolom tersebut sehingga permintaan itu disengaja | Harga dihitung ulang di server; rule 110702 level 10; blokir 1800 detik |
+| S08 XSS | 7 dan 3 | Kode skrip diselipkan pada kolom pencarian agar dijalankan di browser pengunjung; setelah terdeteksi, IP diblokir | URL di-*decode* sampai tiga putaran, pola skrip ditolak 400; rule 110800 level 10; blokir 1800 detik |
+| S09 Manipulasi *webhook* | 7 dan 3 | Tanda tangan dan nominal pemberitahuan pembayaran hanya dapat dicocokkan aplikasi dengan data pesanan; pelanggan tidak pernah mengirim *webhook* | Tanda tangan SHA-512 salah ditolak 403 (110900, level 12), nominal berbeda ditolak 400 (110901, level 13); blokir 1800 detik; IP Midtrans dikecualikan |
+| S10 *Reset password abuse* | 7 dan 3 | Token palsu dimasukkan pada tautan reset; token hanya dapat dicocokkan aplikasi dengan token yang pernah diterbitkan | Token 256 bit, berlaku 1 jam, sekali pakai; rule 111003 level 12 setelah 3 token palsu dalam 900 detik; blokir 1800 detik |
+
+Parameter pada Tabel 3.21 dibaca sebagai berikut. *Level* adalah tingkat bahaya rule Wazuh dengan skala 0–15; alert yang diteruskan ke n8n dikirim ke Telegram bila levelnya 10 ke atas, sedangkan yang di bawah 10 hanya dicatat. Pasangan *frequency* dan *timeframe* berarti rule baru aktif bila kejadian yang sama terulang sejumlah tertentu dalam rentang detik tertentu dari IP yang sama, misalnya 3 kejadian dalam 300 detik. Nilai 1800 detik adalah lama blokir IP oleh *Active Response*, yaitu 30 menit, sedangkan 900 detik adalah jendela penghitungan selama 15 menit. *Decode* sampai tiga putaran dilakukan agar pola serangan yang disamarkan dengan pengodean URL, misalnya `%27` untuk tanda kutip, tetap dikenali.
 
 ### 3.2.5 Implementasi Metode dan Rancangan Pengujian
 
@@ -632,16 +640,16 @@ Implementasi dilakukan dengan urutan sebagai berikut: (1) menyiapkan EC2 aplikas
 
 #### b. Skenario pengujian
 
-Tabel 3.23 merinci sepuluh skenario pengujian beserta pencegahan, deteksi, dan respons yang diharapkan.
+Tabel 3.22 merinci sepuluh skenario pengujian beserta pencegahan, deteksi, dan respons yang diharapkan.
 
-Tabel 3.23. Skenario pengujian.
+Tabel 3.22. Skenario pengujian.
 
 | Skenario | Cara uji | Pencegahan | Deteksi dan respons |
 |---|---|---|---|
 | S01 SQL injection | Pola SQL pada kolom pencarian produk | Deteksi pola setelah URL di-*decode*, lalu ditolak 400; *query* terparameter melalui Prisma | Rule 110100; blokir IP 30 menit oleh Nginx dan perangkat 30 menit oleh *middleware* |
 | S02 *Web defacement* oleh orang dalam | Akun pengelola kedua (V1) mengubah konfigurasi Nginx sehingga halaman utama menampilkan promosi judi online; (V2) mengganti kunci Midtrans pada `.env` dengan kunci milik pelaku | Akun Linux dan kunci SSH terpisah untuk setiap pengelola; izin file `.env` terbatas | FIM 110200 dengan *whodata*; Telegram memuat file, pengguna, dan proses; pemulihan file dan pencabutan akses oleh administrator; tanpa blokir IP |
-| S03 *Brute force* | Lima login gagal pada satu akun dalam 15 menit | Pembatas login (pelanggan 30 per 15 menit; admin 5 per 15 menit dan Nginx 5 per menit); Turnstile | Rule 110301 (pelanggan) dan 110303 (admin); blokir IP dan perangkat 30 menit; akun korban tidak dibatasi |
-| S04 *Credential stuffing* | Login ke lima akun berbeda dari satu IP dalam 15 menit | Login berikutnya dari IP itu ditolak 429 walaupun kata sandi benar | Rule 110400; blokir IP dan perangkat 30 menit |
+| S03 *Brute force* | V1: lima login gagal pada satu akun dalam 15 menit melalui browser. V2: login berulang dengan skrip dari terminal Kali Linux | Login dikunci 15 menit setelah lima kegagalan (pelanggan per akun dan IP, admin per IP); Nginx 5 permintaan per menit; Turnstile | V1: rule 110301 (pelanggan) atau 110303 (admin), dicatat ke dasbor tanpa Telegram dan tanpa blokir. V2: rule 110306 atau 110307, blokir IP 30 menit dan Telegram |
+| S04 *Credential stuffing* | V1: login ke lima akun berbeda dari satu IP dalam 15 menit melalui browser. V2: daftar kredensial dicoba dengan skrip dari terminal | Login dari IP tersebut ditolak 429 selama 15 menit walaupun kata sandi benar; Turnstile | V1: rule 110400, dicatat ke dasbor tanpa Telegram dan tanpa blokir. V2: rule 110306, blokir IP 30 menit dan Telegram |
 | S05 BOLA | Akun B membuka, memeriksa, membatalkan, dan memverifikasi pesanan milik akun A | Setiap *query* pesanan mensyaratkan pemilik sama dengan akun yang login; akun lain menerima 404 | Rule 110500 dan 110501; blokir IP 30 menit; perangkat dan akun dibatasi setelah 3 kejadian dalam 10 menit |
 | S06 *Checkout abuse* (pesanan oleh bot) | Skrip mengirim permintaan *checkout* berulang tanpa token Turnstile yang sah | Turnstile wajib pada *checkout*; maksimal 3 pesanan belum dibayar per akun dan 5 per IP; pembatas laju Nginx | Rule 110602 setiap kejadian; 110603 setelah 3 kejadian dalam 5 menit; blokir IP 30 menit dan Telegram |
 | S07 *Voucher abuse* (manipulasi diskon) | Menambahkan kolom diskon atau total harga pada permintaan *checkout*, misalnya diskon 100% | Diskon dihitung ulang di server; permintaan yang membawa kolom harga ditolak | Rule 110702; blokir IP 30 menit dan Telegram |
@@ -653,9 +661,9 @@ Skenario S02 mempertahankan *web defacement* sesuai proposal. Karena perubahan f
 
 #### c. Lingkungan dan alat uji
 
-Agar pengujian dapat diulang oleh peneliti lain, lingkungan dan alat uji dicatat pada Tabel 3.24.
+Agar pengujian dapat diulang oleh peneliti lain, lingkungan dan alat uji dicatat pada Tabel 3.23.
 
-Tabel 3.24. Lingkungan dan alat uji.
+Tabel 3.23. Lingkungan dan alat uji.
 
 | Kategori | Rincian |
 |---|---|
@@ -689,9 +697,9 @@ Pengujian hanya dilakukan terhadap sistem milik peneliti, menggunakan akun dan d
 
 ### 3.2.6 Evaluasi Hasil dan Metrik
 
-Label serangan atau normal ditetapkan sebelum percobaan dijalankan. Percobaan serangan yang menghasilkan alert sesuai rule sasaran dihitung sebagai TP, sedangkan yang tidak menghasilkan alert dalam batas waktu pengamatan dihitung sebagai FN. Kontrol normal yang menghasilkan alert dihitung sebagai FP, sedangkan yang tidak menghasilkan alert dihitung sebagai TN. Apabila pencatatan gagal, percobaan ditandai sebagai data hilang dan dilaporkan terpisah, bukan dihitung sebagai TN. Metrik yang digunakan ditunjukkan pada Tabel 3.25.
+Label serangan atau normal ditetapkan sebelum percobaan dijalankan. Percobaan serangan yang menghasilkan alert sesuai rule sasaran dihitung sebagai TP, sedangkan yang tidak menghasilkan alert dalam batas waktu pengamatan dihitung sebagai FN. Kontrol normal yang menghasilkan alert dihitung sebagai FP, sedangkan yang tidak menghasilkan alert dihitung sebagai TN. Apabila pencatatan gagal, percobaan ditandai sebagai data hilang dan dilaporkan terpisah, bukan dihitung sebagai TN. Metrik yang digunakan ditunjukkan pada Tabel 3.24.
 
-Tabel 3.25. Metrik evaluasi.
+Tabel 3.24. Metrik evaluasi.
 
 | No | Metrik | Rumus | Arti |
 |---|---|---|---|
@@ -710,19 +718,17 @@ Setiap persentase dilaporkan bersama pembilang dan penyebutnya, dan setiap rata-
 
 ## 3.3 Jadwal Penelitian
 
-[isi: ganti Bulan 1–3 dengan bulan sebenarnya. Sumber daya AWS dibuat pada 20 September 2026.]
+Tabel 3.25. Jadwal penelitian tahun 2026.
 
-Tabel 3.26. Jadwal penelitian.
-
-| No | Kegiatan | Bulan 1 | Bulan 2 | Bulan 3 |
-|---|---|---|---|---|
-| 1 | Identifikasi masalah dan studi literatur | ✓ | | |
-| 2 | Analisis kebutuhan, model ancaman, dan skenario uji | ✓ | | |
-| 3 | Rancangan dasbor dan instrumen pengukuran | ✓ | ✓ | |
-| 4 | Implementasi aplikasi, AWS, Wazuh, dan n8n | | ✓ | |
-| 5 | Pemeriksaan kesiapan dan uji coba | | ✓ | ✓ |
-| 6 | Pengujian dan pengumpulan data | | | ✓ |
-| 7 | Perhitungan metrik, pembahasan, dan penulisan laporan | | | ✓ |
+| No | Kegiatan | Agustus | September | Oktober | November | Desember |
+|---|---|---|---|---|---|---|
+| 1 | Identifikasi masalah dan studi literatur | ✓ | | | | |
+| 2 | Analisis kebutuhan, model ancaman, dan skenario uji | | ✓ | | | |
+| 3 | Rancangan dasbor dan instrumen pengukuran | | ✓ | | | |
+| 4 | Implementasi aplikasi, AWS, Wazuh, dan n8n | | ✓ | ✓ | | |
+| 5 | Pemeriksaan kesiapan dan uji coba | | | ✓ | ✓ | |
+| 6 | Pengujian dan pengumpulan data | | | | | ✓ |
+| 7 | Perhitungan metrik, pembahasan, dan penulisan laporan | | | | | ✓ |
 
 # BAB IV. HASIL DAN PEMBAHASAN
 
@@ -730,7 +736,7 @@ Bab ini menyajikan hasil setiap tahap penelitian sesuai urutan pada Gambar 3.1, 
 
 ## 4.1 Hasil Implementasi Lingkungan AWS
 
-Lingkungan penelitian dibangun sesuai rancangan pada Tabel 3.13. Seluruh sumber daya AWS, yaitu VPC, subnet, Security Group, kedua EC2, dan RDS, dibuat dan dikonfigurasi pada 20 September 2026. Konfigurasi yang benar-benar dipakai pada saat pengujian ditunjukkan pada Tabel 4.1.
+Lingkungan penelitian dibangun sesuai rancangan pada Tabel 3.10. Seluruh sumber daya AWS, yaitu VPC, subnet, Security Group, kedua EC2, dan RDS, dibuat dan dikonfigurasi pada 20 September 2026. Konfigurasi yang benar-benar dipakai pada saat pengujian ditunjukkan pada Tabel 4.1.
 
 Tabel 4.1. Konfigurasi aktual sumber daya AWS.
 
@@ -945,7 +951,7 @@ Tabel 4.3. Hasil pemeriksaan Security Group.
 | rds-sg | Masuk | 5432 | app-sg | Ya |
 | rds-sg | Keluar | — | Tidak ada aturan | Ya |
 
-Seluruh aturan sesuai dengan rancangan pada Tabel 3.14. Pada pemeriksaan sebelumnya, app-sg masih memiliki aturan masuk port 3000 dari IP administrator yang tersisa dari tahap pengembangan. Aturan tersebut tidak membuka akses ke aplikasi karena Next.js hanya mendengarkan alamat 127.0.0.1, tetapi tetap dihapus pada 29 November 2026 agar sesuai dengan prinsip hak akses minimum.
+Seluruh aturan sesuai dengan rancangan pada Tabel 3.12. Pada pemeriksaan sebelumnya, app-sg masih memiliki aturan masuk port 3000 dari IP administrator yang tersisa dari tahap pengembangan. Aturan tersebut tidak membuka akses ke aplikasi karena Next.js hanya mendengarkan alamat 127.0.0.1, tetapi tetap dihapus pada 29 November 2026 agar sesuai dengan prinsip hak akses minimum.
 
 ### 4.1.6 Koneksi Aplikasi ke Basis Data
 
@@ -985,7 +991,7 @@ File log yang dibaca Wazuh Agent didaftarkan melalui blok `<localfile>` pada `/v
 
 Gambar 4.25. Sumber log yang dibaca Wazuh Agent.
 
-Panel (a) menunjukkan dua blok `<localfile>` berformat JSON sesuai rancangan pada Tabel 3.16. Blok pertama membaca `security_events.log` yang berisi kejadian keamanan dari aplikasi, sedangkan blok kedua membaca `saladinshop-active-response.log` yang berisi hasil tindakan blokir dan buka blokir dan kemudian dikenali sebagai rule 120000. Nilai `<log_format>json</log_format>` membuat Wazuh langsung memecah setiap baris menjadi kolom, sehingga rule dapat memeriksa kolom tertentu seperti `event_type`. Kedua blok juga diberi label `@source` untuk membedakan asal log. Panel (b) menunjukkan bahwa *logcollector* pada agent sedang membaca `saladinshop-active-response.log` serta log Nginx `/var/log/nginx/access.log` dan `error.log`. Pesan untuk `security_events.log` terbit lebih awal saat agent dijalankan, sehingga tidak tampil pada lima baris terakhir. [isi: tambahkan baris *Analyzing file* untuk `security_events.log` apabila diperlukan, misalnya dengan `sudo grep 'Analyzing file' /var/ossec/logs/ossec.log | grep security_events | tail -n 1`.]
+Panel (a) menunjukkan dua blok `<localfile>` berformat JSON sesuai rancangan pada Tabel 3.15. Blok pertama membaca `security_events.log` yang berisi kejadian keamanan dari aplikasi, sedangkan blok kedua membaca `saladinshop-active-response.log` yang berisi hasil tindakan blokir dan buka blokir dan kemudian dikenali sebagai rule 120000. Nilai `<log_format>json</log_format>` membuat Wazuh langsung memecah setiap baris menjadi kolom, sehingga rule dapat memeriksa kolom tertentu seperti `event_type`. Kedua blok juga diberi label `@source` untuk membedakan asal log. Panel (b) menunjukkan bahwa *logcollector* pada agent sedang membaca `saladinshop-active-response.log` serta log Nginx `/var/log/nginx/access.log` dan `error.log`. Pesan untuk `security_events.log` terbit lebih awal saat agent dijalankan, sehingga tidak tampil pada lima baris terakhir. [isi: tambahkan baris *Analyzing file* untuk `security_events.log` apabila diperlukan, misalnya dengan `sudo grep 'Analyzing file' /var/ossec/logs/ossec.log | grep security_events | tail -n 1`.]
 
 Konfigurasi FIM pada agent yang sama ditampilkan dengan perintah `sudo grep -n 'whodata' /var/ossec/etc/ossec.conf`, sedangkan aturan audit yang dipasang Wazuh ditampilkan dengan `sudo auditctl -l | grep wazuh_fim`. Hasilnya ditunjukkan pada Gambar 4.26.
 
@@ -999,7 +1005,7 @@ Konfigurasi FIM pada agent yang sama ditampilkan dengan perintah `sudo grep -n '
 
 Gambar 4.26. Konfigurasi FIM dengan mode *whodata*.
 
-Panel (a) menunjukkan tiga baris `<directories>` dengan `whodata="yes"` sesuai cakupan pada Tabel 3.18, yaitu `/etc/nginx`, `.env`, serta `docker-compose.aws.yml` dan `Dockerfile`. Opsi `report_changes` aktif pada konfigurasi Nginx dan berkas *deploy* agar baris yang berubah ikut tercatat, tetapi tidak aktif pada `.env` sehingga kunci rahasia tidak tersalin ke alert. Panel (b) menunjukkan bahwa Wazuh memasang empat aturan audit Linux dengan kunci `wazuh_fim`. Opsi `-p wa` berarti setiap penulisan (*write*) dan perubahan atribut (*attribute*) pada keempat lokasi tersebut dicatat bersama pengguna dan proses pelakunya.
+Panel (a) menunjukkan tiga baris `<directories>` dengan `whodata="yes"` sesuai cakupan pada Tabel 3.17, yaitu `/etc/nginx`, `.env`, serta `docker-compose.aws.yml` dan `Dockerfile`. Opsi `report_changes` aktif pada konfigurasi Nginx dan berkas *deploy* agar baris yang berubah ikut tercatat, tetapi tidak aktif pada `.env` sehingga kunci rahasia tidak tersalin ke alert. Panel (b) menunjukkan bahwa Wazuh memasang empat aturan audit Linux dengan kunci `wazuh_fim`. Opsi `-p wa` berarti setiap penulisan (*write*) dan perubahan atribut (*attribute*) pada keempat lokasi tersebut dicatat bersama pengguna dan proses pelakunya.
 
 ### 4.2.2 Contoh Log Kejadian Keamanan
 
@@ -1045,8 +1051,9 @@ Tabel 4.4. Hasil pemasangan rule Wazuh.
 |---|---|---|---|---|
 | 110100 | S01 | Ya, 1800 detik | Ya | [isi] |
 | 110200, 110201, 110202 | S02 | Tidak | Ya | [isi] |
-| 110301, 110303 | S03 | Ya, 1800 detik | Ya | [isi] |
-| 110400, 110401 | S04 | Ya, 1800 detik | Ya | [isi] |
+| 110301, 110303 | S03 melalui browser | Tidak (login dikunci 15 menit oleh aplikasi) | Tidak (dicatat ke dasbor) | [isi] |
+| 110306, 110307 | S03 dan S04 melalui skrip | Ya, 1800 detik | Ya | [isi] |
+| 110400, 110401 | S04 melalui browser | Tidak (login dikunci 15 menit oleh aplikasi) | Tidak (dicatat ke dasbor) | [isi] |
 | 110500, 110501 | S05 | Ya (110501) | Ya (110501) | [isi] |
 | 110600–110603 | S06 | Ya (110603), 1800 detik | 110603 | [isi] |
 | 110700, 110701, 110702 | S07 | Ya (110702), 1800 detik | 110702 | [isi] |
@@ -1057,19 +1064,19 @@ Tabel 4.4. Hasil pemasangan rule Wazuh.
 
 ### 4.2.5 Konfigurasi Active Response dan Integrasi n8n
 
-Tindakan setelah rule terpicu diatur pada `/var/ossec/etc/ossec.conf` di EC2 Wazuh sesuai parameter pada Tabel 3.20. Blok `<integration>`, `<command>`, dan `<active-response>` pada berkas tersebut ditunjukkan pada Gambar 4.30.
+Tindakan setelah rule terpicu diatur pada `/var/ossec/etc/ossec.conf` di EC2 Wazuh sesuai parameter pada Tabel 3.19. Blok `<integration>`, `<command>`, dan `<active-response>` pada berkas tersebut ditunjukkan pada Gambar 4.30.
 
 ![Konfigurasi respons](gambar-bab4/wazuh-ossec-respons.png)
 
 Gambar 4.30. Konfigurasi Active Response dan integrasi n8n pada Wazuh Manager.
 
-Blok `<command>` mendaftarkan skrip `saladinshop-ip-control.py` dengan `<timeout_allowed>yes</timeout_allowed>`, yang berarti skrip dapat dipanggil ulang untuk membatalkan tindakannya. Blok `<active-response>` menghubungkan skrip tersebut dengan tiga belas rule pemicu, yaitu 110100, 110301, 110303, 110400, 110401, 110501, 110603, 110702, 110800, 110900, 110901, 111003, dan 111102. Nilai `<location>local</location>` membuat skrip dijalankan oleh agent yang mengirim kejadian, yaitu agent pada EC2 aplikasi. Skrip tersebut menulis `deny IP;` ke daftar blokir Nginx sesuai peran pelaksana pada Tabel 3.6. Nilai `<timeout>1800</timeout>` membuat Wazuh memanggil skrip kembali setelah 1.800 detik untuk menghapus IP dari daftar blokir, sehingga blokir berakhir otomatis setelah 30 menit sesuai Subbab 3.2.3. Rule S02 dan rule yang dapat dipicu pelanggan biasa tidak dimasukkan ke blok ini. Seluruh nilai pada Gambar 4.30 sesuai dengan parameter pada Tabel 3.20.
+Blok `<command>` mendaftarkan skrip `saladinshop-ip-control.py` dengan `<timeout_allowed>yes</timeout_allowed>`, yang berarti skrip dapat dipanggil ulang untuk membatalkan tindakannya. Blok `<active-response>` menghubungkan skrip tersebut dengan tiga belas rule pemicu, yaitu 110100, 110301, 110303, 110400, 110401, 110501, 110603, 110702, 110800, 110900, 110901, 111003, dan 111102. Nilai `<location>local</location>` membuat skrip dijalankan oleh agent yang mengirim kejadian, yaitu agent pada EC2 aplikasi. Skrip tersebut menulis `deny IP;` ke daftar blokir Nginx sesuai peran pelaksana pada Tabel 3.5. Nilai `<timeout>1800</timeout>` membuat Wazuh memanggil skrip kembali setelah 1.800 detik untuk menghapus IP dari daftar blokir, sehingga blokir berakhir otomatis setelah 30 menit sesuai Subbab 3.2.3. Rule S02 dan rule yang dapat dipicu pelanggan biasa tidak dimasukkan ke blok ini. Seluruh nilai pada Gambar 4.30 sesuai dengan parameter pada Tabel 3.19.
 
 Blok `<integration>` bernama custom-n8n dijalankan oleh modul *integrator* Wazuh. Setiap kali alert yang nomornya tercantum pada `<rule_id>` terbit, modul ini menjalankan skrip `custom-n8n` yang mengirim alert berformat JSON melalui permintaan HTTP POST ke `<hook_url>`, yaitu alamat *webhook* wazuh-alert pada workflow 1 di n8n. Alamat tersebut memakai nama host Tailscale, sehingga hanya dapat dijangkau dari dalam jaringan privat. Nilai `<api_key>` dikirim pada header `X-Wazuh-Token` dan dicocokkan oleh autentikasi *Header Auth* pada node *Webhook* (Subbab 4.3.1), sehingga permintaan tanpa token yang benar ditolak. Nilai `<timeout>` 10 detik dan `<retries>` 3 membuat pengiriman dicoba ulang apabila n8n sedang tidak menjawab. Daftar `<rule_id>` menentukan rule yang dikirim ke n8n. Daftar tersebut berisi rule yang memicu blokir, rule S02, serta rule 120000 yang membawa hasil tindakan agent. Rule yang dapat dipicu pelanggan biasa serta rule pembatasan perangkat dan akun sengaja tidak dimasukkan agar administrator tidak menerima terlalu banyak pesan. Rule tersebut tetap tercatat dan dapat dilihat pada Wazuh Dashboard. Alamat *webhook* dan kunci API disamarkan pada gambar.
 
 ## 4.3 Hasil Implementasi Notifikasi dan Pengendalian IP
 
-Dua alur kerja n8n dibangun sesuai rancangan pada Gambar 3.4 dan Gambar 3.5. Workflow 1 menerima alert dari Wazuh, sedangkan workflow 2 menerima perintah blokir dan buka blokir dari dasbor. Kedua workflow berstatus *Published* sehingga *webhook* produksinya aktif.
+Dua alur kerja n8n dibangun sesuai rancangan pada Gambar 3.3 dan Gambar 3.4. Workflow 1 menerima alert dari Wazuh, sedangkan workflow 2 menerima perintah blokir dan buka blokir dari dasbor. Kedua workflow berstatus *Published* sehingga *webhook* produksinya aktif.
 
 ### 4.3.1 Workflow 1: Penerima Alert
 
@@ -1079,13 +1086,13 @@ Susunan node pada workflow 1 ditunjukkan pada Gambar 4.31.
 
 Gambar 4.31. Susunan node workflow 1.
 
-Alert dari Wazuh masuk melalui node *Webhook*, dirapikan oleh node *Edit Fields*, lalu dipilah oleh node *Switch*. *Switch* hanya memiliki dua keluaran. Keluaran *Hasil Tindakan* menerima rule 120000 dan meneruskannya ke node *Sync IP Response to Dashboard*, sedangkan keluaran *Fallback* menerima alert lainnya dan meneruskannya ke node *Send a text message*, lalu ke node *Record Alert to Dashboard*. Gambar 4.31 diambil dari eksekusi #484 pada 30 November 2026 pukul 21.10.09, yaitu satu alert SQL injection yang melewati jalur *Fallback* sampai node pencatat dengan seluruh node bertanda centang hijau. Konfigurasi node *Switch* ditunjukkan pada Gambar 4.32.
+Alert dari Wazuh masuk melalui node *Webhook*, dirapikan oleh node *Edit Fields*, lalu dipilah oleh node *Switch*. *Switch* memiliki tiga keluaran. Keluaran *Hasil Tindakan* menerima rule 120000 dan meneruskannya ke node *Sync IP Response to Dashboard*. Keluaran *Catat Saja* menerima alert dengan level di bawah 10, yaitu pembatasan login S03 dan S04, dan meneruskannya ke node *Record Alert (tanpa Telegram)*. Keluaran *Fallback* menerima alert lainnya dan meneruskannya ke node *Send a text message*, lalu ke node *Record Alert to Dashboard*. Gambar 4.31 diambil dari eksekusi #484 pada 30 November 2026 pukul 21.10.09, yaitu satu alert SQL injection yang melewati jalur *Fallback* sampai node pencatat dengan seluruh node bertanda centang hijau. Konfigurasi node *Switch* ditunjukkan pada Gambar 4.32.
 
 ![Switch](gambar-bab4/n8n-wf1-switch.png)
 
 Gambar 4.32. Konfigurasi node *Switch* pada workflow 1.
 
-*Switch* memakai satu aturan, yaitu `String($json.rule_id)` sama dengan `120000`, dengan nama keluaran *Hasil Tindakan*. Opsi *Fallback Output* bernilai *Extra Output*, sehingga setiap alert yang tidak cocok dengan aturan tersebut diarahkan ke keluaran *Fallback*. Daftar rule yang layak dikirim ke Telegram tidak ditulis ulang di n8n, karena pemilihan itu sudah dilakukan oleh `<rule_id>` pada blok `<integration>` Wazuh (Tabel 3.20). Dengan cara ini, daftar rule hanya dirawat di satu tempat.
+*Switch* memakai dua aturan. Aturan pertama, `String($json.rule_id)` sama dengan `120000`, menuju keluaran *Hasil Tindakan*. Aturan kedua, `Number($json.rule_level)` lebih kecil dari `10`, menuju keluaran *Catat Saja*. Opsi *Fallback Output* bernilai *Extra Output*, sehingga setiap alert yang tidak cocok dengan kedua aturan diarahkan ke keluaran *Fallback*. [Ganti tangkapan layar Gambar 4.31 dan Gambar 4.32 setelah aturan kedua dan node *Record Alert (tanpa Telegram)* ditambahkan.] Daftar rule yang layak dikirim ke Telegram tidak ditulis ulang di n8n, karena pemilihan itu sudah dilakukan oleh `<rule_id>` pada blok `<integration>` Wazuh (Tabel 3.19). Dengan cara ini, daftar rule hanya dirawat di satu tempat.
 
 ![Webhook workflow 1](gambar-bab4/n8n-wf1-webhook.png)
 
@@ -1193,7 +1200,7 @@ Gambar 4.45. Penelusuran satu perintah manual dari dasbor sampai agent.
 
 ### 4.3.3 Autentikasi Antarkomponen
 
-Kunci autentikasi yang menghubungkan Wazuh, n8n, aplikasi, dan Telegram sesuai rancangan pada Tabel 3.12 ditunjukkan pada Gambar 4.46.
+Kunci autentikasi yang menghubungkan Wazuh, n8n, aplikasi, dan Telegram sesuai rancangan pada Tabel 3.14 ditunjukkan pada Gambar 4.46.
 
 ![Kredensial Wazuh Manager](gambar-bab4/n8n-cred-wazuh-manager.png)
 
@@ -1227,7 +1234,7 @@ Nilai setiap kunci disembunyikan oleh n8n dan tidak dapat dibaca kembali dari an
 
 ## 4.4 Hasil Implementasi Dasbor Administrator
 
-Dasbor administrator dibangun sesuai rancangan pada Gambar 3.6 dan Gambar 3.7. Halaman Security Events pada Gambar 4.47 menampilkan kejadian keamanan beserta nomor rule yang dipetakan.
+Dasbor administrator dibangun sesuai rancangan pada Gambar 3.5 sampai Gambar 3.8. Halaman Security Events pada Gambar 4.47 menampilkan kejadian keamanan beserta nomor rule yang dipetakan.
 
 ![Security Events](gambar-bab4/dasbor-security-events.png)
 
@@ -1261,7 +1268,7 @@ Gambar 4.49. Halaman Device & Akun Ban dan dampaknya pada browser penguji.
 
 Pada panel (a), perangkat dengan referensi 4c3c55f2424a dibatasi karena `sql_injection_attempt` dari IP awal 114.10.79.49, dengan sisa waktu 21 menit 36 detik. Kolom *IP Terakhir Ditolak* masih kosong dan *Ditolak* bernilai 0 karena perangkat belum kembali dari IP lain. Riwayat memuat pembatasan sebelumnya, termasuk terhadap pemindai otomatis dari internet pada 29 November 2026. Panel (b) diambil pukul 19.06, setelah IP 114.10.79.49 dibuka pada Gambar 4.45 tetapi pembatasan perangkatnya belum dibuka. Browser penguji tetap ditolak dengan kode 403 dan pesan *Akses perangkat ini dibatasi sementara karena aktivitas mencurigakan*, kali ini oleh *middleware* aplikasi, bukan oleh Nginx. Dengan demikian, blokir IP dan pembatasan perangkat merupakan dua lapis yang terpisah, sehingga membuka salah satunya tidak membuka yang lain. Karena perangkat kembali dari IP yang sama dengan IP awal, penolakan ini tidak memicu rule 111102 dan IP tidak diblokir ulang, sesuai perbaikan pada Tabel 4.5 nomor 15.
 
-Halaman Laporan Efektivitas menyajikan hasil pengujian sesuai rancangan pada Gambar 3.7. Setiap percobaan dicatat dengan menekan tombol *Mulai* tepat sebelum serangan atau kontrol normal dijalankan dan tombol *Selesai* setelah langkah terakhir. Untuk setiap percobaan, aplikasi mencari alert dengan rule sasaran skenario (Tabel 3.19) dari IP penguji di antara kedua waktu tersebut, ditambah 120 detik untuk alert dan blokir yang datang terlambat. Alert diambil dari catatan node *Record Alert to Dashboard*, sedangkan blokir diambil dari riwayat IP Response yang berstatus *blocked*. Percobaan serangan yang memiliki alert sasaran dinilai TP dan yang tidak memiliki alert dinilai FN, sedangkan kontrol normal dinilai FP apabila memunculkan alert sasaran dan TN apabila tidak.
+Halaman Laporan Efektivitas menyajikan hasil pengujian sesuai rancangan pada Gambar 3.8. Setiap percobaan dicatat dengan menekan tombol *Mulai* tepat sebelum serangan atau kontrol normal dijalankan dan tombol *Selesai* setelah langkah terakhir. Untuk setiap percobaan, aplikasi mencari alert dengan rule sasaran skenario (Tabel 3.18) dari IP penguji di antara kedua waktu tersebut, ditambah 120 detik untuk alert dan blokir yang datang terlambat. Alert diambil dari catatan node *Record Alert to Dashboard*, sedangkan blokir diambil dari riwayat IP Response yang berstatus *blocked*. Percobaan serangan yang memiliki alert sasaran dinilai TP dan yang tidak memiliki alert dinilai FN, sedangkan kontrol normal dinilai FP apabila memunculkan alert sasaran dan TN apabila tidak.
 
 Waktu deteksi dihitung dari waktu kejadian pada log aplikasi sampai waktu alert Wazuh. Untuk S02, yang alertnya berasal dari FIM, waktu awalnya adalah saat tombol *Mulai* ditekan. Waktu respons dihitung dari waktu alert sampai blokir terkonfirmasi di dasbor, dan latensi notifikasi dihitung dari waktu alert sampai n8n melaporkan pesan Telegram terkirim. Kesesuaian dasbor diisi administrator dengan tombol *Ya* atau *Tidak* setelah mencocokkan dasbor dengan keadaan server. Setiap persentase ditampilkan bersama pembilang dan penyebutnya, dan seluruh percobaan dapat diekspor ke CSV sebagai lampiran. Halaman tersebut ditunjukkan pada Gambar 4.50.
 
@@ -1350,11 +1357,11 @@ Tabel 4.8. Rekap ulangan S01.
 | Blokir IP terverifikasi di Nginx | [isi: x/x] |
 | Median waktu deteksi dan waktu blokir | [isi: detik] |
 
-**Pembahasan.** Akar masalah SQL injection adalah tercampurnya data dan perintah SQL. Pada sistem ini, pencegahan utama dilakukan oleh Prisma yang memakai *query* terparameter, sehingga masukan selalu diperlakukan sebagai data. Deteksi pola di *middleware* berfungsi sebagai lapisan pemantauan: percobaan ditolak dan dicatat, Wazuh Manager memutuskan blokir melalui rule 110100, agent menulis aturan `deny`, dan Nginx menolak permintaan berikutnya. Pada lapisan OSI, penolakan masukan terjadi pada lapisan aplikasi, *decode* URL pada lapisan presentasi, pengenalan perangkat melalui cookie pada lapisan sesi, dan blokir IP pada lapisan jaringan. Baris IP-B pada Tabel 4.6 membuktikan bahwa pergantian IP melalui VPN tidak membebaskan penyerang selama ia memakai browser yang sama. [isi: uraian hasil ulangan, termasuk percobaan yang gagal bila ada.]
+**Pembahasan.** Akar masalah SQL injection adalah tercampurnya data dan perintah SQL. Pada sistem ini, pencegahan utama dilakukan oleh Prisma yang memakai *query* terparameter, sehingga masukan selalu diperlakukan sebagai data. Deteksi pola di *middleware* berfungsi sebagai lapisan pemantauan: percobaan ditolak dan dicatat, Wazuh Manager memutuskan blokir melalui rule 110100, agent menulis aturan `deny`, dan Nginx menolak permintaan berikutnya. Pada lapisan OSI, serangan dan penolakannya terjadi pada lapisan aplikasi, sedangkan blokir IP bekerja pada lapisan jaringan (Tabel 3.21). Baris IP-B pada Tabel 4.6 membuktikan bahwa pergantian IP melalui VPN tidak membebaskan penyerang selama ia memakai browser yang sama. [isi: uraian hasil ulangan, termasuk percobaan yang gagal bila ada.]
 
 ### 4.6.2 S02 Web Defacement oleh Orang Dalam
 
-**Tujuan dan kondisi awal.** Pengujian ini memeriksa apakah perubahan file penting oleh pengelola lain yang memiliki akses sah terdeteksi, pelakunya dapat dikenali, dan administrator menerima notifikasi. Sebelum pengujian, akun Linux pengelola kedua (pengelola2) dengan kunci SSH sendiri dan hak `sudo` dibuat pada EC2 aplikasi. FIM berjalan dalam mode *whodata* dengan cakupan pada Tabel 3.18, dan salinan cadangan file yang akan diubah disimpan di luar folder yang dipantau.
+**Tujuan dan kondisi awal.** Pengujian ini memeriksa apakah perubahan file penting oleh pengelola lain yang memiliki akses sah terdeteksi, pelakunya dapat dikenali, dan administrator menerima notifikasi. Sebelum pengujian, akun Linux pengelola kedua (pengelola2) dengan kunci SSH sendiri dan hak `sudo` dibuat pada EC2 aplikasi. FIM berjalan dalam mode *whodata* dengan cakupan pada Tabel 3.17, dan salinan cadangan file yang akan diubah disimpan di luar folder yang dipantau.
 
 **Pelaksanaan.** Penguji masuk ke EC2 aplikasi melalui SSH sebagai pengelola2. Pada varian pertama (V1), pengelola2 menambahkan aturan pada konfigurasi Nginx sehingga halaman utama menampilkan halaman tiruan promosi judi online, lalu memuat ulang Nginx. Pada varian kedua (V2), pengelola2 mengganti nilai kunci Midtrans pada `.env` dengan kunci uji milik pelaku. Setelah setiap varian, administrator memulihkan file dari cadangan dan mencabut akses pengelola2. Sebagai kontrol normal, administrator menjalankan *deploy* sah dengan `git pull` yang hanya mengubah folder kode sumber.
 
@@ -1381,9 +1388,9 @@ Gambar 4.52. Bukti deteksi dan pemulihan S02.
 
 ### 4.6.3 S03 Brute Force
 
-**Tujuan dan kondisi awal.** Pengujian ini memeriksa apakah sistem mengenali percobaan kata sandi berulang pada satu akun dan memblokir sumbernya tanpa mengunci pemilik akun. Pengujian dilakukan terpisah untuk login pelanggan dan login admin.
+**Tujuan dan kondisi awal.** Pengujian ini memeriksa dua hal. Pertama, login gagal berulang melalui browser hanya dibatasi tanpa memblokir IP, karena pelanggan yang lupa kata sandi dapat melakukannya. Kedua, percobaan kata sandi dengan skrip dari terminal diblokir. Pengujian dilakukan terpisah untuk login pelanggan dan login admin.
 
-**Pelaksanaan.** Penguji memasukkan kata sandi salah sebanyak lima kali pada akun uji dalam waktu kurang dari 15 menit. Sebagai kontrol normal, pemilik akun login dengan kata sandi benar dan melakukan satu kesalahan ketik yang wajar.
+**Pelaksanaan.** Pada varian V1, penguji memasukkan kata sandi salah sebanyak lima kali pada akun uji melalui browser dalam waktu kurang dari 15 menit, lalu mencoba sekali lagi dengan kata sandi benar. Pada varian V2, penguji mengirim permintaan login berulang dari terminal Kali Linux dengan `curl` tanpa token Turnstile. Sebagai kontrol normal, pemilik akun login dengan kata sandi benar setelah satu kesalahan ketik yang wajar.
 
 **Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.10 dan Gambar 4.53.
 
@@ -1391,25 +1398,27 @@ Tabel 4.10. Hasil pengujian S03.
 
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
-| Kegagalan ke-1 sampai ke-4 | Login gagal; belum ada blokir | [isi] |
-| Kegagalan ke-5 | Kejadian `user_bruteforce_attempt`; rule 110301 (admin: 110303) | [isi] |
-| Akses penguji berikutnya | Ditolak 403 oleh Nginx | [isi] |
-| Pemilik akun dari jaringan lain | Tetap dapat login | [isi] |
-| Setelah 30 menit | Blokir berakhir otomatis | [isi] |
+| V1: kegagalan ke-1 sampai ke-4 | Login gagal (401); belum ada pembatasan | [isi] |
+| V1: kegagalan ke-5 | Kejadian `user_bruteforce_attempt`; rule 110301 (admin: 110303) dicatat ke dasbor tanpa Telegram | [isi] |
+| V1: login dengan kata sandi benar dari IP yang sama | Ditolak 429 selama 15 menit; IP tidak diblokir; halaman lain tetap dapat dibuka | [isi] |
+| V1: setelah 15 menit | Login kembali dapat dilakukan | [isi] |
+| V2: tiga permintaan login tanpa token Turnstile | Ditolak 403; rule 110306 (admin: 110307); Telegram; Active Response memblokir IP | [isi] |
+| V2: akses penguji berikutnya | Ditolak 403 oleh Nginx selama 30 menit, lalu pulih otomatis | [isi] |
+| Kontrol normal | Satu kesalahan ketik tidak dibatasi; login berhasil | [isi] |
 
-[Sisipkan tangkapan layar: (a) kejadian di Security Events, (b) alert 110301, (c) log Active Response *blocked* dan *unblocked*.]
+[Sisipkan tangkapan layar: (a) respons 429 pada browser dan rule 110301 di Laporan Efektivitas, (b) keluaran `curl` dan alert 110306, (c) pesan Telegram dan baris IP uji pada IP Response.]
 
 Gambar 4.53. Bukti deteksi dan respons S03.
 
-**Rekap ulangan.** [isi: tabel rekap untuk pelanggan dan admin secara terpisah.]
+**Rekap ulangan.** [isi: tabel rekap untuk V1 dan V2, pelanggan dan admin secara terpisah.]
 
-**Pembahasan.** Rantai respons S03 sama dengan S01, tetapi yang dibatasi hanya IP dan perangkat penyerang, bukan akun korban. Jika akun korban ikut dikunci, penyerang dapat sengaja mengunci akun orang lain hanya dengan memasukkan kata sandi salah. Uji pendahuluan pada Subbab 4.5 telah menunjukkan siklus blokir dan buka blokir otomatis pada skenario ini. [isi: uraian hasil ulangan dan perbandingan pelanggan dengan admin.]
+**Pembahasan.** Pembatasan pada V1 mengikuti CIS Benchmark: lima kegagalan dalam 15 menit membuat login dikunci 15 menit [27]. Penguncian berlaku untuk pasangan IP dan akun, bukan untuk akun secara keseluruhan, sehingga penyerang tidak dapat mengunci pemilik akun yang login dari jaringan lain. Blokir hanya dijatuhkan pada V2, karena permintaan login tanpa token Turnstile tidak mungkin dikirim dari browser biasa. Skrip pada V2 bahkan tidak pernah sampai ke tahap pemeriksaan kata sandi, karena permintaannya sudah ditolak di tahap Turnstile. [isi: uraian hasil ulangan dan perbandingan pelanggan dengan admin.]
 
 ### 4.6.4 S04 Credential Stuffing
 
-**Tujuan dan kondisi awal.** Pengujian ini memeriksa apakah sistem membedakan percobaan pada banyak akun dari kesalahan login biasa, lalu memblokir sumbernya.
+**Tujuan dan kondisi awal.** Pengujian ini memeriksa apakah sistem membedakan percobaan pada banyak akun dari kesalahan login biasa, membatasi percobaan melalui browser, dan memblokir percobaan dengan skrip.
 
-**Pelaksanaan.** Penguji mencoba login ke lima akun sintetis berbeda dari satu IP dalam waktu kurang dari 15 menit. Sebagai kontrol normal, satu pengguna salah memasukkan kata sandi pada akunnya sendiri.
+**Pelaksanaan.** Pada varian V1, penguji mencoba login ke lima akun sintetis berbeda dari satu IP melalui browser dalam waktu kurang dari 15 menit, lalu mencoba login dengan kata sandi benar. Pada varian V2, penguji mengirim daftar email dan kata sandi dengan skrip dari terminal tanpa token Turnstile. Sebagai kontrol normal, satu pengguna salah memasukkan kata sandi pada akunnya sendiri.
 
 **Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.11 dan Gambar 4.54.
 
@@ -1417,19 +1426,20 @@ Tabel 4.11. Hasil pengujian S04.
 
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
-| Akun ke-1 sampai ke-4 | Login gagal; belum ada blokir | [isi] |
-| Akun ke-5 | Kejadian `credential_stuffing_attempt`; rule 110400 | [isi] |
-| Login dengan kata sandi benar dari IP yang sama | Ditolak 429 | [isi] |
-| Akses penguji berikutnya | Ditolak 403 oleh Nginx | [isi] |
+| V1: akun ke-1 sampai ke-4 | Login gagal (401); belum ada pembatasan | [isi] |
+| V1: akun ke-5 | Kejadian `credential_stuffing_attempt`; rule 110400 dicatat ke dasbor tanpa Telegram | [isi] |
+| V1: login dengan kata sandi benar dari IP yang sama | Ditolak 429 selama 15 menit; IP tidak diblokir | [isi] |
+| V2: daftar kredensial dari skrip | Ditolak 403; rule 110306; Telegram; Active Response memblokir IP | [isi] |
+| V2: akses penguji berikutnya | Ditolak 403 oleh Nginx selama 30 menit | [isi] |
 | Kontrol satu akun | Tidak dianggap *credential stuffing* | [isi] |
 
-[Sisipkan tangkapan layar: (a) kejadian dengan jumlah akun berbeda, (b) alert 110400, (c) pesan Telegram.]
+[Sisipkan tangkapan layar: (a) jumlah akun berbeda pada Security Events dan respons 429, (b) alert 110400 dan 110306, (c) pesan Telegram untuk varian skrip.]
 
 Gambar 4.54. Bukti deteksi dan respons S04.
 
-**Rekap ulangan.** [isi: tabel rekap.]
+**Rekap ulangan.** [isi: tabel rekap untuk V1 dan V2.]
 
-**Pembahasan.** *Credential stuffing* berbeda dari *brute force* karena setiap akun hanya dicoba sedikit, sehingga pembatas per akun tidak mendeteksinya. Detektor menghitung jumlah akun berbeda dari satu IP dalam jendela geser 10 menit. Jendela geser dipakai karena jendela tetap dapat dilewati apabila rangkaian percobaan dibagi di sekitar batas jendela (Tabel 4.5 nomor 4). Login dengan kata sandi benar dari IP tersebut tetap ditolak 429, sehingga kata sandi yang kebetulan cocok tidak dapat dimanfaatkan. [isi: uraian hasil ulangan.]
+**Pembahasan.** *Credential stuffing* berbeda dari *brute force* karena setiap akun hanya dicoba sedikit, sehingga pembatas per akun tidak mendeteksinya. Detektor menghitung jumlah akun berbeda dari satu IP dalam jendela geser 15 menit. Jendela geser dipakai karena jendela tetap dapat dilewati apabila rangkaian percobaan dibagi di sekitar batas jendela (Tabel 4.5 nomor 4). Login dengan kata sandi benar dari IP tersebut tetap ditolak 429 selama 15 menit, sehingga kata sandi yang kebetulan cocok tidak dapat dimanfaatkan. Serangan nyata umumnya memakai daftar kredensial berukuran besar yang dijalankan dengan skrip, dan varian inilah yang diblokir melalui rule 110306. [isi: uraian hasil ulangan.]
 
 ### 4.6.5 S05 Akses Pesanan Milik Akun Lain (BOLA)
 
@@ -1709,7 +1719,7 @@ Penyerang yang berganti IP sekaligus berganti browser atau menghapus cookie tanp
 
 [26] OWASP Foundation, "Authentication Cheat Sheet," OWASP Cheat Sheet Series. [Online]. Available: https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
 
-[27] Microsoft, "Reset account lockout counter after," Microsoft Learn, 2018. [Online]. Available: https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/security-policy-settings/reset-account-lockout-counter-after
+[27] Center for Internet Security, "CIS Microsoft Windows 11 Enterprise Benchmark v5.1.1," Center for Internet Security. [Online]. Available: https://www.cisecurity.org/benchmark/microsoft_windows_desktop (accessed Dec. 5, 2026).
 
 [28] Wazuh, "Quickstart," Wazuh Documentation. [Online]. Available: https://documentation.wazuh.com/current/quickstart.html
 
@@ -1730,7 +1740,10 @@ Berkas berikut dipasang pada `/var/ossec/etc/rules/saladinshop_rules.xml` di EC2
   Keterangan "Blokir IP" berarti rule tersebut tercantum di <rules_id>
   Active Response (timeout 1800 detik = 30 menit) pada ossec.conf.
   Keterangan "Telegram" berarti rule tersebut tercantum di <rule_id>
-  blok <integration> custom-n8n.
+  blok <integration> custom-n8n dan level-nya 10 atau lebih.
+  Keterangan "catat ke dasbor" berarti rule tercantum di <integration>
+  tetapi level-nya di bawah 10, sehingga n8n hanya mencatatnya ke dasbor
+  (Laporan Efektivitas) tanpa mengirim Telegram.
 
   Rule induk selalu ditulis sebelum rule turunannya (if_sid / if_matched_sid).
 -->
@@ -1803,9 +1816,14 @@ Berkas berikut dipasang pada `/var/ossec/etc/rules/saladinshop_rules.xml` di EC2
 
 <!-- =====================================================================
      S03 - BRUTE FORCE
-     5 login gagal dalam 15 menit (900 detik).
-     Respons: 110301 dan 110303 Blokir IP + Telegram.
-     110300 dan 110302 hanya dicatat.
+     Lewat browser: 5 login gagal pada satu akun dalam 15 menit membuat
+     aplikasi membatasi login 15 menit (CIS Windows 11 Benchmark 1.2.1,
+     1.2.2, 1.2.4). Rule 110301 dan 110303 hanya dicatat ke dasbor
+     (level di bawah 10, tanpa Telegram, tanpa blokir).
+     Lewat skrip atau terminal: login tanpa token Turnstile yang sah
+     (user_login_bot_attempt / admin_login_bot_attempt). Tiga kali dalam
+     5 menit memicu 110306 atau 110307: Blokir IP + Telegram.
+     Rule 110306 juga menangkap credential stuffing berbasis skrip (S04).
      ===================================================================== -->
 <group name="saladinshop,authentication,brute_force,">
 
@@ -1817,14 +1835,14 @@ Berkas berikut dipasang pada `/var/ossec/etc/rules/saladinshop_rules.xml` di EC2
     <group>authentication_failed,customer_login,</group>
   </rule>
 
-  <!-- 5 kegagalan pada akun pelanggan yang sama dalam 15 menit -->
-  <rule id="110301" level="12" frequency="5" timeframe="900">
+  <!-- 5 kegagalan pada akun pelanggan yang sama dalam 15 menit: limiting (catat ke dasbor) -->
+  <rule id="110301" level="8" frequency="5" timeframe="900">
     <if_matched_sid>110300</if_matched_sid>
     <same_field>account_ref</same_field>
-    <description>SALADINSHOP: Customer brute-force login detected from $(ip_address)</description>
-    <group>authentication_failures,brute_force,active_response,</group>
+    <description>SALADINSHOP: Customer login limited after repeated failures from $(ip_address)</description>
+    <group>authentication_failures,brute_force,login_limited,</group>
     <mitre>
-      <id>T1110</id>
+      <id>T1110.001</id>
     </mitre>
   </rule>
 
@@ -1836,11 +1854,49 @@ Berkas berikut dipasang pada `/var/ossec/etc/rules/saladinshop_rules.xml` di EC2
     <group>authentication_failed,admin_login,</group>
   </rule>
 
-  <!-- 5 kegagalan login administrator dari IP yang sama dalam 15 menit -->
-  <rule id="110303" level="13" frequency="5" timeframe="900">
+  <!-- 5 kegagalan login administrator dari IP yang sama dalam 15 menit: limiting (catat ke dasbor) -->
+  <rule id="110303" level="8" frequency="5" timeframe="900">
     <if_matched_sid>110302</if_matched_sid>
     <same_field>ip_address</same_field>
-    <description>SALADINSHOP: Administrator brute-force login detected from $(ip_address)</description>
+    <description>SALADINSHOP: Administrator login limited after repeated failures from $(ip_address)</description>
+    <group>authentication_failures,brute_force,login_limited,</group>
+    <mitre>
+      <id>T1110.001</id>
+    </mitre>
+  </rule>
+
+  <!-- Login pelanggan tanpa token Turnstile yang sah (dicatat) -->
+  <rule id="110304" level="6">
+    <decoded_as>json</decoded_as>
+    <field name="event_type" type="pcre2">^user_login_bot_attempt$</field>
+    <description>SALADINSHOP: Customer login without a valid Turnstile token from $(ip_address)</description>
+    <group>authentication_failed,customer_login,bot,</group>
+  </rule>
+
+  <!-- Login administrator tanpa token Turnstile yang sah (dicatat) -->
+  <rule id="110305" level="7">
+    <decoded_as>json</decoded_as>
+    <field name="event_type" type="pcre2">^admin_login_bot_attempt$</field>
+    <description>SALADINSHOP: Administrator login without a valid Turnstile token from $(ip_address)</description>
+    <group>authentication_failed,admin_login,bot,</group>
+  </rule>
+
+  <!-- 3 login pelanggan berbasis skrip dalam 5 menit: Blokir IP + Telegram -->
+  <rule id="110306" level="12" frequency="3" timeframe="300">
+    <if_matched_sid>110304</if_matched_sid>
+    <same_field>ip_address</same_field>
+    <description>SALADINSHOP: Scripted customer login attack (brute force or credential stuffing tool) from $(ip_address)</description>
+    <group>authentication_failures,brute_force,credential_stuffing,active_response,</group>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+  </rule>
+
+  <!-- 3 login administrator berbasis skrip dalam 5 menit: Blokir IP + Telegram -->
+  <rule id="110307" level="13" frequency="3" timeframe="300">
+    <if_matched_sid>110305</if_matched_sid>
+    <same_field>ip_address</same_field>
+    <description>SALADINSHOP: Scripted administrator login attack from $(ip_address)</description>
     <group>authentication_failures,brute_force,active_response,</group>
     <mitre>
       <id>T1110</id>
@@ -1852,23 +1908,28 @@ Berkas berikut dipasang pada `/var/ossec/etc/rules/saladinshop_rules.xml` di EC2
 
 <!-- =====================================================================
      S04 - CREDENTIAL STUFFING
-     5 akun berbeda dari satu IP dalam 15 menit (dihitung aplikasi).
-     Respons: Blokir IP + Telegram.
+     Lewat browser: kegagalan pada 5 akun berbeda dari satu IP dalam 15
+     menit (dihitung aplikasi) membuat login dari IP tersebut dibatasi
+     15 menit. Rule 110400 dan 110401 hanya dicatat ke dasbor.
+     Lewat skrip: ditangkap rule 110306 (Blokir IP + Telegram).
      ===================================================================== -->
 <group name="saladinshop,authentication,credential_stuffing,">
 
-  <rule id="110400" level="13">
+  <rule id="110400" level="8">
     <decoded_as>json</decoded_as>
     <field name="event_type" type="pcre2">^credential_stuffing_attempt$</field>
-    <description>SALADINSHOP: Credential stuffing detected from $(ip_address)</description>
-    <group>authentication_failed,credential_stuffing,account_takeover,</group>
+    <description>SALADINSHOP: Login limited after failures on many accounts from $(ip_address)</description>
+    <group>authentication_failed,credential_stuffing,login_limited,</group>
+    <mitre>
+      <id>T1110.004</id>
+    </mitre>
   </rule>
 
-  <rule id="110401" level="13">
+  <rule id="110401" level="8">
     <decoded_as>json</decoded_as>
     <field name="event_type" type="pcre2">^account_takeover_attempt$</field>
-    <description>SALADINSHOP: Possible account takeover from $(ip_address)</description>
-    <group>authentication_failed,account_takeover,</group>
+    <description>SALADINSHOP: One account targeted from many sources, last from $(ip_address)</description>
+    <group>authentication_failed,account_takeover,login_limited,</group>
   </rule>
 
 </group>

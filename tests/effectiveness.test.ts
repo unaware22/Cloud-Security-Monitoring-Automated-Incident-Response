@@ -91,6 +91,14 @@ test('S02 ignores the IP and needs no block; MTTD falls back to the start click'
   assert.equal(e.detectionSeconds, 5);
 });
 
+test('S03 browser limiting needs no Telegram and no block; the scripted variant needs both', () => {
+  const limited = evaluateRun(run({ scenario: 'S03' }), [alert({ ruleId: '110301', telegramOk: false })], [], NOW);
+  assert.equal(limited.classification, 'TP');
+  assert.deepEqual([limited.notifRequired, limited.blockRequired], [false, false]);
+  const scripted = evaluateRun(run({ scenario: 'S03' }), [alert({ ruleId: '110306' })], [block()], NOW);
+  assert.deepEqual([scripted.notifRequired, scripted.notifOk, scripted.blockRequired, scripted.blockOk], [true, true, true, true]);
+});
+
 test('missing Telegram and block lower the success ratios', () => {
   const e = evaluateRun(run(), [alert({ telegramOk: false })], [], NOW);
   assert.deepEqual([e.notifRequired, e.notifOk, e.blockRequired, e.blockOk], [true, false, true, false]);

@@ -18,6 +18,10 @@ const BASE_RULES: Record<string, string> = {
   user_bruteforce_attempt: '110301',
   admin_login_failed: '110302',
   admin_bruteforce_attempt: '110303',
+  // S03/S04 scripted login (no valid Turnstile token); 3 in 5 minutes fire
+  // 110306 (customer) or 110307 (admin), which block the IP.
+  user_login_bot_attempt: '110304',
+  admin_login_bot_attempt: '110305',
   // S04 credential stuffing
   credential_stuffing_attempt: '110400',
   account_takeover_attempt: '110401',

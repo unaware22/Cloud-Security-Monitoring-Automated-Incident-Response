@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { recordCredentialFailure } from '../src/lib/credential-stuffing-detector';
+import { getLoginLock, recordCredentialFailure } from '../src/lib/credential-stuffing-detector';
 
 const at = (iso: string) => Date.parse(iso);
 
@@ -64,4 +64,25 @@ test('brute force on one account still triggers at five failures', () => {
   assert.equal(results[4].failuresForAccount, 5);
   assert.equal(results[4].bruteForceDetected, true);
   assert.equal(results[4].distinctAccountCount, 1);
+});
+
+test('five failures on one account lock that account from that IP for 15 minutes', () => {
+  const ip = '198.51.100.71';
+  const account = 'acct-lock-test';
+  const start = Date.parse('2026-12-05T10:00:00Z');
+  for (let i = 0; i < 4; i++) recordCredentialFailure(ip, account, start + i * 60_000);
+  assert.equal(getLoginLock(ip, account, start + 4 * 60_000).locked, false);
+  recordCredentialFailure(ip, account, start + 4 * 60_000);
+  const lock = getLoginLock(ip, account, start + 5 * 60_000);
+  assert.deepEqual([lock.locked, lock.reason], [true, 'brute_force']);
+  assert.equal(getLoginLock(ip, 'another-account', start + 5 * 60_000).locked, false);
+  assert.equal(getLoginLock(ip, account, start + 4 * 60_000 + 15 * 60_000 + 1).locked, false);
+});
+
+test('failures on five accounts from one IP lock every login from that IP for 15 minutes', () => {
+  const ip = '198.51.100.72';
+  const start = Date.parse('2026-12-05T11:00:00Z');
+  for (let i = 0; i < 5; i++) recordCredentialFailure(ip, `acct-cs-${i}`, start + i * 30_000);
+  const lock = getLoginLock(ip, 'any-account', start + 3 * 60_000);
+  assert.deepEqual([lock.locked, lock.reason], [true, 'credential_stuffing']);
 });
