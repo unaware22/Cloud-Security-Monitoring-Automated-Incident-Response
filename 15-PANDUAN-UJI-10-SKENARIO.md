@@ -268,7 +268,7 @@ Klasifikasi otomatis: serangan + alert sasaran = **TP**, serangan tanpa alert = 
 |---|---|
 | **Peran** | **PENGUJI**: Kali atau perangkat lain dengan IP publik. **ADMIN**: Anda, dengan dashboard dan SSH ke EC2 App dan EC2 Wazuh |
 | **Jam** | Sinkronkan jam laptop. Selisih jam membuat waktu di lembar uji tidak cocok dengan log server |
-| **Pengulangan** | Varian inti diulang **10 kali**, ditambah **traffic normal** di endpoint yang sama untuk menghitung false positive |
+| **Pengulangan** | Setiap skenario diuji **10 kali**; skenario dengan dua varian dibagi **5 + 5**. Setiap serangan dipasangkan dengan satu **kontrol normal** (10 per skenario) untuk menghitung false positive |
 | **Skenario yang memblokir** (semua kecuali S02) | **Jangan membuka blokir manual** di antara percobaan. Script respons mengabaikan blokir baru (`duplicate_ignored`) bila timer lama masih berjalan. Tunggu `unblocked` oleh `wazuh:auto-expire` (30 menit) atau pakai IP lain. Lalu buka ban perangkat di dashboard (**Device & Akun Ban**) |
 | **Pencatatan** | Pakai halaman **Laporan Efektivitas** (bagian 2.6): tekan Mulai dan Selesai untuk setiap percobaan. Alert, Telegram, blokir, dan waktunya terisi sendiri. Catat manual hanya HTTP dan akses setelahnya untuk tabel hasil per skenario |
 | **Kode pesanan** | Tulis **tanpa tanda `#`**, misalnya `ORD-G4MHN2Z5` |

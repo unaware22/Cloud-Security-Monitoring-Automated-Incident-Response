@@ -689,7 +689,7 @@ Setiap percobaan dijalankan dengan langkah yang sama.
 9. Memeriksa status pada dasbor administrator.
 10. Menunggu blokir berakhir dengan sendirinya sebelum percobaan berikutnya.
 
-Setiap varian diulang minimal sepuluh kali sesuai proposal, dan setiap percobaan serangan dipasangkan dengan kontrol normal. Untuk skenario korelasi, satu rangkaian permintaan sampai ambang terpenuhi dihitung sebagai satu percobaan. Apabila konfigurasi diubah, data sesudahnya dicatat sebagai versi eksperimen baru.
+Setiap skenario diuji minimal sepuluh kali sesuai proposal. Pada skenario yang memiliki dua varian, sepuluh percobaan tersebut dibagi rata menjadi lima percobaan per varian. Setiap percobaan serangan dipasangkan dengan satu kontrol normal, sehingga setiap skenario juga memiliki sepuluh kontrol normal. Untuk skenario korelasi, satu rangkaian permintaan sampai ambang terpenuhi dihitung sebagai satu percobaan. Apabila konfigurasi diubah, data sesudahnya dicatat sebagai versi eksperimen baru.
 
 #### e. Etika pengujian
 
@@ -1378,7 +1378,7 @@ Tabel 4.9. Hasil pengujian S02.
 | V2: kunci Midtrans pada `.env` diganti | Alert 110200 untuk `.env` dengan pengguna dan proses; isi kunci tidak tercantum di alert; Telegram terkirim | Alert 110200 pukul 22.04.30 WIB untuk `/home/ubuntu/ecommerce-security/.env` dengan pengguna login pengelola2 (UID 1001), pengguna efektif root, dan proses `/usr/bin/nano`; Telegram terkirim pukul 22.04 tanpa isi kunci |
 | Pemulihan | File dikembalikan dari cadangan; halaman utama dan pembayaran normal kembali | File dikembalikan oleh administrator; pemulihan konfigurasi Nginx tercatat sebagai alert 110200 pukul 22.01.44 WIB dengan pengguna login ubuntu dan proses `/usr/bin/cp`; halaman utama kembali normal |
 | Pencabutan akses | Login SSH pengelola2 ditolak | Sesuai; login SSH pengelola2 ditolak dengan pesan *Your account has expired* |
-| Kontrol normal: `git pull` | Tidak ada alert FIM dan tidak ada Telegram | [isi] |
+| Kontrol normal: `git pull` | Tidak ada alert FIM dan tidak ada Telegram | Sesuai; `git pull` pada 5 Desember 2026 pukul 22.24 WIB yang mengubah file naskah di repositori tidak menghasilkan alert FIM maupun Telegram, dan laporan efektivitas menilainya TN |
 
 ![Akun pengelola2](gambar-bab4/s02-akun-pengelola2.png)
 
@@ -1418,7 +1418,7 @@ Tabel 4.9. Hasil pengujian S02.
 
 Gambar 4.52. Bukti deteksi dan pemulihan S02.
 
-**Rekap ulangan.** [isi: tabel rekap dengan format yang sama seperti Tabel 4.8, dipisah untuk V1 dan V2.]
+**Rekap ulangan.** [isi: tabel rekap dengan format yang sama seperti Tabel 4.8, lima ulangan V1 dan lima ulangan V2.]
 
 **Pembahasan.** Pada uji pendahuluan 1 November 2026, penambahan file uji menghasilkan alert 110201 pukul 16.11.34 dan perubahan isinya menghasilkan alert 110200 pukul 16.12.02, kurang dari satu detik setelah perubahan. Alert mencatat ukuran file, *hash* sebelum dan sesudah, serta isi perubahan. Mode *whodata* menambahkan jawaban atas pertanyaan siapa yang mengubah file, yaitu pengguna yang login melalui SSH walaupun perubahan dilakukan dengan `sudo`. Blokir IP tidak dipakai karena pelaku masuk dengan akses sah, sehingga respons yang tepat adalah mencabut akses akun tersebut. Varian V2 menunjukkan bahwa *defacement* yang paling merugikan tidak selalu terlihat di tampilan toko, karena pelanggan tetap dapat berbelanja sementara dananya masuk ke akun pelaku. [isi: uraian hasil ulangan.]
 
@@ -1446,7 +1446,7 @@ Tabel 4.10. Hasil pengujian S03.
 
 Gambar 4.53. Bukti deteksi dan respons S03.
 
-**Rekap ulangan.** [isi: tabel rekap untuk V1 dan V2, pelanggan dan admin secara terpisah.]
+**Rekap ulangan.** [isi: tabel rekap lima ulangan V1 dan lima ulangan V2, pelanggan dan admin secara terpisah.]
 
 **Pembahasan.** Pembatasan pada V1 mengikuti CIS Benchmark: lima kegagalan dalam 15 menit membuat login dikunci 15 menit [27]. Penguncian berlaku untuk pasangan IP dan akun, bukan untuk akun secara keseluruhan, sehingga penyerang tidak dapat mengunci pemilik akun yang login dari jaringan lain. Blokir hanya dijatuhkan pada V2, karena permintaan login tanpa token Turnstile tidak mungkin dikirim dari browser biasa. Skrip pada V2 bahkan tidak pernah sampai ke tahap pemeriksaan kata sandi, karena permintaannya sudah ditolak di tahap Turnstile. [isi: uraian hasil ulangan dan perbandingan pelanggan dengan admin.]
 
@@ -1473,7 +1473,7 @@ Tabel 4.11. Hasil pengujian S04.
 
 Gambar 4.54. Bukti deteksi dan respons S04.
 
-**Rekap ulangan.** [isi: tabel rekap untuk V1 dan V2.]
+**Rekap ulangan.** [isi: tabel rekap lima ulangan V1 dan lima ulangan V2.]
 
 **Pembahasan.** *Credential stuffing* berbeda dari *brute force* karena setiap akun hanya dicoba sedikit, sehingga pembatas per akun tidak mendeteksinya. Detektor menghitung jumlah akun berbeda dari satu IP dalam jendela geser 15 menit. Jendela geser dipakai karena jendela tetap dapat dilewati apabila rangkaian percobaan dibagi di sekitar batas jendela (Tabel 4.5 nomor 4). Login dengan kata sandi benar dari IP tersebut tetap ditolak 429 selama 15 menit, sehingga kata sandi yang kebetulan cocok tidak dapat dimanfaatkan. Serangan nyata umumnya memakai daftar kredensial berukuran besar yang dijalankan dengan skrip, dan varian inilah yang diblokir melalui rule 110306. [isi: uraian hasil ulangan.]
 
