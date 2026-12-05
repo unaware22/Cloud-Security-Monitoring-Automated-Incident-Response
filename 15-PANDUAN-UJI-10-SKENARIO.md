@@ -254,7 +254,8 @@ Halaman **Laporan Efektivitas** di dashboard menghitung metrik otomatis. Supaya 
 1. Pilih skenario, jenis (**Serangan** atau **Kontrol normal**), isi **IP publik penguji** (tidak perlu untuk S02), dan varian, misalnya `ulangan 3`.
 2. Tekan **Mulai** tepat sebelum serangan atau kontrol dijalankan.
 3. Jalankan langkah uji seperti di Bagian 4.
-4. Tekan **Selesai** setelah langkah terakhir. Hasil muncul dalam beberapa detik. Kalau belum ada alert, status **Menunggu data** bertahan sampai 120 detik.
+4. **Serangan:** tidak perlu menekan Selesai. Begitu alert sasaran tercatat, percobaan selesai sendiri dan hasil **TP** muncul (halaman memperbarui diri setiap 10 detik). Kalau alert tidak kunjung datang, tekan **Selesai** sendiri; setelah 120 detik hasilnya **FN**.
+   **Kontrol normal:** tekan **Selesai** setelah langkah terakhir. Status **Menunggu data** bertahan 120 detik, lalu menjadi **TN** (atau **FP** bila ada alert).
 5. Cocokkan dashboard (IP Response, Device & Akun Ban) dengan server, lalu klik **Ya** atau **Tidak** di kolom **Dasbor sesuai**.
 6. Setelah semua skenario selesai, klik **Export CSV** untuk lampiran, lalu ambil screenshot halaman untuk Gambar 4.50.
 
@@ -270,7 +271,7 @@ Klasifikasi otomatis: serangan + alert sasaran = **TP**, serangan tanpa alert = 
 | **Jam** | Sinkronkan jam laptop. Selisih jam membuat waktu di lembar uji tidak cocok dengan log server |
 | **Pengulangan** | Setiap skenario diuji **10 kali**; skenario dengan dua varian dibagi **5 + 5**. Setiap serangan dipasangkan dengan satu **kontrol normal** (10 per skenario) untuk menghitung false positive |
 | **Skenario yang memblokir** (semua kecuali S02) | **Jangan membuka blokir manual** di antara percobaan. Script respons mengabaikan blokir baru (`duplicate_ignored`) bila timer lama masih berjalan. Tunggu `unblocked` oleh `wazuh:auto-expire` (30 menit) atau pakai IP lain. Lalu buka ban perangkat di dashboard (**Device & Akun Ban**) |
-| **Pencatatan** | Pakai halaman **Laporan Efektivitas** (bagian 2.6): tekan Mulai dan Selesai untuk setiap percobaan. Alert, Telegram, blokir, dan waktunya terisi sendiri. Catat manual hanya HTTP dan akses setelahnya untuk tabel hasil per skenario |
+| **Pencatatan** | Pakai halaman **Laporan Efektivitas** (bagian 2.6): tekan Mulai untuk setiap percobaan; serangan selesai sendiri saat terdeteksi, kontrol normal ditutup dengan Selesai. Alert, Telegram, blokir, dan waktunya terisi sendiri. Catat manual hanya HTTP dan akses setelahnya untuk tabel hasil per skenario |
 | **Kode pesanan** | Tulis **tanpa tanda `#`**, misalnya `ORD-G4MHN2Z5` |
 
 Metrik yang dihitung: detection rate, false positive, waktu deteksi (serangan → alert), waktu notifikasi (alert → Telegram), waktu respons (alert → blokir).
@@ -502,7 +503,7 @@ sudo grep -F '"path":"/etc/nginx' /var/ossec/logs/alerts/alerts.json | tail -n 1
 sudo grep -F 'ecommerce-security/.env' /var/ossec/logs/alerts/alerts.json | tail -n 1 | python3 -m json.tool | grep -E '"id"|"path"|"name"|"login_user"'
 ```
 
-**Pemulihan (sebagai `ubuntu`, setiap selesai satu varian; tekan Selesai dulu):**
+**Pemulihan (sebagai `ubuntu`, setiap selesai satu varian; tunggu sampai percobaan berstatus TP dulu):**
 
 ```bash
 sudo cp /root/s02-backup/ecommerce-skripsi "$(readlink -f /etc/nginx/sites-enabled/ecommerce-skripsi)"
@@ -565,7 +566,7 @@ Cek: halaman utama normal kembali. Akun pengelola2 **tetap aktif** karena dipaka
    sudo grep -E 'user_login_failed|user_bruteforce_attempt' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 6 | cut -c1-230
    ```
 
-   Harus ada `user_bruteforce_attempt` dengan `lockout_minutes=15`. Tekan **Selesai**: hasil **TP** dengan rule **110301**, kolom Telegram dan Blokir bertanda "-" (memang tidak diwajibkan). **Tidak ada** Telegram dan **tidak ada** baris baru di IP Response.
+   Harus ada `user_bruteforce_attempt` dengan `lockout_minutes=15`. Hasil **TP** muncul sendiri dengan rule **110301**, kolom Telegram dan Blokir bertanda "-" (memang tidak diwajibkan). **Tidak ada** Telegram dan **tidak ada** baris baru di IP Response.
 5. Setelah 15 menit, login dengan password benar → berhasil.
 6. Untuk admin: ulangi di `/admin/login` dengan akun admin uji → rule **110303**, admin dikunci 15 menit. Jangan lakukan dari jaringan atau Tailscale yang dipakai administrasi.
 
@@ -583,7 +584,7 @@ Cek: halaman utama normal kembali. Akun pengelola2 **tetap aktif** karena dipaka
    ```
 
    Hasil: **403** (Turnstile gagal). Setelah permintaan ke-3, Wazuh memicu **110306** dan IP Kali diblokir, jadi permintaan berikutnya juga 403 tetapi dari Nginx.
-3. Tekan **Selesai**: hasil **TP** dengan rule **110306**, Telegram ✓ dan Blokir ✓.
+3. Hasil **TP** muncul sendiri dengan rule **110306**, Telegram ✓ dan Blokir ✓.
 4. Untuk admin: ganti URL menjadi `https://saladinshop.duckdns.org/api/admin/login` → rule **110307**.
 5. Tunggu blokir habis (30 menit) atau buka dari dashboard sebelum uji berikutnya.
 
@@ -617,7 +618,7 @@ Cek: halaman utama normal kembali. Akun pengelola2 **tetap aktif** karena dipaka
 1. Mulai dari jendela bersih (≥ 15 menit sejak uji login terakhir dari IP yang sama). Tekan **Mulai** (S04, `V1 ulangan N`).
 2. Di form login, masukkan **5 email berbeda** (boleh tidak terdaftar) dengan password salah, CAPTCHA diselesaikan tiap kali.
 3. Login dengan akun yang **benar** dari IP yang sama → **429**. IP tidak diblokir, halaman toko tetap terbuka.
-4. ADMIN: `grep -F 'credential_stuffing_attempt' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 3`. Cari `distinct_accounts=5` dan `lockout_minutes=15`. Tekan **Selesai**: **TP** rule **110400**, tanpa Telegram, tanpa blokir.
+4. ADMIN: `grep -F 'credential_stuffing_attempt' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 3`. Cari `distinct_accounts=5` dan `lockout_minutes=15`. Hasil **TP** muncul sendiri dengan rule **110400**, tanpa Telegram, tanpa blokir.
 
 **Langkah uji V2 (terminal Kali).**
 
@@ -633,7 +634,7 @@ Cek: halaman utama normal kembali. Akun pengelola2 **tetap aktif** karena dipaka
    ```
 
    Hasil: **403** semua. Rule **110306**, Telegram, IP Kali diblokir 30 menit.
-3. Tekan **Selesai**: **TP** rule **110306**, Telegram ✓, Blokir ✓.
+3. Hasil **TP** muncul sendiri dengan rule **110306**, Telegram ✓, Blokir ✓.
 
 **Kontrol normal.** Pengguna salah ketik email sekali lalu benar → tanpa pembatasan dan tanpa alert.
 

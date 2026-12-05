@@ -306,8 +306,10 @@ export default function AdminEffectivenessPage() {
           </div>
         </div>
         <p className="text-[11px] text-neutral-500">
-          Tekan Mulai tepat sebelum serangan atau kontrol dijalankan, lalu tekan Selesai setelah langkah terakhir.
-          Hasil terisi sendiri: alert sasaran, Telegram, blokir, dan waktu deteksi dari kolom waktu kejadian pada log.
+          Tekan Mulai tepat sebelum serangan atau kontrol dijalankan. Percobaan serangan selesai sendiri begitu alert
+          sasaran tercatat; kontrol normal, dan serangan yang tidak terdeteksi, ditutup dengan tombol Selesai setelah
+          langkah terakhir. Hasil terisi sendiri: alert sasaran, Telegram, blokir, dan waktu deteksi dari kolom waktu
+          kejadian pada log.
         </p>
         {active.length > 0 && (
           <div className="space-y-2">

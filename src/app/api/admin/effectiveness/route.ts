@@ -76,6 +76,20 @@ export async function GET(req: NextRequest) {
   }
 
   const evaluations = runs.map((run) => evaluateRun(run, alerts, blocks, now));
+
+  // An attack run closes itself once its target alert is recorded: endedAt
+  // becomes the alert time, so blocks and Telegram results that arrive within
+  // the next 120 seconds still count. Normal runs, and attacks that are never
+  // detected (FN), are still closed with the Selesai button.
+  for (const [i, run] of runs.entries()) {
+    const alert = evaluations[i].alert;
+    if (run.endedAt || run.label !== 'attack' || !alert) continue;
+    const endedAt = new Date(Math.max(alert.alertAt.getTime(), run.startedAt.getTime()));
+    await prisma.effectivenessRun.updateMany({ where: { id: run.id, endedAt: null }, data: { endedAt } });
+    runs[i] = { ...run, endedAt };
+    evaluations[i] = evaluateRun(runs[i], alerts, blocks, now);
+  }
+
   const byScenario = SCENARIOS.map((s) =>
     summarize(
       s.id,
