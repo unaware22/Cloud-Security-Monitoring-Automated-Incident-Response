@@ -1449,7 +1449,7 @@ Tabel 4.10. Hasil pengujian S03.
 | V1: setelah 15 menit | Login kembali dapat dilakukan | [isi] |
 | V2: tiga permintaan login tanpa token Turnstile ke akun yang sama | Ditolak 403; rule 110306 (admin: 110307); Telegram; Active Response memblokir IP | Sesuai; pada 6 Desember 2026 kelima tebakan dari `kamus.txt` ditolak 403, alert 110306 tercatat pukul 22.19.42 WIB dengan deskripsi *Scripted brute force on one customer account*, Telegram terkirim pukul 22.19, dan Laporan Efektivitas menilai percobaan sebagai TP dengan waktu deteksi 0,080 detik dan waktu blokir 3,298 detik |
 | V2: ban perangkat dan akun | Tidak ada ban perangkat maupun akun, karena skrip tidak menyimpan *cookie* perangkat dan akun yang ditebak milik korban | Sesuai; halaman Device & Account Ban tidak menampilkan entri baru; kejadian `user_login_bot_attempt` tercatat di Security Events dengan rule 110304 dan kode 403 |
-| V2: akses penguji berikutnya | Ditolak 403 oleh Nginx selama 30 menit, lalu pulih otomatis | Sesuai; IP penguji tercatat di IP Response pukul 22.19 WIB dengan masa blokir sampai 22.49 WIB oleh `wazuh-active-response`; pada percobaan pukul 21.36 WIB, halaman login yang dibuka tiga menit setelah blokir dijawab *403 Forbidden* oleh Nginx; [isi: pemulihan otomatis setelah 30 menit] |
+| V2: akses penguji berikutnya | Ditolak 403 oleh Nginx selama 30 menit, lalu pulih otomatis | Sesuai; IP penguji tercatat di IP Response pukul 22.19 WIB dengan masa blokir sampai 22.49 WIB oleh `wazuh-active-response`; pada percobaan pukul 21.36 WIB, halaman login yang dibuka tiga menit setelah blokir dijawab *403 Forbidden* oleh Nginx; blokir dibuka otomatis oleh `wazuh:auto-expire` pukul 22.49 WIB, tepat 30 menit setelah blokir, dan IP Response tidak lagi menampilkan IP yang terblokir |
 | V2: penguji berganti IP melalui VPN pada browser | Situs dapat dibuka kembali karena yang diblokir hanya IP | Sesuai; melalui ekstensi VPN dengan lokasi Amsterdam pukul 21.44 WIB, halaman toko dapat dibuka kembali dari browser penguji |
 | Kontrol normal | Satu kesalahan ketik tidak dibatasi; login berhasil | [isi] |
 
@@ -1481,13 +1481,17 @@ Tabel 4.10. Hasil pengujian S03.
 
 (g) V2: halaman login dari IP yang diblokir dijawab *403 Forbidden* oleh Nginx (percobaan pukul 21.36 WIB).
 
+![Buka blokir otomatis](gambar-bab4/s03-v2-unblock.png)
+
+(h) V2: blokir dibuka otomatis oleh `wazuh:auto-expire` pukul 22.49 WIB; IP administrator pada riwayat disamarkan.
+
 ![Device & Account Ban S03](gambar-bab4/s03-v2-device-ban.png)
 
-(h) V2: tidak ada ban perangkat maupun akun baru; riwayat yang tampil berasal dari pengujian S01.
+(i) V2: tidak ada ban perangkat maupun akun baru; riwayat yang tampil berasal dari pengujian S01.
 
 ![Akses melalui VPN](gambar-bab4/s03-v2-vpn.png)
 
-(i) V2: halaman toko dapat dibuka kembali setelah penguji berganti IP melalui VPN.
+(j) V2: halaman toko dapat dibuka kembali setelah penguji berganti IP melalui VPN.
 
 [Sisipkan tangkapan layar V1 bila V1 tetap diuji: respons 429 pada browser dan rule 110301 di Laporan Efektivitas.]
 
