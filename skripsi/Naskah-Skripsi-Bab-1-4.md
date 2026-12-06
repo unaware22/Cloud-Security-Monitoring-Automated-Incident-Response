@@ -512,8 +512,8 @@ Tabel 3.18. Rancangan rule Wazuh.
 |---|---|---|---|
 | S01 | `sql_injection_attempt` | 110100 tunggal (level 12) | Blokir otomatis; Telegram |
 | S02 | Perubahan file penting yang dipantau FIM (mode *whodata*) | 110200 file diubah, 110201 file ditambah, dan 110202 file dihapus (level 12), hanya untuk path pada Tabel 3.17; alert memuat pengguna dan proses | Telegram, tanpa blokir; pemulihan dan pencabutan akses oleh administrator |
-| S03 | `user_login_failed`, `admin_login_failed`, `user_login_bot_attempt`, `admin_login_bot_attempt` | Melalui browser: 110300 tunggal (level 5) dan 110301 korelasi, 5 kegagalan pada akun yang sama dalam 900 detik (level 8); admin 110302 tunggal (level 6) dan 110303 korelasi, 5 kegagalan dari IP yang sama dalam 900 detik (level 8). Melalui skrip: 110304 dan 110305, login tanpa token Turnstile yang sah (level 6 dan 7), serta 110306 dan 110307 korelasi, 3 kejadian dari IP yang sama dalam 300 detik (level 12 dan 13) | 110301 dan 110303: login dikunci 15 menit, dicatat ke dasbor tanpa Telegram. 110306 dan 110307: blokir otomatis; Telegram |
-| S04 | `credential_stuffing_attempt`, `account_takeover_attempt` | 110400 kegagalan pada lima akun berbeda dari satu IP dalam 15 menit (level 8); 110401 satu akun dicoba dari lima IP berbeda (level 8); varian skrip ditangkap rule 110306 | 110400 dan 110401: login dikunci 15 menit, dicatat ke dasbor tanpa Telegram. Varian skrip: blokir otomatis melalui 110306; Telegram |
+| S03 | `user_login_failed`, `admin_login_failed`, `user_login_bot_attempt`, `admin_login_bot_attempt` | Melalui browser: 110300 tunggal (level 5) dan 110301 korelasi, 5 kegagalan pada akun yang sama dalam 900 detik (level 8); admin 110302 tunggal (level 6) dan 110303 korelasi, 5 kegagalan dari IP yang sama dalam 900 detik (level 8). Melalui skrip: 110304 dan 110305, login tanpa token Turnstile yang sah (level 6 dan 7), serta 110306 korelasi, 3 kejadian dari IP yang sama ke akun pelanggan yang sama dalam 300 detik (level 12), dan 110307 korelasi, 3 kejadian login admin dari IP yang sama dalam 300 detik (level 13) | 110301 dan 110303: login dikunci 15 menit, dicatat ke dasbor tanpa Telegram. 110306 dan 110307: blokir otomatis; Telegram |
+| S04 | `credential_stuffing_attempt`, `account_takeover_attempt`, `user_login_bot_attempt` | 110400 kegagalan pada lima akun berbeda dari satu IP dalam 15 menit (level 8); 110401 satu akun dicoba dari lima IP berbeda (level 8); 110402 korelasi, 3 login tanpa token Turnstile dari IP yang sama ke akun yang berbeda dalam 300 detik (level 12) | 110400 dan 110401: login dikunci 15 menit, dicatat ke dasbor tanpa Telegram. 110402: blokir otomatis; Telegram |
 | S05 | `unauthorized_object_access_attempt` | 110500 tunggal (level 8); 110501 korelasi, 3 kejadian dalam 300 detik (level 12) | Blokir otomatis dan Telegram oleh 110501 |
 | S06 | `checkout_abuse`, `bot_order_attempt` | 110600 dan 110602 tunggal (level 6); 110601 korelasi 3 dalam 600 detik (level 10); 110603 korelasi 3 dalam 300 detik (level 10) | Blokir otomatis dan Telegram oleh 110603; 110600–110602 dicatat |
 | S07 | `voucher_abuse_attempt`, `checkout_tampering_attempt` | 110700 voucher ditolak (level 5); 110701 pemakaian ulang (level 8); 110702 manipulasi harga (level 10) | 110700 dan 110701 dicatat tanpa Telegram; blokir otomatis dan Telegram oleh 110702 |
@@ -532,7 +532,7 @@ Tabel 3.19. Parameter respons pada Wazuh Manager.
 | `<command>` | `name` dan `executable` | saladinshop-ip-control, `saladinshop-ip-control.py` | Skrip blokir yang dijalankan agent |
 | `<command>` | `timeout_allowed` | yes | Skrip dapat dipanggil ulang untuk membuka blokir |
 | `<active-response>` | `location` | local | Skrip dijalankan oleh agent yang mengirim kejadian, yaitu agent EC2 aplikasi |
-| `<active-response>` | `rules_id` | 110100, 110306, 110307, 110501, 110603, 110702, 110800, 110900, 110901, 111003, 111102 | Rule yang memicu blokir otomatis (tingkat "blokir" pada Tabel 3.7) |
+| `<active-response>` | `rules_id` | 110100, 110306, 110307, 110402, 110501, 110603, 110702, 110800, 110900, 110901, 111003, 111102 | Rule yang memicu blokir otomatis (tingkat "blokir" pada Tabel 3.7) |
 | `<active-response>` | `timeout` | 1800 | Blokir dibuka otomatis setelah 30 menit |
 | `<integration>` | `name` | custom-n8n | Skrip integrasi yang mengirim alert ke n8n |
 | `<integration>` | `hook_url` | Alamat *webhook* wazuh-alert pada n8n melalui nama host Tailscale | Tujuan pengiriman alert (disamarkan pada naskah) |
@@ -621,8 +621,8 @@ Tabel 3.21. Lapisan OSI utama pada setiap skenario.
 |---|---|---|---|
 | S01 SQL injection | 7 dan 3 | Perintah SQL diselipkan pada kata kunci pencarian sehingga serangan berada di isi permintaan; setelah terdeteksi, IP penyerang diblokir | URL di-*decode* sampai tiga putaran, pola SQL ditolak 400; rule 110100 level 12; blokir 1800 detik |
 | S02 *Web defacement* | 7 | Yang diubah adalah file aplikasi web, yaitu konfigurasi Nginx dan `.env`; perubahan dilakukan melalui SSH sehingga tidak ada IP yang diblokir | FIM *whodata* pada `/etc/nginx`, `.env`, file *compose*, dan Dockerfile; rule 110200–110202 level 12 |
-| S03 *Brute force* | 7 (V1); 7 dan 3 (V2) | Tebakan kata sandi dikirim melalui form login; login dari skrip tidak membawa token Turnstile sehingga IP-nya diblokir | V1: 5 kegagalan dalam 900 detik, login dikunci 15 menit, rule 110301/110303 level 8. V2: 3 login tanpa token dalam 300 detik, rule 110306/110307 level 12/13, blokir 1800 detik |
-| S04 *Credential stuffing* | 7 (V1); 7 dan 3 (V2) | Daftar kredensial dicoba pada banyak akun melalui form login; jumlah akun berbeda per IP hanya terlihat di aplikasi | V1: 5 akun berbeda dari satu IP dalam 900 detik, login dari IP itu dikunci 15 menit, rule 110400 level 8. V2: rule 110306, blokir 1800 detik |
+| S03 *Brute force* | 7 (V1); 7 dan 3 (V2) | Tebakan kata sandi dikirim melalui form login; login dari skrip tidak membawa token Turnstile sehingga IP-nya diblokir | V1: 5 kegagalan dalam 900 detik, login dikunci 15 menit, rule 110301/110303 level 8. V2: 3 login tanpa token ke akun yang sama dalam 300 detik, rule 110306/110307 level 12/13, blokir 1800 detik |
+| S04 *Credential stuffing* | 7 (V1); 7 dan 3 (V2) | Daftar kredensial dicoba pada banyak akun melalui form login; jumlah akun berbeda per IP hanya terlihat di aplikasi | V1: 5 akun berbeda dari satu IP dalam 900 detik, login dari IP itu dikunci 15 menit, rule 110400 level 8. V2: 3 login tanpa token ke akun yang berbeda dalam 300 detik, rule 110402 level 12, blokir 1800 detik |
 | S05 BOLA | 7 dan 3 | Penyerang mengganti kode pesanan pada URL; kepemilikan pesanan hanya dapat diperiksa aplikasi; percobaan berulang diblokir | Pesanan milik akun lain dijawab 404; rule 110501 level 12 setelah 3 kejadian dalam 300 detik; blokir 1800 detik |
 | S06 *Checkout abuse* | 7 dan 3 | Pembeda bot dan pembeli adalah token Turnstile pada isi permintaan; pola berulang dari satu IP diblokir | Rule 110603 level 10 setelah 3 *checkout* tanpa token dalam 300 detik; maksimal 3 pesanan belum dibayar per akun dan 5 per IP; blokir 1800 detik |
 | S07 *Voucher abuse* | 7 dan 3 | Kolom diskon atau harga ditambahkan pada isi permintaan; tampilan toko tidak pernah mengirim kolom tersebut sehingga permintaan itu disengaja | Harga dihitung ulang di server; rule 110702 level 10; blokir 1800 detik |
@@ -649,7 +649,7 @@ Tabel 3.22. Skenario pengujian.
 | S01 SQL injection | Pola SQL pada kolom pencarian produk | Deteksi pola setelah URL di-*decode*, lalu ditolak 400; *query* terparameter melalui Prisma | Rule 110100; blokir IP 30 menit oleh Nginx dan perangkat 30 menit oleh *middleware* |
 | S02 *Web defacement* | Penyerang yang telah memperoleh akses server (V1) mengubah konfigurasi Nginx sehingga halaman utama menampilkan promosi judi online; (V2) mengganti kunci Midtrans pada `.env` dengan kunci milik pelaku | Akun Linux dan kunci SSH terpisah untuk setiap pengelola; izin file `.env` terbatas | FIM 110200 dengan *whodata*; Telegram memuat file yang berubah; pemulihan file dan pencabutan akses akun yang dipakai oleh administrator; tanpa blokir IP |
 | S03 *Brute force* | V1: lima login gagal pada satu akun dalam 15 menit melalui browser. V2: login berulang dengan skrip dari terminal Kali Linux | Login dikunci 15 menit setelah lima kegagalan (pelanggan per akun dan IP, admin per IP); Nginx 5 permintaan per menit; Turnstile | V1: rule 110301 (pelanggan) atau 110303 (admin), dicatat ke dasbor tanpa Telegram dan tanpa blokir. V2: rule 110306 atau 110307, blokir IP 30 menit dan Telegram |
-| S04 *Credential stuffing* | V1: login ke lima akun berbeda dari satu IP dalam 15 menit melalui browser. V2: daftar kredensial dicoba dengan skrip dari terminal | Login dari IP tersebut ditolak 429 selama 15 menit walaupun kata sandi benar; Turnstile | V1: rule 110400, dicatat ke dasbor tanpa Telegram dan tanpa blokir. V2: rule 110306, blokir IP 30 menit dan Telegram |
+| S04 *Credential stuffing* | V1: login ke lima akun berbeda dari satu IP dalam 15 menit melalui browser. V2: daftar kredensial dicoba dengan skrip dari terminal | Login dari IP tersebut ditolak 429 selama 15 menit walaupun kata sandi benar; Turnstile | V1: rule 110400, dicatat ke dasbor tanpa Telegram dan tanpa blokir. V2: rule 110402, blokir IP 30 menit dan Telegram |
 | S05 BOLA | Akun B membuka, memeriksa, membatalkan, dan memverifikasi pesanan milik akun A | Setiap *query* pesanan mensyaratkan pemilik sama dengan akun yang login; akun lain menerima 404 | Rule 110500 dan 110501; blokir IP 30 menit; perangkat dan akun dibatasi setelah 3 kejadian dalam 10 menit |
 | S06 *Checkout abuse* (pesanan oleh bot) | Skrip mengirim permintaan *checkout* berulang tanpa token Turnstile yang sah | Turnstile wajib pada *checkout*; maksimal 3 pesanan belum dibayar per akun dan 5 per IP; pembatas laju Nginx | Rule 110602 setiap kejadian; 110603 setelah 3 kejadian dalam 5 menit; blokir IP 30 menit dan Telegram |
 | S07 *Voucher abuse* (manipulasi diskon) | Menambahkan kolom diskon atau total harga pada permintaan *checkout*, misalnya diskon 100% | Diskon dihitung ulang di server; permintaan yang membawa kolom harga ditolak | Rule 110702; blokir IP 30 menit dan Telegram |
@@ -1052,8 +1052,9 @@ Tabel 4.4. Hasil pemasangan rule Wazuh.
 | 110100 | S01 | Ya, 1800 detik | Ya | [isi] |
 | 110200, 110201, 110202 | S02 | Tidak | Ya | [isi] |
 | 110301, 110303 | S03 melalui browser | Tidak (login dikunci 15 menit oleh aplikasi) | Tidak (dicatat ke dasbor) | [isi] |
-| 110306, 110307 | S03 dan S04 melalui skrip | Ya, 1800 detik | Ya | [isi] |
+| 110306, 110307 | S03 melalui skrip | Ya, 1800 detik | Ya | [isi] |
 | 110400, 110401 | S04 melalui browser | Tidak (login dikunci 15 menit oleh aplikasi) | Tidak (dicatat ke dasbor) | [isi] |
+| 110402 | S04 melalui skrip | Ya, 1800 detik | Ya | [isi] |
 | 110500, 110501 | S05 | Ya (110501) | Ya (110501) | [isi] |
 | 110600–110603 | S06 | Ya (110603), 1800 detik | 110603 | [isi] |
 | 110700, 110701, 110702 | S07 | Ya (110702), 1800 detik | 110702 | [isi] |
@@ -1070,7 +1071,7 @@ Tindakan setelah rule terpicu diatur pada `/var/ossec/etc/ossec.conf` di EC2 Waz
 
 Gambar 4.30. Konfigurasi Active Response dan integrasi n8n pada Wazuh Manager.
 
-Blok `<command>` mendaftarkan skrip `saladinshop-ip-control.py` dengan `<timeout_allowed>yes</timeout_allowed>`, yang berarti skrip dapat dipanggil ulang untuk membatalkan tindakannya. Blok `<active-response>` menghubungkan skrip tersebut dengan sebelas rule pemicu, yaitu 110100, 110306, 110307, 110501, 110603, 110702, 110800, 110900, 110901, 111003, dan 111102. Rule 110306 dan 110307 menangani login dari skrip pada S03 dan S04, sedangkan pembatasan login melalui browser (110301, 110303, 110400, dan 110401) tidak memblokir IP. Nilai `<location>local</location>` membuat skrip dijalankan oleh agent yang mengirim kejadian, yaitu agent pada EC2 aplikasi. Skrip tersebut menulis `deny IP;` ke daftar blokir Nginx sesuai peran pelaksana pada Tabel 3.5. Nilai `<timeout>1800</timeout>` membuat Wazuh memanggil skrip kembali setelah 1.800 detik untuk menghapus IP dari daftar blokir, sehingga blokir berakhir otomatis setelah 30 menit sesuai Subbab 3.2.3. Rule S02 dan rule yang dapat dipicu pelanggan biasa, termasuk rule pembatasan login, tidak dimasukkan ke blok ini. Seluruh nilai pada Gambar 4.30 sesuai dengan parameter pada Tabel 3.19.
+Blok `<command>` mendaftarkan skrip `saladinshop-ip-control.py` dengan `<timeout_allowed>yes</timeout_allowed>`, yang berarti skrip dapat dipanggil ulang untuk membatalkan tindakannya. Blok `<active-response>` menghubungkan skrip tersebut dengan dua belas rule pemicu, yaitu 110100, 110306, 110307, 110402, 110501, 110603, 110702, 110800, 110900, 110901, 111003, dan 111102. Rule 110306 dan 110307 menangani login dari skrip pada S03, rule 110402 menangani login dari skrip pada S04, sedangkan pembatasan login melalui browser (110301, 110303, 110400, dan 110401) tidak memblokir IP. Nilai `<location>local</location>` membuat skrip dijalankan oleh agent yang mengirim kejadian, yaitu agent pada EC2 aplikasi. Skrip tersebut menulis `deny IP;` ke daftar blokir Nginx sesuai peran pelaksana pada Tabel 3.5. Nilai `<timeout>1800</timeout>` membuat Wazuh memanggil skrip kembali setelah 1.800 detik untuk menghapus IP dari daftar blokir, sehingga blokir berakhir otomatis setelah 30 menit sesuai Subbab 3.2.3. Rule S02 dan rule yang dapat dipicu pelanggan biasa, termasuk rule pembatasan login, tidak dimasukkan ke blok ini. Seluruh nilai pada Gambar 4.30 sesuai dengan parameter pada Tabel 3.19.
 
 Blok `<integration>` bernama custom-n8n dijalankan oleh modul *integrator* Wazuh. Setiap kali alert yang nomornya tercantum pada `<rule_id>` terbit, modul ini menjalankan skrip `custom-n8n` yang mengirim alert berformat JSON melalui permintaan HTTP POST ke `<hook_url>`, yaitu alamat *webhook* wazuh-alert pada workflow 1 di n8n. Alamat tersebut memakai nama host Tailscale, sehingga hanya dapat dijangkau dari dalam jaringan privat. Nilai `<api_key>` dikirim pada header `X-Wazuh-Token` dan dicocokkan oleh autentikasi *Header Auth* pada node *Webhook* (Subbab 4.3.1), sehingga permintaan tanpa token yang benar ditolak. Nilai `<timeout>` 10 detik dan `<retries>` 3 membuat pengiriman dicoba ulang apabila n8n sedang tidak menjawab. Daftar `<rule_id>` menentukan rule yang dikirim ke n8n. Daftar tersebut berisi rule yang memicu blokir, rule S02, rule pembatasan login 110301, 110303, 110400, dan 110401, serta rule 120000 yang membawa hasil tindakan agent. Rule pembatasan login berlevel 8 sehingga oleh workflow 1 hanya dicatat ke dasbor tanpa dikirim ke Telegram. Rule lain yang dapat dipicu pelanggan biasa serta rule pembatasan perangkat dan akun sengaja tidak dimasukkan agar administrator tidak menerima terlalu banyak pesan. Rule tersebut tetap tercatat dan dapat dilihat pada Wazuh Dashboard. Alamat *webhook* dan kunci API disamarkan pada gambar.
 
@@ -1365,7 +1366,7 @@ Tabel 4.8. Rekap ulangan S01.
 
 **Tujuan dan kondisi awal.** Pengujian ini memeriksa apakah perubahan file penting oleh penyerang yang telah memperoleh akses ke server terdeteksi, akun yang dipakai dapat dikenali, dan administrator menerima notifikasi. Sebelum pengujian, akun uji pengelola2 dengan kunci SSH sendiri dan hak `sudo` dibuat pada EC2 aplikasi untuk mensimulasikan akses penyerang, sehingga perubahan yang dilakukannya dapat dibedakan dari perubahan oleh administrator yang memakai akun ubuntu. Keberadaan akun tersebut ditunjukkan pada Gambar 4.52a. FIM berjalan dalam mode *whodata* dengan cakupan pada Tabel 3.17, dan salinan cadangan file yang akan diubah disimpan di luar folder yang dipantau.
 
-**Pelaksanaan.** Penguji berperan sebagai penyerang dan masuk ke EC2 aplikasi melalui SSH sebagai pengelola2. Pada varian pertama (V1), pengelola2 mengunggah halaman tiruan promosi judi online dari laptopnya melalui SSH (`scp`), lalu menambahkan blok `location = /` pada file konfigurasi Nginx `/etc/nginx/sites-available/ecommerce-skripsi` sehingga halaman utama menampilkan halaman tersebut, lalu memuat ulang Nginx. Pada varian kedua (V2), pengelola2 mengganti nilai kunci Midtrans pada `.env` dengan kunci uji milik pelaku. Setelah setiap varian, administrator memulihkan file dari cadangan. Pencabutan akses diperagakan satu kali dengan mengunci akun pengelola2; pada ulangan lain akun tetap aktif agar dapat dipakai kembali. Sebagai kontrol normal, administrator menjalankan *deploy* sah dengan `git pull` yang hanya mengubah folder kode sumber.
+**Pelaksanaan.** Penguji berperan sebagai penyerang dan masuk ke EC2 aplikasi melalui SSH sebagai pengelola2. Pada varian pertama (V1), penguji membuat halaman tiruan promosi judi online berupa file `index.html` di laptopnya (Gambar 4.52b), pengelola2 mengunggahnya ke EC2 aplikasi melalui SSH dengan `scp` (Gambar 4.52c), lalu menambahkan blok `location = /` pada file konfigurasi Nginx `/etc/nginx/sites-available/ecommerce-skripsi` sehingga halaman utama menampilkan halaman tersebut, lalu memuat ulang Nginx. Pada varian kedua (V2), pengelola2 mengganti nilai kunci Midtrans pada `.env` dengan kunci uji milik pelaku. Setelah setiap varian, administrator memulihkan file dari cadangan. Pencabutan akses diperagakan satu kali dengan mengunci akun pengelola2; pada ulangan lain akun tetap aktif agar dapat dipakai kembali. Sebagai kontrol normal, administrator menjalankan *deploy* sah dengan `git pull` yang hanya mengubah folder kode sumber.
 
 **Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.9 dan Gambar 4.52.
 
@@ -1384,37 +1385,45 @@ Tabel 4.9. Hasil pengujian S02.
 
 (a) Akun uji pengelola2 untuk mensimulasikan penyerang, dengan grup `sudo` dan kunci SSH sendiri.
 
+![Pembuatan halaman tiruan](gambar-bab4/s02-v1-buat-halaman.png)
+
+(b) V1: halaman tiruan judi online dibuat sebagai file `index.html` di laptop penguji; semua nama, angka, dan tombol fiktif.
+
+![Pengunggahan halaman tiruan](gambar-bab4/s02-v1-scp.png)
+
+(c) V1: file `index.html` diunggah ke EC2 aplikasi sebagai pengelola2 melalui `scp`; alamat server disamarkan.
+
 ![Perubahan konfigurasi Nginx](gambar-bab4/s02-v1-nano.png)
 
-(b) V1: pengelola2 menambahkan blok `location = /` pada konfigurasi Nginx.
+(d) V1: pengelola2 menambahkan blok `location = /` pada konfigurasi Nginx.
 
 ![Halaman tiruan judi online](gambar-bab4/s02-v1-halaman-judol.png)
 
-(c) V1: halaman utama toko menampilkan halaman tiruan judi online.
+(e) V1: halaman utama toko menampilkan halaman tiruan judi online.
 
 ![Telegram V1](gambar-bab4/s02-v1-telegram.png)
 
-(d) V1: notifikasi Telegram alert 110200.
+(f) V1: notifikasi Telegram alert 110200.
 
 ![Perubahan .env](gambar-bab4/s02-v2-env.png)
 
-(e) V2: kunci Midtrans pada `.env` sebelum (atas) dan sesudah (bawah) diubah; nilai kunci disamarkan.
+(g) V2: kunci Midtrans pada `.env` sebelum (atas) dan sesudah (bawah) diubah; nilai kunci disamarkan.
 
 ![Telegram V2](gambar-bab4/s02-v2-telegram.png)
 
-(f) V2: notifikasi Telegram alert 110200 untuk `.env`.
+(h) V2: notifikasi Telegram alert 110200 untuk `.env`.
 
 ![Data whodata V1](gambar-bab4/s02-v1-alert-whodata.png)
 
-(g) Data *whodata* pada alert V1: konfigurasi Nginx diubah oleh pengelola2 dengan `nano`.
+(i) Data *whodata* pada alert V1: konfigurasi Nginx diubah oleh pengelola2 dengan `nano`.
 
 ![Data whodata V2 dan pemulihan](gambar-bab4/s02-alert-whodata.png)
 
-(h) Data *whodata* pada alert: pemulihan konfigurasi Nginx oleh ubuntu dengan `cp` (atas) dan perubahan `.env` oleh pengelola2 dengan `nano` (bawah).
+(j) Data *whodata* pada alert: pemulihan konfigurasi Nginx oleh ubuntu dengan `cp` (atas) dan perubahan `.env` oleh pengelola2 dengan `nano` (bawah).
 
 ![Halaman utama setelah pemulihan](gambar-bab4/s02-pulih-halaman.png)
 
-(i) Halaman utama toko setelah konfigurasi Nginx dipulihkan.
+(k) Halaman utama toko setelah konfigurasi Nginx dipulihkan.
 
 Gambar 4.52. Bukti deteksi dan pemulihan S02.
 
@@ -1438,7 +1447,7 @@ Tabel 4.10. Hasil pengujian S03.
 | V1: kegagalan ke-5 | Kejadian `user_bruteforce_attempt`; rule 110301 (admin: 110303) dicatat ke dasbor tanpa Telegram | [isi] |
 | V1: login dengan kata sandi benar dari IP yang sama | Ditolak 429 selama 15 menit; IP tidak diblokir; halaman lain tetap dapat dibuka | [isi] |
 | V1: setelah 15 menit | Login kembali dapat dilakukan | [isi] |
-| V2: tiga permintaan login tanpa token Turnstile | Ditolak 403; rule 110306 (admin: 110307); Telegram; Active Response memblokir IP | [isi] |
+| V2: tiga permintaan login tanpa token Turnstile ke akun yang sama | Ditolak 403; rule 110306 (admin: 110307); Telegram; Active Response memblokir IP | [isi] |
 | V2: akses penguji berikutnya | Ditolak 403 oleh Nginx selama 30 menit, lalu pulih otomatis | [isi] |
 | Kontrol normal | Satu kesalahan ketik tidak dibatasi; login berhasil | [isi] |
 
@@ -1465,17 +1474,17 @@ Tabel 4.11. Hasil pengujian S04.
 | V1: akun ke-1 sampai ke-4 | Login gagal (401); belum ada pembatasan | [isi] |
 | V1: akun ke-5 | Kejadian `credential_stuffing_attempt`; rule 110400 dicatat ke dasbor tanpa Telegram | [isi] |
 | V1: login dengan kata sandi benar dari IP yang sama | Ditolak 429 selama 15 menit; IP tidak diblokir | [isi] |
-| V2: daftar kredensial dari skrip | Ditolak 403; rule 110306; Telegram; Active Response memblokir IP | [isi] |
+| V2: daftar kredensial dengan email berbeda dari skrip | Ditolak 403; rule 110402; Telegram; Active Response memblokir IP | [isi] |
 | V2: akses penguji berikutnya | Ditolak 403 oleh Nginx selama 30 menit | [isi] |
 | Kontrol satu akun | Tidak dianggap *credential stuffing* | [isi] |
 
-[Sisipkan tangkapan layar: (a) jumlah akun berbeda pada Security Events dan respons 429, (b) alert 110400 dan 110306, (c) pesan Telegram untuk varian skrip.]
+[Sisipkan tangkapan layar: (a) jumlah akun berbeda pada Security Events dan respons 429, (b) alert 110400 dan 110402, (c) pesan Telegram untuk varian skrip.]
 
 Gambar 4.54. Bukti deteksi dan respons S04.
 
 **Rekap ulangan.** [isi: tabel rekap lima ulangan V1 dan lima ulangan V2.]
 
-**Pembahasan.** *Credential stuffing* berbeda dari *brute force* karena setiap akun hanya dicoba sedikit, sehingga pembatas per akun tidak mendeteksinya. Detektor menghitung jumlah akun berbeda dari satu IP dalam jendela geser 15 menit. Jendela geser dipakai karena jendela tetap dapat dilewati apabila rangkaian percobaan dibagi di sekitar batas jendela (Tabel 4.5 nomor 4). Login dengan kata sandi benar dari IP tersebut tetap ditolak 429 selama 15 menit, sehingga kata sandi yang kebetulan cocok tidak dapat dimanfaatkan. Serangan nyata umumnya memakai daftar kredensial berukuran besar yang dijalankan dengan skrip, dan varian inilah yang diblokir melalui rule 110306. [isi: uraian hasil ulangan.]
+**Pembahasan.** *Credential stuffing* berbeda dari *brute force* karena setiap akun hanya dicoba sedikit, sehingga pembatas per akun tidak mendeteksinya. Detektor menghitung jumlah akun berbeda dari satu IP dalam jendela geser 15 menit. Jendela geser dipakai karena jendela tetap dapat dilewati apabila rangkaian percobaan dibagi di sekitar batas jendela (Tabel 4.5 nomor 4). Login dengan kata sandi benar dari IP tersebut tetap ditolak 429 selama 15 menit, sehingga kata sandi yang kebetulan cocok tidak dapat dimanfaatkan. Serangan nyata umumnya memakai daftar kredensial berukuran besar yang dijalankan dengan skrip, dan varian inilah yang diblokir melalui rule 110402. Rule ini dipisahkan dari rule *brute force* 110306 berdasarkan penanda akun (`account_ref`, nilai *hash* dari email): tiga login skrip ke akun yang sama dari satu IP memicu 110306, sedangkan tiga login skrip ke akun yang berbeda memicu 110402, sehingga kedua serangan dapat dibedakan walaupun keduanya sama-sama ditolak pada pemeriksaan Turnstile sebelum kata sandi diperiksa. [isi: uraian hasil ulangan.]
 
 ### 4.6.5 S05 Akses Pesanan Milik Akun Lain (BOLA)
 
@@ -1858,8 +1867,9 @@ Berkas berikut dipasang pada `/var/ossec/etc/rules/saladinshop_rules.xml` di EC2
      (level di bawah 10, tanpa Telegram, tanpa blokir).
      Lewat skrip atau terminal: login tanpa token Turnstile yang sah
      (user_login_bot_attempt / admin_login_bot_attempt). Tiga kali dalam
-     5 menit memicu 110306 atau 110307: Blokir IP + Telegram.
-     Rule 110306 juga menangkap credential stuffing berbasis skrip (S04).
+     5 menit ke akun pelanggan yang sama memicu 110306, atau 110307 untuk
+     login administrator: Blokir IP + Telegram. Login skrip ke akun yang
+     berbeda-beda adalah credential stuffing dan ditangkap 110402 (S04).
      ===================================================================== -->
 <group name="saladinshop,authentication,brute_force,">
 
@@ -1917,12 +1927,13 @@ Berkas berikut dipasang pada `/var/ossec/etc/rules/saladinshop_rules.xml` di EC2
     <group>authentication_failed,admin_login,bot,</group>
   </rule>
 
-  <!-- 3 login pelanggan berbasis skrip dalam 5 menit: Blokir IP + Telegram -->
+  <!-- 3 login skrip ke akun pelanggan yang sama dari satu IP dalam 5 menit: Blokir IP + Telegram -->
   <rule id="110306" level="12" frequency="3" timeframe="300">
     <if_matched_sid>110304</if_matched_sid>
     <same_field>ip_address</same_field>
-    <description>SALADINSHOP: Scripted customer login attack (brute force or credential stuffing tool) from $(ip_address)</description>
-    <group>authentication_failures,brute_force,credential_stuffing,active_response,</group>
+    <same_field>account_ref</same_field>
+    <description>SALADINSHOP: Scripted brute force on one customer account from $(ip_address)</description>
+    <group>authentication_failures,brute_force,active_response,</group>
     <mitre>
       <id>T1110</id>
     </mitre>
@@ -1947,7 +1958,8 @@ Berkas berikut dipasang pada `/var/ossec/etc/rules/saladinshop_rules.xml` di EC2
      Lewat browser: kegagalan pada 5 akun berbeda dari satu IP dalam 15
      menit (dihitung aplikasi) membuat login dari IP tersebut dibatasi
      15 menit. Rule 110400 dan 110401 hanya dicatat ke dasbor.
-     Lewat skrip: ditangkap rule 110306 (Blokir IP + Telegram).
+     Lewat skrip: 3 login tanpa token Turnstile ke akun yang berbeda dari
+     satu IP dalam 5 menit memicu 110402 (Blokir IP + Telegram).
      ===================================================================== -->
 <group name="saladinshop,authentication,credential_stuffing,">
 
@@ -1966,6 +1978,18 @@ Berkas berikut dipasang pada `/var/ossec/etc/rules/saladinshop_rules.xml` di EC2
     <field name="event_type" type="pcre2">^account_takeover_attempt$</field>
     <description>SALADINSHOP: One account targeted from many sources, last from $(ip_address)</description>
     <group>authentication_failed,account_takeover,login_limited,</group>
+  </rule>
+
+  <!-- 3 login skrip ke akun pelanggan yang berbeda dari satu IP dalam 5 menit: Blokir IP + Telegram -->
+  <rule id="110402" level="12" frequency="3" timeframe="300">
+    <if_matched_sid>110304</if_matched_sid>
+    <same_field>ip_address</same_field>
+    <different_field>account_ref</different_field>
+    <description>SALADINSHOP: Scripted credential stuffing on many customer accounts from $(ip_address)</description>
+    <group>authentication_failures,credential_stuffing,active_response,</group>
+    <mitre>
+      <id>T1110.004</id>
+    </mitre>
   </rule>
 
 </group>

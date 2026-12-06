@@ -88,8 +88,9 @@
      (level di bawah 10, tanpa Telegram, tanpa blokir).
      Lewat skrip atau terminal: login tanpa token Turnstile yang sah
      (user_login_bot_attempt / admin_login_bot_attempt). Tiga kali dalam
-     5 menit memicu 110306 atau 110307: Blokir IP + Telegram.
-     Rule 110306 juga menangkap credential stuffing berbasis skrip (S04).
+     5 menit ke akun pelanggan yang sama memicu 110306, atau 110307 untuk
+     login administrator: Blokir IP + Telegram. Login skrip ke akun yang
+     berbeda-beda adalah credential stuffing dan ditangkap 110402 (S04).
      ===================================================================== -->
 <group name="saladinshop,authentication,brute_force,">
 
@@ -147,12 +148,13 @@
     <group>authentication_failed,admin_login,bot,</group>
   </rule>
 
-  <!-- 3 login pelanggan berbasis skrip dalam 5 menit: Blokir IP + Telegram -->
+  <!-- 3 login skrip ke akun pelanggan yang sama dari satu IP dalam 5 menit: Blokir IP + Telegram -->
   <rule id="110306" level="12" frequency="3" timeframe="300">
     <if_matched_sid>110304</if_matched_sid>
     <same_field>ip_address</same_field>
-    <description>SALADINSHOP: Scripted customer login attack (brute force or credential stuffing tool) from $(ip_address)</description>
-    <group>authentication_failures,brute_force,credential_stuffing,active_response,</group>
+    <same_field>account_ref</same_field>
+    <description>SALADINSHOP: Scripted brute force on one customer account from $(ip_address)</description>
+    <group>authentication_failures,brute_force,active_response,</group>
     <mitre>
       <id>T1110</id>
     </mitre>
@@ -177,7 +179,8 @@
      Lewat browser: kegagalan pada 5 akun berbeda dari satu IP dalam 15
      menit (dihitung aplikasi) membuat login dari IP tersebut dibatasi
      15 menit. Rule 110400 dan 110401 hanya dicatat ke dasbor.
-     Lewat skrip: ditangkap rule 110306 (Blokir IP + Telegram).
+     Lewat skrip: 3 login tanpa token Turnstile ke akun yang berbeda dari
+     satu IP dalam 5 menit memicu 110402 (Blokir IP + Telegram).
      ===================================================================== -->
 <group name="saladinshop,authentication,credential_stuffing,">
 
@@ -196,6 +199,18 @@
     <field name="event_type" type="pcre2">^account_takeover_attempt$</field>
     <description>SALADINSHOP: One account targeted from many sources, last from $(ip_address)</description>
     <group>authentication_failed,account_takeover,login_limited,</group>
+  </rule>
+
+  <!-- 3 login skrip ke akun pelanggan yang berbeda dari satu IP dalam 5 menit: Blokir IP + Telegram -->
+  <rule id="110402" level="12" frequency="3" timeframe="300">
+    <if_matched_sid>110304</if_matched_sid>
+    <same_field>ip_address</same_field>
+    <different_field>account_ref</different_field>
+    <description>SALADINSHOP: Scripted credential stuffing on many customer accounts from $(ip_address)</description>
+    <group>authentication_failures,credential_stuffing,active_response,</group>
+    <mitre>
+      <id>T1110.004</id>
+    </mitre>
   </rule>
 
 </group>

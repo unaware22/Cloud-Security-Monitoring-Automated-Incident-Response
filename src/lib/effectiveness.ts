@@ -16,12 +16,13 @@ export type ScenarioConfig = {
 };
 
 // S03/S04: 110301, 110303, 110400 and 110401 are the browser (limiting)
-// variant; 110306 and 110307 are the scripted variant that is blocked.
+// variant. The scripted variant is blocked: 110306 (one customer account)
+// and 110307 (administrator) for S03, 110402 (many accounts) for S04.
 export const SCENARIOS: ScenarioConfig[] = [
   { id: 'S01', name: 'SQL Injection', alertRules: ['110100'] },
   { id: 'S02', name: 'Web Defacement', alertRules: ['110200', '110201', '110202'], ipless: true },
   { id: 'S03', name: 'Brute Force', alertRules: ['110301', '110303', '110306', '110307'] },
-  { id: 'S04', name: 'Credential Stuffing', alertRules: ['110400', '110401', '110306'] },
+  { id: 'S04', name: 'Credential Stuffing', alertRules: ['110400', '110401', '110402'] },
   { id: 'S05', name: 'BOLA', alertRules: ['110501'] },
   { id: 'S06', name: 'Checkout Abuse', alertRules: ['110603'] },
   { id: 'S07', name: 'Voucher Abuse', alertRules: ['110702'] },
@@ -33,14 +34,15 @@ export const SCENARIOS: ScenarioConfig[] = [
 // Rules in the Active Response <rules_id> list (ossec.conf): their alert must
 // end in an IP block.
 export const BLOCK_RULES = new Set([
-  '110100', '110306', '110307', '110501', '110603', '110702', '110800', '110900', '110901', '111003', '111102',
+  '110100', '110306', '110307', '110402', '110501', '110603', '110702', '110800', '110900', '110901', '111003',
+  '111102',
 ]);
 
 // Rules sent to Telegram (level 10 or more). Rules with a lower level are only
 // recorded on the dashboard by n8n, so no Telegram message is expected.
 export const NOTIFY_RULES = new Set([
-  '110100', '110200', '110201', '110202', '110306', '110307', '110501', '110603', '110702', '110800',
-  '110900', '110901', '111003', '111102',
+  '110100', '110200', '110201', '110202', '110306', '110307', '110402', '110501', '110603', '110702',
+  '110800', '110900', '110901', '111003', '111102',
 ]);
 
 export const SCENARIO_IDS = SCENARIOS.map((s) => s.id) as [ScenarioId, ...ScenarioId[]];

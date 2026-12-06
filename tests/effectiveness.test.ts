@@ -99,6 +99,14 @@ test('S03 browser limiting needs no Telegram and no block; the scripted variant 
   assert.deepEqual([scripted.notifRequired, scripted.notifOk, scripted.blockRequired, scripted.blockOk], [true, true, true, true]);
 });
 
+test('scripted credential stuffing counts for S04 (110402), not the S03 rule 110306', () => {
+  const stuffing = evaluateRun(run({ scenario: 'S04' }), [alert({ ruleId: '110402' })], [block()], NOW);
+  assert.equal(stuffing.classification, 'TP');
+  assert.deepEqual([stuffing.notifRequired, stuffing.blockRequired, stuffing.blockOk], [true, true, true]);
+  const bruteForce = evaluateRun(run({ scenario: 'S04' }), [alert({ ruleId: '110306' })], [block()], NOW);
+  assert.notEqual(bruteForce.classification, 'TP');
+});
+
 test('missing Telegram and block lower the success ratios', () => {
   const e = evaluateRun(run(), [alert({ telegramOk: false })], [], NOW);
   assert.deepEqual([e.notifRequired, e.notifOk, e.blockRequired, e.blockOk], [true, false, true, false]);

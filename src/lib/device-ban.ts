@@ -12,7 +12,7 @@ import { DEVICE_HEADER_NAME, deviceReference } from './device-id';
 // abuse (S10) are only limited by their own rules (rate limits, CAPTCHA,
 // single-use tokens) and monitored by Wazuh: those users are restricted,
 // never banned. Login failures from a browser (S03/S04) are limited by the
-// login lockout only; scripted logins are blocked by Wazuh (110306/110307).
+// login lockout only; scripted logins are blocked by Wazuh (110306/110307/110402).
 const BAN_EVENT_TYPES = new Set<string>([
   'sql_injection_attempt',
   'xss_attempt',
