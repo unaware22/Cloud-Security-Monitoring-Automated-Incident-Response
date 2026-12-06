@@ -586,7 +586,7 @@ Cek: halaman utama normal kembali. Akun pengelola2 **tetap aktif** karena dipaka
    Hasil: **403** (Turnstile gagal). Setelah permintaan ke-3, Wazuh memicu **110306** dan IP Kali diblokir, jadi permintaan berikutnya juga 403 tetapi dari Nginx.
 3. Hasil **TP** muncul sendiri dengan rule **110306**, Telegram ✓ dan Blokir ✓.
 4. Untuk admin: ganti URL menjadi `https://saladinshop.duckdns.org/api/admin/login` → rule **110307**.
-5. Tunggu blokir habis (30 menit) atau buka dari dashboard sebelum uji berikutnya.
+5. Sebelum uji berikutnya, **tunggu blokir habis sendiri (30 menit)** atau **pakai IP lain** (ganti server VPN). Jangan buka blokir manual dari dashboard: blokir baru untuk IP yang sama akan diabaikan selama timer lama masih berjalan (lihat aturan umum di atas).
 
 **Kontrol normal.** Salah password 1–2 kali lalu benar → berhasil, tanpa pembatasan dan tanpa alert.
 

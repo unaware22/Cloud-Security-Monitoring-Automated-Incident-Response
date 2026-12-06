@@ -1435,7 +1435,7 @@ Gambar 4.52. Bukti deteksi dan pemulihan S02.
 
 **Tujuan dan kondisi awal.** Pengujian ini memeriksa dua hal. Pertama, login gagal berulang melalui browser hanya dibatasi tanpa memblokir IP, karena pelanggan yang lupa kata sandi dapat melakukannya. Kedua, percobaan kata sandi dengan skrip dari terminal diblokir. Pengujian dilakukan terpisah untuk login pelanggan dan login admin.
 
-**Pelaksanaan.** Pada varian V1, penguji memasukkan kata sandi salah sebanyak lima kali pada akun uji melalui browser dalam waktu kurang dari 15 menit, lalu mencoba sekali lagi dengan kata sandi benar. Pada varian V2, penguji mengirim permintaan login berulang dari terminal Kali Linux dengan `curl` tanpa token Turnstile. Sebagai kontrol normal, pemilik akun login dengan kata sandi benar setelah satu kesalahan ketik yang wajar.
+**Pelaksanaan.** Pada varian V1, penguji memasukkan kata sandi salah sebanyak lima kali pada akun uji melalui browser dalam waktu kurang dari 15 menit, lalu mencoba sekali lagi dengan kata sandi benar. Pada varian V2, penguji menyiapkan file kamus kata sandi `kamus.txt` berisi lima tebakan (Gambar 4.53a), lalu mencobakan setiap baris pada satu email akun uji dari terminal Kali Linux dengan perulangan `curl` tanpa token Turnstile (Gambar 4.53b). Sebelum setiap percobaan, penguji memastikan IP publiknya dan bahwa halaman toko masih dapat dibuka. Setelah IP diblokir, penguji membuka halaman toko dari browser yang sama dan dari VPN dengan IP lain. Di antara percobaan, blokir dibiarkan berakhir sendiri atau penguji memakai IP lain, karena buka blokir manual ketika *timer* blokir masih berjalan membuat blokir berikutnya diabaikan (Tabel 4.5 nomor 6). Sebagai kontrol normal, pemilik akun login dengan kata sandi benar setelah satu kesalahan ketik yang wajar.
 
 **Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.10 dan Gambar 4.53.
 
@@ -1447,17 +1447,55 @@ Tabel 4.10. Hasil pengujian S03.
 | V1: kegagalan ke-5 | Kejadian `user_bruteforce_attempt`; rule 110301 (admin: 110303) dicatat ke dasbor tanpa Telegram | [isi] |
 | V1: login dengan kata sandi benar dari IP yang sama | Ditolak 429 selama 15 menit; IP tidak diblokir; halaman lain tetap dapat dibuka | [isi] |
 | V1: setelah 15 menit | Login kembali dapat dilakukan | [isi] |
-| V2: tiga permintaan login tanpa token Turnstile ke akun yang sama | Ditolak 403; rule 110306 (admin: 110307); Telegram; Active Response memblokir IP | [isi] |
-| V2: akses penguji berikutnya | Ditolak 403 oleh Nginx selama 30 menit, lalu pulih otomatis | [isi] |
+| V2: tiga permintaan login tanpa token Turnstile ke akun yang sama | Ditolak 403; rule 110306 (admin: 110307); Telegram; Active Response memblokir IP | Sesuai; pada 6 Desember 2026 kelima tebakan dari `kamus.txt` ditolak 403, alert 110306 tercatat pukul 22.19.42 WIB dengan deskripsi *Scripted brute force on one customer account*, Telegram terkirim pukul 22.19, dan Laporan Efektivitas menilai percobaan sebagai TP dengan waktu deteksi 0,080 detik dan waktu blokir 3,298 detik |
+| V2: ban perangkat dan akun | Tidak ada ban perangkat maupun akun, karena skrip tidak menyimpan *cookie* perangkat dan akun yang ditebak milik korban | Sesuai; halaman Device & Account Ban tidak menampilkan entri baru; kejadian `user_login_bot_attempt` tercatat di Security Events dengan rule 110304 dan kode 403 |
+| V2: akses penguji berikutnya | Ditolak 403 oleh Nginx selama 30 menit, lalu pulih otomatis | Sesuai; pada percobaan pukul 21.36 WIB, IP penguji tercatat di IP Response dengan masa blokir sampai 22.06 WIB, dan halaman login yang dibuka pukul 21.39 WIB dijawab *403 Forbidden* oleh Nginx; [isi: pemulihan otomatis setelah 30 menit] |
+| V2: penguji berganti IP melalui VPN | Situs dapat dibuka kembali karena yang diblokir hanya IP; login dari skrip tetap ditolak 403 pada pemeriksaan Turnstile, dan tiga permintaan dari IP baru kembali memicu rule 110306 serta blokir | Sebagian; melalui VPN Amsterdam pukul 21.44 WIB halaman toko dapat dibuka kembali; [isi: login dari skrip melalui IP VPN] |
 | Kontrol normal | Satu kesalahan ketik tidak dibatasi; login berhasil | [isi] |
 
-[Sisipkan tangkapan layar: (a) respons 429 pada browser dan rule 110301 di Laporan Efektivitas, (b) keluaran `curl` dan alert 110306, (c) pesan Telegram dan baris IP uji pada IP Response.]
+![File kamus kata sandi](gambar-bab4/s03-v2-kamus.png)
+
+(a) V2: file `kamus.txt` berisi lima tebakan kata sandi.
+
+![Keluaran curl](gambar-bab4/s03-v2-curl.png)
+
+(b) V2: pemeriksaan IP penguji dan halaman toko (200), lalu kelima tebakan dari `kamus.txt` ditolak 403.
+
+![Telegram S03](gambar-bab4/s03-v2-telegram.png)
+
+(c) V2: notifikasi Telegram alert 110306 pukul 22.19 WIB.
+
+![Laporan Efektivitas S03](gambar-bab4/s03-v2-laporan.png)
+
+(d) V2: Laporan Efektivitas menilai percobaan TP dengan waktu deteksi 0,080 detik dan waktu blokir 3,298 detik.
+
+![Security Events S03](gambar-bab4/s03-v2-security-events.png)
+
+(e) V2: kejadian `user_login_bot_attempt` (rule 110304, kode 403) pada Security Events, percobaan pukul 21.36 WIB.
+
+![IP Response S03](gambar-bab4/s03-v2-ip-response.png)
+
+(f) V2: IP penguji terblokir otomatis oleh Wazuh Active Response sampai 22.06 WIB.
+
+![Nginx 403](gambar-bab4/s03-v2-nginx-403.png)
+
+(g) V2: halaman login dari IP yang diblokir dijawab *403 Forbidden* oleh Nginx.
+
+![Device & Account Ban S03](gambar-bab4/s03-v2-device-ban.png)
+
+(h) V2: tidak ada ban perangkat maupun akun baru; riwayat yang tampil berasal dari pengujian S01.
+
+![Akses melalui VPN](gambar-bab4/s03-v2-vpn.png)
+
+(i) V2: halaman toko dapat dibuka kembali setelah penguji berganti IP melalui VPN.
+
+[Sisipkan tangkapan layar V1 bila V1 tetap diuji: respons 429 pada browser dan rule 110301 di Laporan Efektivitas.]
 
 Gambar 4.53. Bukti deteksi dan respons S03.
 
 **Rekap ulangan.** [isi: tabel rekap lima ulangan V1 dan lima ulangan V2, pelanggan dan admin secara terpisah.]
 
-**Pembahasan.** Pembatasan pada V1 mengikuti CIS Benchmark: lima kegagalan dalam 15 menit membuat login dikunci 15 menit [27]. Penguncian berlaku untuk pasangan IP dan akun, bukan untuk akun secara keseluruhan, sehingga penyerang tidak dapat mengunci pemilik akun yang login dari jaringan lain. Blokir hanya dijatuhkan pada V2, karena permintaan login tanpa token Turnstile tidak mungkin dikirim dari browser biasa. Skrip pada V2 bahkan tidak pernah sampai ke tahap pemeriksaan kata sandi, karena permintaannya sudah ditolak di tahap Turnstile. [isi: uraian hasil ulangan dan perbandingan pelanggan dengan admin.]
+**Pembahasan.** Pembatasan pada V1 mengikuti CIS Benchmark: lima kegagalan dalam 15 menit membuat login dikunci 15 menit [27]. Penguncian berlaku untuk pasangan IP dan akun, bukan untuk akun secara keseluruhan, sehingga penyerang tidak dapat mengunci pemilik akun yang login dari jaringan lain. Blokir hanya dijatuhkan pada V2, karena permintaan login tanpa token Turnstile tidak mungkin dikirim dari browser biasa. Skrip pada V2 bahkan tidak pernah sampai ke tahap pemeriksaan kata sandi, karena permintaannya sudah ditolak di tahap Turnstile. Respons V2 hanya berupa blokir IP. Ban perangkat tidak dijatuhkan karena skrip seperti `curl` tidak menyimpan *cookie* perangkat, sehingga setiap permintaannya tampak berasal dari perangkat baru, dan akun tidak di-*ban* karena akun yang ditebak adalah milik korban. Akibatnya, penyerang yang berganti IP, misalnya melalui VPN, dapat membuka situs kembali. Pergantian IP tersebut tidak membuat tebakan kata sandi berhasil, karena setiap login dari skrip tetap ditolak pada pemeriksaan Turnstile, dan tiga percobaan dari IP baru kembali memicu rule 110306 dan blokir. Hal ini berbeda dari S01, yang ban perangkatnya tetap berlaku walaupun IP berganti karena serangan dilakukan dari browser (Tabel 4.6 baris IP-B). Selama pengujian, satu percobaan dilakukan setelah IP penguji dibuka secara manual dari dasbor ketika *timer* blokir sebelumnya masih berjalan. Alert 110306 dan Telegram tetap terbit, tetapi blokir baru diabaikan oleh skrip respons, sesuai temuan pada Tabel 4.5 nomor 6. Percobaan tersebut tidak dihitung karena kondisi awalnya tidak terpenuhi, dan prosedur uji diperbaiki dengan menunggu blokir berakhir sendiri atau memakai IP lain. [isi: uraian hasil ulangan dan perbandingan pelanggan dengan admin.]
 
 ### 4.6.4 S04 Credential Stuffing
 
@@ -1708,7 +1746,7 @@ Farrel dkk. [4] dan Paramaputra dkk. [23] menilai keberhasilan dari terdeteksi d
 
 ### 4.8.3 Keterbatasan
 
-Penyerang yang berganti IP sekaligus berganti browser atau menghapus cookie tanpa masuk ke akun yang sama tidak dapat dikenali sebagai orang yang sama, karena penelitian tidak memakai *browser fingerprinting*. Penghitung pada aplikasi tersimpan di memori proses, sehingga pengaktifan ulang aplikasi dapat mengubah kondisi awal. Blokir baru diabaikan apabila dikirim ketika *timer* blokir lama masih berjalan setelah buka blokir manual (Tabel 4.5 nomor 6). Seluruh sumber daya ditempatkan pada *default VPC* yang subnetnya bersifat publik, sehingga perlindungan basis data bergantung pada status tanpa IP publik dan Security Group, bukan pada subnet privat. FIM hanya memantau file pada host, bukan isi kontainer yang sedang berjalan, dan folder kode sumber `src` tidak dipantau, sehingga perubahan langsung pada kode di server oleh penyerang yang memiliki hak `sudo` belum terdeteksi. Penyerang yang memiliki hak `root` dapat menghentikan Wazuh Agent, tetapi kejadian tersebut tetap tercatat sebagai agent terputus pada manager di server terpisah. Perubahan berbahaya yang masuk melalui repositori Git ikut ter-*deploy* seperti perubahan sah dan tidak dibedakan oleh FIM. Seluruh pengujian dilakukan pada satu situs dengan data sintetis, sehingga keragaman aktivitasnya lebih rendah daripada toko yang dipakai publik. Untuk menekan biaya, EC2 Wazuh memakai 4 GiB RAM, yang memenuhi batas minimum Wazuh Indexer tetapi di bawah rekomendasi 8 GiB untuk instalasi satu mesin, sehingga kapasitas ini belum tentu cukup untuk toko dengan lalu lintas dan jumlah agent yang lebih besar.
+Penyerang yang berganti IP sekaligus berganti browser atau menghapus cookie tanpa masuk ke akun yang sama tidak dapat dikenali sebagai orang yang sama, karena penelitian tidak memakai *browser fingerprinting*. Hal yang sama berlaku untuk serangan dari skrip pada S03 dan S04: skrip tidak menyimpan *cookie* perangkat, sehingga responsnya hanya blokir IP dan penyerang yang berganti IP dapat mengakses situs kembali, walaupun login dari skrip tetap ditolak oleh Turnstile. Penghitung pada aplikasi tersimpan di memori proses, sehingga pengaktifan ulang aplikasi dapat mengubah kondisi awal. Blokir baru diabaikan apabila dikirim ketika *timer* blokir lama masih berjalan setelah buka blokir manual (Tabel 4.5 nomor 6). Seluruh sumber daya ditempatkan pada *default VPC* yang subnetnya bersifat publik, sehingga perlindungan basis data bergantung pada status tanpa IP publik dan Security Group, bukan pada subnet privat. FIM hanya memantau file pada host, bukan isi kontainer yang sedang berjalan, dan folder kode sumber `src` tidak dipantau, sehingga perubahan langsung pada kode di server oleh penyerang yang memiliki hak `sudo` belum terdeteksi. Penyerang yang memiliki hak `root` dapat menghentikan Wazuh Agent, tetapi kejadian tersebut tetap tercatat sebagai agent terputus pada manager di server terpisah. Perubahan berbahaya yang masuk melalui repositori Git ikut ter-*deploy* seperti perubahan sah dan tidak dibedakan oleh FIM. Seluruh pengujian dilakukan pada satu situs dengan data sintetis, sehingga keragaman aktivitasnya lebih rendah daripada toko yang dipakai publik. Untuk menekan biaya, EC2 Wazuh memakai 4 GiB RAM, yang memenuhi batas minimum Wazuh Indexer tetapi di bawah rekomendasi 8 GiB untuk instalasi satu mesin, sehingga kapasitas ini belum tentu cukup untuk toko dengan lalu lintas dan jumlah agent yang lebih besar.
 
 # DAFTAR PUSTAKA
 
