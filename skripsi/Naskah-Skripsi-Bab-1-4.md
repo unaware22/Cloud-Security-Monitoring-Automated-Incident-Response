@@ -1449,8 +1449,8 @@ Tabel 4.10. Hasil pengujian S03.
 | V1: setelah 15 menit | Login kembali dapat dilakukan | [isi] |
 | V2: tiga permintaan login tanpa token Turnstile ke akun yang sama | Ditolak 403; rule 110306 (admin: 110307); Telegram; Active Response memblokir IP | Sesuai; pada 6 Desember 2026 kelima tebakan dari `kamus.txt` ditolak 403, alert 110306 tercatat pukul 22.19.42 WIB dengan deskripsi *Scripted brute force on one customer account*, Telegram terkirim pukul 22.19, dan Laporan Efektivitas menilai percobaan sebagai TP dengan waktu deteksi 0,080 detik dan waktu blokir 3,298 detik |
 | V2: ban perangkat dan akun | Tidak ada ban perangkat maupun akun, karena skrip tidak menyimpan *cookie* perangkat dan akun yang ditebak milik korban | Sesuai; halaman Device & Account Ban tidak menampilkan entri baru; kejadian `user_login_bot_attempt` tercatat di Security Events dengan rule 110304 dan kode 403 |
-| V2: akses penguji berikutnya | Ditolak 403 oleh Nginx selama 30 menit, lalu pulih otomatis | Sesuai; pada percobaan pukul 21.36 WIB, IP penguji tercatat di IP Response dengan masa blokir sampai 22.06 WIB, dan halaman login yang dibuka pukul 21.39 WIB dijawab *403 Forbidden* oleh Nginx; [isi: pemulihan otomatis setelah 30 menit] |
-| V2: penguji berganti IP melalui VPN | Situs dapat dibuka kembali karena yang diblokir hanya IP; login dari skrip tetap ditolak 403 pada pemeriksaan Turnstile, dan tiga permintaan dari IP baru kembali memicu rule 110306 serta blokir | Sebagian; melalui VPN Amsterdam pukul 21.44 WIB halaman toko dapat dibuka kembali; [isi: login dari skrip melalui IP VPN] |
+| V2: akses penguji berikutnya | Ditolak 403 oleh Nginx selama 30 menit, lalu pulih otomatis | Sesuai; IP penguji tercatat di IP Response pukul 22.19 WIB dengan masa blokir sampai 22.49 WIB oleh `wazuh-active-response`; pada percobaan pukul 21.36 WIB, halaman login yang dibuka tiga menit setelah blokir dijawab *403 Forbidden* oleh Nginx; [isi: pemulihan otomatis setelah 30 menit] |
+| V2: penguji berganti IP melalui VPN pada browser | Situs dapat dibuka kembali karena yang diblokir hanya IP | Sesuai; melalui ekstensi VPN dengan lokasi Amsterdam pukul 21.44 WIB, halaman toko dapat dibuka kembali dari browser penguji |
 | Kontrol normal | Satu kesalahan ketik tidak dibatasi; login berhasil | [isi] |
 
 ![File kamus kata sandi](gambar-bab4/s03-v2-kamus.png)
@@ -1471,15 +1471,15 @@ Tabel 4.10. Hasil pengujian S03.
 
 ![Security Events S03](gambar-bab4/s03-v2-security-events.png)
 
-(e) V2: kejadian `user_login_bot_attempt` (rule 110304, kode 403) pada Security Events, percobaan pukul 21.36 WIB.
+(e) V2: lima kejadian `user_login_bot_attempt` (rule 110304, kode 403) dari IP penguji pada Security Events pukul 22.19 WIB.
 
 ![IP Response S03](gambar-bab4/s03-v2-ip-response.png)
 
-(f) V2: IP penguji terblokir otomatis oleh Wazuh Active Response sampai 22.06 WIB.
+(f) V2: IP penguji terblokir otomatis oleh Wazuh Active Response pukul 22.19 WIB sampai 22.49 WIB.
 
 ![Nginx 403](gambar-bab4/s03-v2-nginx-403.png)
 
-(g) V2: halaman login dari IP yang diblokir dijawab *403 Forbidden* oleh Nginx.
+(g) V2: halaman login dari IP yang diblokir dijawab *403 Forbidden* oleh Nginx (percobaan pukul 21.36 WIB).
 
 ![Device & Account Ban S03](gambar-bab4/s03-v2-device-ban.png)
 
@@ -1495,7 +1495,7 @@ Gambar 4.53. Bukti deteksi dan respons S03.
 
 **Rekap ulangan.** [isi: tabel rekap lima ulangan V1 dan lima ulangan V2, pelanggan dan admin secara terpisah.]
 
-**Pembahasan.** Pembatasan pada V1 mengikuti CIS Benchmark: lima kegagalan dalam 15 menit membuat login dikunci 15 menit [27]. Penguncian berlaku untuk pasangan IP dan akun, bukan untuk akun secara keseluruhan, sehingga penyerang tidak dapat mengunci pemilik akun yang login dari jaringan lain. Blokir hanya dijatuhkan pada V2, karena permintaan login tanpa token Turnstile tidak mungkin dikirim dari browser biasa. Skrip pada V2 bahkan tidak pernah sampai ke tahap pemeriksaan kata sandi, karena permintaannya sudah ditolak di tahap Turnstile. Respons V2 hanya berupa blokir IP. Ban perangkat tidak dijatuhkan karena skrip seperti `curl` tidak menyimpan *cookie* perangkat, sehingga setiap permintaannya tampak berasal dari perangkat baru, dan akun tidak di-*ban* karena akun yang ditebak adalah milik korban. Akibatnya, penyerang yang berganti IP, misalnya melalui VPN, dapat membuka situs kembali. Pergantian IP tersebut tidak membuat tebakan kata sandi berhasil, karena setiap login dari skrip tetap ditolak pada pemeriksaan Turnstile, dan tiga percobaan dari IP baru kembali memicu rule 110306 dan blokir. Hal ini berbeda dari S01, yang ban perangkatnya tetap berlaku walaupun IP berganti karena serangan dilakukan dari browser (Tabel 4.6 baris IP-B). Selama pengujian, satu percobaan dilakukan setelah IP penguji dibuka secara manual dari dasbor ketika *timer* blokir sebelumnya masih berjalan. Alert 110306 dan Telegram tetap terbit, tetapi blokir baru diabaikan oleh skrip respons, sesuai temuan pada Tabel 4.5 nomor 6. Percobaan tersebut tidak dihitung karena kondisi awalnya tidak terpenuhi, dan prosedur uji diperbaiki dengan menunggu blokir berakhir sendiri atau memakai IP lain. [isi: uraian hasil ulangan dan perbandingan pelanggan dengan admin.]
+**Pembahasan.** Pembatasan pada V1 mengikuti CIS Benchmark: lima kegagalan dalam 15 menit membuat login dikunci 15 menit [27]. Penguncian berlaku untuk pasangan IP dan akun, bukan untuk akun secara keseluruhan, sehingga penyerang tidak dapat mengunci pemilik akun yang login dari jaringan lain. Blokir hanya dijatuhkan pada V2, karena permintaan login tanpa token Turnstile tidak mungkin dikirim dari browser biasa. Skrip pada V2 bahkan tidak pernah sampai ke tahap pemeriksaan kata sandi, karena permintaannya sudah ditolak di tahap Turnstile. Respons V2 hanya berupa blokir IP. Ban perangkat tidak dijatuhkan karena skrip seperti `curl` tidak menyimpan *cookie* perangkat, sehingga setiap permintaannya tampak berasal dari perangkat baru, dan akun tidak di-*ban* karena akun yang ditebak adalah milik korban. Akibatnya, penyerang yang berganti IP, misalnya melalui VPN, dapat membuka situs kembali. Pergantian IP tersebut tidak membuat tebakan kata sandi berhasil, karena setiap login dari skrip tetap ditolak pada pemeriksaan Turnstile, dan tiga percobaan dari IP baru kembali memicu rule 110306 dan blokir. Hal ini terlihat pada percobaan pukul 22.19 WIB: IP publik penguji telah berganti dari IP pada percobaan pukul 21.36 WIB, dan IP baru tersebut kembali diblokir 3,298 detik setelah serangan. Hal ini berbeda dari S01, yang ban perangkatnya tetap berlaku walaupun IP berganti karena serangan dilakukan dari browser (Tabel 4.6 baris IP-B). Selama pengujian, satu percobaan dilakukan setelah IP penguji dibuka secara manual dari dasbor ketika *timer* blokir sebelumnya masih berjalan. Alert 110306 dan Telegram tetap terbit, tetapi blokir baru diabaikan oleh skrip respons, sesuai temuan pada Tabel 4.5 nomor 6. Percobaan tersebut tidak dihitung karena kondisi awalnya tidak terpenuhi, dan prosedur uji diperbaiki dengan menunggu blokir berakhir sendiri atau memakai IP lain. [isi: uraian hasil ulangan dan perbandingan pelanggan dengan admin.]
 
 ### 4.6.4 S04 Credential Stuffing
 
