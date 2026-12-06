@@ -33,11 +33,11 @@
 
 
 <!-- =====================================================================
-     S02 - WEB DEFACEMENT OLEH ORANG DALAM (FIM, mode whodata)
+     S02 - WEB DEFACEMENT (FIM, mode whodata)
      Hanya file yang langsung berdampak: konfigurasi Nginx, .env,
      docker-compose.aws.yml, dan Dockerfile.
      File blocklist ditulis Active Response, jadi dikecualikan.
-     Respons: Telegram, tanpa blokir IP (pelaku memakai akses SSH sah).
+     Respons: Telegram, tanpa blokir IP (perubahan dilakukan melalui SSH).
      ===================================================================== -->
 <group name="saladinshop,web_defacement,fim,">
 

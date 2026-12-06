@@ -14,7 +14,7 @@ Konsep besar yang dipakai semua skenario (siapa yang memblokir, identitas penyer
 
 Jika baru pertama kali membuka DevTools, mulai dari [Lampiran C](#lampiran-c--memeriksa-cookie-di-browser-untuk-demo-dan-penjelasan). Untuk menghubungkan bukti browser ke log EC2 dan dashboard, lanjut ke [Lampiran D](#lampiran-d--prosedur-bukti-identitas-ip-cookie-dan-log-server). Cara menjelaskan lapisan OSI ada di [awal Bagian 4](#peta-lapisan-osi-untuk-10-skenario).
 
-> **Catatan S02:** S02 adalah **web defacement oleh orang dalam** sesuai proposal. Pelakunya pengelola lain yang punya akses SSH sah ke EC2 App, dengan dua varian: tampilan toko diganti halaman judi online (V1) dan kunci Midtrans di `.env` diganti milik pelaku (V2). Skenario pemindaian jalur sensitif sudah **dihapus**.
+> **Catatan S02:** S02 adalah **web defacement** sesuai proposal. Penyerang dianggap **sudah memperoleh akses tulis** ke EC2 App (misalnya kunci SSH bocor); cara masuknya di luar cakupan. Akses itu disimulasikan dengan akun uji pengelola2, dengan dua varian: tampilan toko diganti halaman judi online (V1) dan kunci Midtrans di `.env` diganti milik pelaku (V2). Skenario pemindaian jalur sensitif sudah **dihapus**.
 
 ---
 
@@ -292,7 +292,7 @@ Metrik yang dihitung: detection rate, false positive, waktu deteksi (serangan �
 | Skenario | Lapisan utama | Alasan singkat |
 |---|---|---|
 | S01 SQL injection | 7 + 3 | Perintah SQL diselipkan di kata kunci pencarian (7). Setelah ketahuan, IP-nya diblokir (3) |
-| S02 Web defacement (orang dalam) | 7 | Yang dirusak file aplikasi web (konfigurasi Nginx, `.env`). Pelaku punya akses sah, jadi tidak ada IP yang diblokir |
+| S02 Web defacement | 7 | Yang dirusak file aplikasi web (konfigurasi Nginx, `.env`). Perubahan dilakukan lewat SSH, bukan HTTP, jadi tidak ada IP yang diblokir |
 | S03 Brute force | 7 (V1) · 7 + 3 (V2) | Tebakan password lewat form login (7). Hanya login dari skrip, yang tidak membawa token Turnstile, yang diblokir IP-nya (3) |
 | S04 Credential stuffing | 7 (V1) · 7 + 3 (V2) | Daftar kredensial dicoba ke banyak akun lewat form login (7). Skrip tanpa token Turnstile diblokir (3) |
 | S05 BOLA | 7 + 3 | Kode pesanan di URL diganti; hanya aplikasi yang tahu pesanan itu milik siapa (7). Percobaan berulang diblokir (3) |
@@ -402,9 +402,9 @@ Pesan dari tabel ini: **yang dikenali server adalah cookie dan IP, bukan orangny
 
 ---
 
-### S02 — Web Defacement oleh Orang Dalam
+### S02 — Web Defacement
 
-**Apa dan kenapa bisa terjadi.** Defacement yang sebenarnya mengubah halaman yang **dikirim server ke semua pengunjung**, bukan tampilan di browser sendiri. *Inspect element* hanya mengubah salinan di browser pelakunya dan hilang saat di-refresh, jadi itu bukan defacement. Untuk mengubah yang dikirim server, pelaku harus bisa menulis ke server. Di skenario ini pelakunya **orang dalam**: pengelola lain (rekan atau developer lepas) yang diberi akses SSH dan `sudo`, lalu menyalahgunakannya.
+**Apa dan kenapa bisa terjadi.** Defacement yang sebenarnya mengubah halaman yang **dikirim server ke semua pengunjung**, bukan tampilan di browser sendiri. *Inspect element* hanya mengubah salinan di browser pelakunya dan hilang saat di-refresh, jadi itu bukan defacement. Untuk mengubah yang dikirim server, pelaku harus bisa menulis ke server. Di skenario ini penyerang dianggap **sudah memperoleh akses tulis ke server**, misalnya karena kunci SSH atau kata sandi akun pengelola bocor. Cara masuknya tidak diuji. Yang diuji: perubahan file terdeteksi, file dan akun yang dipakai dikenali, dan file bisa dipulihkan. Akses penyerang disimulasikan dengan akun uji **pengelola2** (kunci SSH sendiri dan `sudo`).
 
 **Rantai sebab-akibat.**
 
@@ -423,7 +423,7 @@ Pesan dari tabel ini: **yang dikenali server adalah cookie dan IP, bukan orangny
 |---|---|---|---|
 | 7 Aplikasi | Yang dirusak adalah file aplikasi web: konfigurasi Nginx (tampilan toko) dan `.env` (kunci pembayaran). Ini bukan lalu lintas jaringan, jadi tidak ada IP yang perlu diblokir | Wazuh FIM (syscheck) mode whodata, auditd, n8n, Telegram | Dipantau: `/etc/nginx`, `.env`, `docker-compose.aws.yml`, `Dockerfile`; whodata = alert menyebut akun dan proses pelaku; rule **110200 / 110201 / 110202** level 12 (file diubah / ditambah / dihapus) |
 
-Lapisan 3 tidak dipakai: pelaku masuk dengan akses sah, jadi responsnya pemulihan file dan pencabutan akses, bukan blokir IP.
+Lapisan 3 tidak dipakai: perubahan dilakukan lewat SSH, bukan HTTP yang disaring Nginx, jadi responsnya pemulihan file dan pencabutan akses akun, bukan blokir IP.
 
 **Langkah uji.** Siapkan bagian 2.2 lebih dulu (whodata aktif, akun `pengelola2` ada). Simpan cadangan **di luar folder yang dipantau**, karena file baru di `/etc/nginx` ikut memicu alert.
 
@@ -522,7 +522,7 @@ Cek: halaman utama normal kembali. Akun pengelola2 **tetap aktif** karena dipaka
 
 **Batasan.** FIM di host tidak melihat isi kontainer yang sedang berjalan (mitigasi: `read_only: true` pada kontainer, belum diterapkan). Pelaku dengan `root` bisa mematikan Wazuh Agent, tetapi manager di EC2 Wazuh mencatat agent terputus. Kode jahat yang masuk lewat repositori Git ter-deploy seperti perubahan sah. Pertahanannya review kode dan pengamanan akun GitHub.
 
-**Penjelasan untuk dosen.** "Defacement butuh akses tulis ke server, jadi pelaku realistisnya orang dalam yang diberi akses. Saya pantau file yang langsung berdampak: konfigurasi Nginx untuk tampilan, `.env` untuk kunci pembayaran. Dengan whodata, alert menyebut akun yang login, bukan hanya file yang berubah. Responsnya bukan blokir IP, karena aksesnya sah, tetapi pemulihan file dan pencabutan akses akun pelaku."
+**Penjelasan untuk dosen.** "Defacement butuh akses tulis ke server. Saya menganggap penyerang sudah mendapat akses itu, misalnya dari kunci SSH yang bocor; cara masuknya di luar cakupan. Saya pantau file yang langsung berdampak: konfigurasi Nginx untuk tampilan, `.env` untuk kunci pembayaran. Dengan whodata, alert menyebut akun yang login, bukan hanya file yang berubah. Responsnya bukan blokir IP, karena perubahan dilakukan lewat SSH, bukan HTTP, tetapi pemulihan file dan pencabutan akses akun yang dipakai."
 
 ---
 
@@ -1127,7 +1127,7 @@ p.order.findUnique({ where: { orderCode: process.argv[1] }, select: { paymentSta
 | ID | Skenario | Varian inti (10×) | Rule | Respons |
 |---|---|---|---|---|
 | S01 | SQL injection | Payload SQL di pencarian atau URL | 110100 | **Blokir** IP + ban perangkat |
-| S02 | Web defacement oleh orang dalam | V1 Nginx → halaman judi online; V2 kunci Midtrans di `.env` diganti | 110200 / 110201 / 110202 (whodata) | Notifikasi + pemulihan + cabut akses, **tanpa blokir IP** |
+| S02 | Web defacement (penyerang sudah punya akses server) | V1 Nginx → halaman judi online; V2 kunci Midtrans di `.env` diganti | 110200 / 110201 / 110202 (whodata) | Notifikasi + pemulihan + cabut akses, **tanpa blokir IP** |
 | S03 | Brute force | V1: 5 password salah ke 1 akun lewat browser. V2: login dari skrip tanpa Turnstile | V1: 110301 / 110303. V2: 110306 / 110307 | V1: **limiting 15 menit**, dicatat tanpa Telegram. V2: **blokir** IP + Telegram |
 | S04 | Credential stuffing | V1: 5 email berbeda dari 1 IP lewat browser. V2: daftar kredensial dari skrip | V1: 110400. V2: 110306 | V1: **limiting 15 menit**, dicatat tanpa Telegram. V2: **blokir** IP + Telegram |
 | S05 | BOLA | Akun B membuka pesanan akun A | 110500 / 110501 | **Blokir** IP + ban perangkat dan akun |
@@ -1137,7 +1137,7 @@ p.order.findUnique({ where: { orderCode: process.argv[1] }, select: { paymentSta
 | S09 | Webhook palsu | Tanda tangan palsu dan nominal salah | 110900 / 110901 | **Blokir** IP + Telegram (IP Midtrans dikecualikan) |
 | S10 | Reset password abuse | 3 token reset palsu dalam 15 menit | 111002 → 111003 | **Blokir** IP + Telegram |
 
-**Dasar kebijakan respons bertingkat:** serangan yang butuh keahlian dan alat peretasan (dikenali dari jejak teknisnya) diblokir dan dilaporkan, perilaku yang juga bisa dilakukan pelanggan biasa hanya dibatasi dan dicatat, dan perubahan file oleh orang dalam (S02) dilaporkan lalu dipulihkan karena blokir IP tidak menghentikannya.
+**Dasar kebijakan respons bertingkat:** serangan yang butuh keahlian dan alat peretasan (dikenali dari jejak teknisnya) diblokir dan dilaporkan, perilaku yang juga bisa dilakukan pelanggan biasa hanya dibatasi dan dicatat, dan perubahan file di server (S02) dilaporkan lalu dipulihkan karena blokir IP tidak menghentikannya.
 
 ---
 
@@ -1162,7 +1162,7 @@ p.order.findUnique({ where: { orderCode: process.argv[1] }, select: { paymentSta
 
 ## Lampiran A — Perubahan file tanpa izin (FIM)
 
-Isi lampiran ini sudah dipindahkan ke **S02 — Web Defacement oleh Orang Dalam** di Bagian 4.
+Isi lampiran ini sudah dipindahkan ke **S02 — Web Defacement** di Bagian 4.
 
 ---
 
