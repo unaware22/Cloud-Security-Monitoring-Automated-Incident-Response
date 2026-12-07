@@ -1505,7 +1505,7 @@ Gambar 4.53. Bukti deteksi dan respons S03.
 
 **Tujuan dan kondisi awal.** Pengujian ini memeriksa apakah sistem membedakan percobaan pada banyak akun dari kesalahan login biasa, membatasi percobaan melalui browser, dan memblokir percobaan dengan skrip.
 
-**Pelaksanaan.** Pada varian V1, penguji mencoba login ke lima akun sintetis berbeda dari satu IP melalui browser dalam waktu kurang dari 15 menit, lalu mencoba login dengan kata sandi benar. Pada varian V2, penguji mengirim daftar email dan kata sandi dengan skrip dari terminal tanpa token Turnstile. Sebagai kontrol normal, satu pengguna salah memasukkan kata sandi pada akunnya sendiri.
+**Pelaksanaan.** Pada varian V1, penguji mencoba login ke lima akun sintetis berbeda dari satu IP melalui browser dalam waktu kurang dari 15 menit, lalu mencoba login dengan kata sandi benar. Pada varian V2, penguji menyiapkan daftar kredensial `kamus2.txt` berisi empat pasangan email dan kata sandi dengan email yang berbeda-beda (Gambar 4.54a). Setiap baris lalu dicobakan dari terminal Kali Linux dengan perulangan `curl` tanpa token Turnstile, sehingga setiap permintaan menyasar akun yang berbeda (Gambar 4.54b). Sebelum serangan, penguji memastikan IP publiknya dan bahwa halaman toko masih dapat dibuka. Setelah IP diblokir, penguji membuka kembali halaman toko dari IP yang sama, lalu dari browser melalui VPN dengan IP lain. Seperti pada S03, blokir dibiarkan berakhir sendiri di antara percobaan. Sebagai kontrol normal, satu pengguna salah memasukkan kata sandi pada akunnya sendiri.
 
 **Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.11 dan Gambar 4.54.
 
@@ -1516,17 +1516,60 @@ Tabel 4.11. Hasil pengujian S04.
 | V1: akun ke-1 sampai ke-4 | Login gagal (401); belum ada pembatasan | [isi] |
 | V1: akun ke-5 | Kejadian `credential_stuffing_attempt`; rule 110400 dicatat ke dasbor tanpa Telegram | [isi] |
 | V1: login dengan kata sandi benar dari IP yang sama | Ditolak 429 selama 15 menit; IP tidak diblokir | [isi] |
-| V2: daftar kredensial dengan email berbeda dari skrip | Ditolak 403; rule 110402; Telegram; Active Response memblokir IP | [isi] |
-| V2: akses penguji berikutnya | Ditolak 403 oleh Nginx selama 30 menit | [isi] |
+| V2: daftar kredensial dengan email berbeda dari skrip | Ditolak 403; rule 110402; Telegram; Active Response memblokir IP | Sesuai; pada 7 Desember 2026 keempat baris `kamus2.txt` ditolak 403, alert 110402 tercatat pukul 14.51.32 WIB dengan deskripsi *Scripted credential stuffing on many customer accounts*, Telegram terkirim pukul 14.51, dan Laporan Efektivitas menilai percobaan sebagai TP dengan waktu deteksi 0,978 detik dan waktu blokir 2,398 detik |
+| V2: rule yang terpicu | 110402, bukan rule *brute force* 110306, karena email pada setiap permintaan berbeda | Sesuai; keempat kejadian `user_login_bot_attempt` tercatat di Security Events dengan rule 110304, kode 403, dan alasan `turnstile_errors=missing-input`; alert lanjutan yang terbit adalah 110402 |
+| V2: ban perangkat dan akun | Tidak ada ban perangkat maupun akun, karena skrip tidak menyimpan *cookie* perangkat dan akun yang dicoba milik korban | Sesuai; halaman Device & Account Ban tidak menampilkan entri baru |
+| V2: akses penguji berikutnya | Ditolak 403 oleh Nginx selama 30 menit, lalu pulih otomatis | Sesuai; IP penguji tercatat di IP Response pukul 14.51 WIB dengan masa blokir sampai 15.21 WIB oleh `wazuh-active-response`; pemeriksaan `curl -sI` pukul 15.11.18 WIB dijawab `HTTP/1.1 403 Forbidden`, dan halaman toko yang dibuka dari browser tanpa VPN pukul 15.12 WIB menampilkan *403 Forbidden* dari Nginx; blokir dibuka otomatis oleh `wazuh:auto-expire` pukul 15.21 WIB, tepat 30 menit setelah blokir, dan IP Response tidak lagi menampilkan IP yang terblokir |
+| V2: penguji berganti IP melalui VPN pada browser | Situs dapat dibuka kembali karena yang diblokir hanya IP | Sesuai; melalui ekstensi VPN dengan lokasi Amsterdam pukul 15.12 WIB, halaman toko dapat dibuka kembali dari browser penguji |
 | Kontrol satu akun | Tidak dianggap *credential stuffing* | [isi] |
 
-[Sisipkan tangkapan layar: (a) jumlah akun berbeda pada Security Events dan respons 429, (b) alert 110400 dan 110402, (c) pesan Telegram untuk varian skrip.]
+![Daftar kredensial](gambar-bab4/s04-v2-kamus.png)
+
+(a) V2: file `kamus2.txt` berisi empat pasangan email dan kata sandi dengan email berbeda.
+
+![Keluaran curl S04](gambar-bab4/s04-v2-curl.png)
+
+(b) V2: pemeriksaan IP penguji dan halaman toko (200), keempat baris `kamus2.txt` ditolak 403, lalu halaman toko dijawab 403 oleh Nginx pukul 15.11 WIB.
+
+![Telegram S04](gambar-bab4/s04-v2-telegram.png)
+
+(c) V2: notifikasi Telegram alert 110402 pukul 14.51 WIB.
+
+![Laporan Efektivitas S04](gambar-bab4/s04-v2-laporan.png)
+
+(d) V2: Laporan Efektivitas menilai percobaan TP dengan waktu deteksi 0,978 detik dan waktu blokir 2,398 detik.
+
+![Security Events S04](gambar-bab4/s04-v2-security-events.png)
+
+(e) V2: empat kejadian `user_login_bot_attempt` (rule 110304, kode 403) dari IP penguji pada Security Events pukul 14.51 WIB.
+
+![IP Response S04](gambar-bab4/s04-v2-ip-response.png)
+
+(f) V2: IP penguji terblokir otomatis oleh Wazuh Active Response pukul 14.51 WIB sampai 15.21 WIB.
+
+![Device & Account Ban S04](gambar-bab4/s04-v2-device-ban.png)
+
+(g) V2: tidak ada ban perangkat maupun akun baru; riwayat yang tampil berasal dari pengujian S01.
+
+![Nginx 403 S04](gambar-bab4/s04-v2-nginx-403.png)
+
+(h) V2: halaman toko dari IP yang diblokir, tanpa VPN, dijawab *403 Forbidden* oleh Nginx pukul 15.12 WIB.
+
+![Akses melalui VPN S04](gambar-bab4/s04-v2-vpn.png)
+
+(i) V2: halaman toko dapat dibuka kembali setelah penguji berganti IP melalui VPN pukul 15.12 WIB.
+
+![Buka blokir otomatis S04](gambar-bab4/s04-v2-unblock.png)
+
+(j) V2: blokir dibuka otomatis oleh `wazuh:auto-expire` pukul 15.21 WIB dan tidak ada IP yang sedang terblokir.
+
+[Sisipkan tangkapan layar V1 bila V1 tetap diuji: respons 429 pada browser dan rule 110400 di Laporan Efektivitas.]
 
 Gambar 4.54. Bukti deteksi dan respons S04.
 
 **Rekap ulangan.** [isi: tabel rekap lima ulangan V1 dan lima ulangan V2.]
 
-**Pembahasan.** *Credential stuffing* berbeda dari *brute force* karena setiap akun hanya dicoba sedikit, sehingga pembatas per akun tidak mendeteksinya. Detektor menghitung jumlah akun berbeda dari satu IP dalam jendela geser 15 menit. Jendela geser dipakai karena jendela tetap dapat dilewati apabila rangkaian percobaan dibagi di sekitar batas jendela (Tabel 4.5 nomor 4). Login dengan kata sandi benar dari IP tersebut tetap ditolak 429 selama 15 menit, sehingga kata sandi yang kebetulan cocok tidak dapat dimanfaatkan. Serangan nyata umumnya memakai daftar kredensial berukuran besar yang dijalankan dengan skrip, dan varian inilah yang diblokir melalui rule 110402. Rule ini dipisahkan dari rule *brute force* 110306 berdasarkan penanda akun (`account_ref`, nilai *hash* dari email): tiga login skrip ke akun yang sama dari satu IP memicu 110306, sedangkan tiga login skrip ke akun yang berbeda memicu 110402, sehingga kedua serangan dapat dibedakan walaupun keduanya sama-sama ditolak pada pemeriksaan Turnstile sebelum kata sandi diperiksa. [isi: uraian hasil ulangan.]
+**Pembahasan.** *Credential stuffing* berbeda dari *brute force* karena setiap akun hanya dicoba sedikit, sehingga pembatas per akun tidak mendeteksinya. Detektor menghitung jumlah akun berbeda dari satu IP dalam jendela geser 15 menit. Jendela geser dipakai karena jendela tetap dapat dilewati apabila rangkaian percobaan dibagi di sekitar batas jendela (Tabel 4.5 nomor 4). Login dengan kata sandi benar dari IP tersebut tetap ditolak 429 selama 15 menit, sehingga kata sandi yang kebetulan cocok tidak dapat dimanfaatkan. Serangan nyata umumnya memakai daftar kredensial berukuran besar yang dijalankan dengan skrip, dan varian inilah yang diblokir melalui rule 110402. Rule ini dipisahkan dari rule *brute force* 110306 berdasarkan penanda akun (`account_ref`, nilai *hash* dari email): tiga login skrip ke akun yang sama dari satu IP memicu 110306, sedangkan tiga login skrip ke akun yang berbeda memicu 110402, sehingga kedua serangan dapat dibedakan walaupun keduanya sama-sama ditolak pada pemeriksaan Turnstile sebelum kata sandi diperiksa. Pemisahan ini terlihat pada percobaan 7 Desember 2026: empat login skrip ke empat email berbeda menghasilkan alert 110402, bukan 110306 seperti pada S03, dan IP penguji diblokir 2,398 detik setelah serangan. Karena permintaan ditolak di tahap Turnstile, keberadaan akun dan benar-tidaknya kata sandi pada daftar tidak memengaruhi hasil, sehingga penyerang juga tidak memperoleh informasi akun mana yang valid. Sama seperti S03, respons hanya berupa blokir IP tanpa ban perangkat maupun akun, sehingga halaman toko dapat dibuka kembali melalui VPN, sementara dari IP asal tetap dijawab 403. Pergantian IP tersebut tidak membuat daftar kredensial dapat dicoba, karena setiap login dari skrip tetap ditolak pada pemeriksaan Turnstile dan tiga percobaan dari IP baru akan kembali memicu rule 110402 dan blokir, sebagaimana IP baru pada S03 kembali diblokir. [isi: uraian hasil ulangan.]
 
 ### 4.6.5 S05 Akses Pesanan Milik Akun Lain (BOLA)
 
