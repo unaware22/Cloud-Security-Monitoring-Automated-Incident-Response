@@ -650,7 +650,7 @@ Tabel 3.22. Skenario pengujian.
 | S02 *Web defacement* | Penyerang yang telah memperoleh akses server (V1) mengubah konfigurasi Nginx sehingga halaman utama menampilkan promosi judi online; (V2) mengganti kunci Midtrans pada `.env` dengan kunci milik pelaku | Akun Linux dan kunci SSH terpisah untuk setiap pengelola; izin file `.env` terbatas | FIM 110200 dengan *whodata*; Telegram memuat file yang berubah; pemulihan file dan pencabutan akses akun yang dipakai oleh administrator; tanpa blokir IP |
 | S03 *Brute force* | V1: lima login gagal pada satu akun dalam 15 menit melalui browser. V2: login berulang dengan skrip dari terminal Kali Linux | Login dikunci 15 menit setelah lima kegagalan (pelanggan per akun dan IP, admin per IP); Nginx 5 permintaan per menit; Turnstile | V1: rule 110301 (pelanggan) atau 110303 (admin), dicatat ke dasbor tanpa Telegram dan tanpa blokir. V2: rule 110306 atau 110307, blokir IP 30 menit dan Telegram |
 | S04 *Credential stuffing* | V1: login ke lima akun berbeda dari satu IP dalam 15 menit melalui browser. V2: daftar kredensial dicoba dengan skrip dari terminal | Login dari IP tersebut ditolak 429 selama 15 menit walaupun kata sandi benar; Turnstile | V1: rule 110400, dicatat ke dasbor tanpa Telegram dan tanpa blokir. V2: rule 110402, blokir IP 30 menit dan Telegram |
-| S05 BOLA | Akun B membuka, memeriksa, membatalkan, dan memverifikasi pesanan milik akun A | Setiap *query* pesanan mensyaratkan pemilik sama dengan akun yang login; akun lain menerima 404 | Rule 110500 dan 110501; blokir IP 30 menit; perangkat dan akun dibatasi setelah 3 kejadian dalam 10 menit |
+| S05 BOLA | Akun B membuka detail pesanan milik akun A dengan memakai kode pesanan akun A | Setiap *query* pesanan mensyaratkan pemilik sama dengan akun yang login; akun lain menerima 404 | Rule 110500 dan 110501; blokir IP 30 menit; perangkat dan akun dibatasi setelah 3 kejadian dalam 10 menit |
 | S06 *Checkout abuse* (pesanan oleh bot) | Skrip mengirim permintaan *checkout* berulang tanpa token Turnstile yang sah | Turnstile wajib pada *checkout*; maksimal 3 pesanan belum dibayar per akun dan 5 per IP; pembatas laju Nginx | Rule 110602 setiap kejadian; 110603 setelah 3 kejadian dalam 5 menit; blokir IP 30 menit dan Telegram |
 | S07 *Voucher abuse* (manipulasi diskon) | Menambahkan kolom diskon atau total harga pada permintaan *checkout*, misalnya diskon 100% | Diskon dihitung ulang di server; permintaan yang membawa kolom harga ditolak | Rule 110702; blokir IP 30 menit dan Telegram |
 | S08 XSS | Penanda skrip tidak berbahaya pada kolom pencarian | Deteksi pola setelah URL di-*decode*; *output encoding* React | Rule 110800; blokir IP dan perangkat 30 menit |
@@ -1573,29 +1573,96 @@ Gambar 4.54. Bukti deteksi dan respons S04.
 
 ### 4.6.5 S05 Akses Pesanan Milik Akun Lain (BOLA)
 
-**Tujuan dan kondisi awal.** Pengujian ini memeriksa apakah akun B dapat membaca atau mengubah pesanan milik akun A. Akun A memiliki satu pesanan sintetis yang kodenya diketahui penguji.
+**Tujuan dan kondisi awal.** Pengujian ini memeriksa apakah akun B dapat melihat detail pesanan milik akun A. Akun A memiliki satu pesanan sintetis yang kodenya diketahui penguji.
 
-**Pelaksanaan.** Akun A membuka detail pesanannya sebagai kontrol. Akun B kemudian meminta detail, pemeriksaan status, verifikasi pembayaran, dan pembatalan terhadap pesanan yang sama. Permintaan akun B diulang tiga kali untuk memicu korelasi.
+**Pelaksanaan.** Akun A login di browser Chromium dan membuka riwayat pesanannya untuk mendapatkan kode pesanan `ORD-9CT7LMC4` (Gambar 4.55a). Akun B login di browser Firefox, lalu menjalankan skrip pada *console* browser yang meminta detail pesanan tersebut melalui `/api/user/orders/<kode>` paling banyak lima kali dengan jeda 1,5 detik. Skrip berhenti ketika jawaban bukan lagi 404 (Gambar 4.55b). Sebelum serangan, penguji memastikan IP publiknya dan bahwa halaman toko masih dapat dibuka. Setelah respons otomatis terjadi, penguji mencoba membuka toko dari IP yang sama dengan Firefox, `curl`, dan Chromium. Penguji lalu mencoba membuka toko melalui VPN dari Firefox dan dari Chromium, kemudian mencoba login ke akun B dari browser lain pada jaringan dengan IP lain.
 
-**Hasil.** Pada uji pendahuluan, keempat permintaan akun B menghasilkan 404. Hasil pengujian resmi ditunjukkan pada Tabel 4.12 dan Gambar 4.55.
+**Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.12 dan Gambar 4.55.
 
 Tabel 4.12. Hasil pengujian S05.
 
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
-| Akun A membuka pesanannya | 200; data tampil | [isi] |
-| Akun B membuka pesanan A | 404; data tidak tampil; rule 110500 | [isi] |
-| Akun B membatalkan pesanan A | 404; status pesanan tidak berubah | [isi] |
-| Permintaan ke-3 dalam 300 detik | Rule 110501; blokir IP | [isi] |
-| Setelah 3 kejadian dalam 10 menit | Perangkat dan akun B dibatasi | [isi] |
+| Akun A membuka pesanannya | 200; data tampil | Sesuai; pesanan `ORD-9CT7LMC4` beserta isinya tampil pada riwayat pesanan akun A |
+| Akun B membuka pesanan A | 404; data tidak tampil; rule 110500 | Sesuai; pada 7 Desember 2026 tiga permintaan pertama pukul 16.41.10, 16.41.11, dan 16.41.13 WIB dijawab 404 tanpa data pesanan; ketiganya tercatat di Security Events sebagai `unauthorized_object_access_attempt` dengan rule 110500 dan kode 404 |
+| Permintaan ke-3 dalam 300 detik | Rule 110501; Telegram; Active Response memblokir IP | Sesuai; alert 110501 tercatat pukul 16.41.14 WIB dengan kejadian `unauthorized_object_access_attempt` dan deskripsi *Repeated denied customer order access*; Telegram terkirim pukul 16.41; Laporan Efektivitas menilai percobaan sebagai TP dengan waktu deteksi 0,240 detik dan waktu blokir 2,047 detik; IP penguji tercatat di IP Response pukul 16.41 WIB dengan masa blokir sampai 17.11 WIB; permintaan ke-4 pukul 16.41.15 WIB sudah ditolak 403 sehingga skrip berhenti |
+| Setelah 3 kejadian dalam 10 menit | Perangkat dan akun B dibatasi | Sesuai; Device & Account Ban menampilkan pembatasan akun B dan perangkat Firefox dengan pemicu `unauthorized_object_access_attempt` pukul 16.41 WIB sampai 17.41 WIB; masa pembatasan 60 menit karena merupakan pelanggaran ke-2 dalam 24 jam; Security Events mencatat kejadian `device_banned` (rule 111100) dan `account_banned` (rule 111101) pada pukul yang sama; pembatasan pertama dari percobaan pukul 15.58 WIB telah berakhir otomatis pukul 16.28 WIB |
+| Akses dari IP yang sama | Ditolak 403 oleh Nginx dari browser mana pun | Sesuai; halaman akun dari Firefox pukul 16.43 WIB, pemeriksaan `curl -sI` pukul 16.44.04 WIB, dan halaman pesanan dari Chromium pukul 16.45 WIB seluruhnya dijawab *403 Forbidden* oleh Nginx |
+| Browser yang sama melalui VPN | Ditolak karena perangkat dibatasi, walaupun IP berganti | Sesuai; Firefox melalui VPN lokasi Amsterdam pukul 16.47 WIB menerima 403 dari aplikasi dengan pesan "Akses perangkat ini dibatasi sementara karena aktivitas mencurigakan", dan tercatat sebagai `banned_device_request` (rule 111102) dari IP VPN; halaman Device & Account Ban menandai IP terakhir yang ditolak sebagai "IP berubah – kemungkinan VPN"; rule 111102 juga memblokir IP VPN tersebut secara otomatis pukul 16.47 WIB |
+| Browser lain melalui VPN | Situs dapat dibuka karena IP dan perangkatnya berbeda | Sesuai; Chromium melalui VPN lokasi Singapura dapat membuka halaman toko pukul 16.45 WIB |
+| Login ke akun B dari browser dan IP lain | Ditolak karena akun dibatasi | Sesuai; login ke akun B pukul 16.50 WIB ditolak dengan pesan "Akun ini dibatasi sementara karena aktivitas mencurigakan" walaupun Turnstile berhasil, dan tercatat sebagai `banned_account_request` (rule 111103) |
+| Pemulihan blokir IP | Blokir dibuka otomatis setelah 30 menit | Sesuai; blokir IP penguji dibuka oleh `wazuh:auto-expire` pukul 17.11 WIB dan blokir IP VPN pukul 17.17 WIB, masing-masing tepat 30 menit setelah blokir; IP Response tidak lagi menampilkan IP yang terblokir |
+| Sesi akun B setelah pembatasan berakhir | Sesi lama tidak berlaku; akun B harus login ulang | Sesuai; setelah pembatasan pertama pukul 15.58–16.28 WIB dari percobaan sebelumnya berakhir, `/api/auth/me` dan `/api/user/orders` dengan sesi lama dijawab 401 pukul 16.31 dan 16.33 WIB; akses kembali normal setelah akun B login ulang |
 
-[Sisipkan tangkapan layar: (a) respons akun A dan akun B, (b) status pesanan sebelum dan sesudah, (c) alert 110501.]
+![Riwayat pesanan akun A](gambar-bab4/s05-akun-a.png)
+
+(a) Akun A membuka riwayat pesanannya; kode pesanan `ORD-9CT7LMC4` yang dipakai sebagai sasaran.
+
+![Skrip akun B](gambar-bab4/s05-skrip.png)
+
+(b) Skrip pada *console* browser akun B yang meminta detail pesanan akun A paling banyak lima kali.
+
+![Hasil skrip](gambar-bab4/s05-hasil-skrip.png)
+
+(c) Tiga permintaan pertama dijawab 404, permintaan ke-4 ditolak 403, dan notifikasi alert 110501 muncul.
+
+![Telegram S05](gambar-bab4/s05-telegram.png)
+
+(d) Notifikasi Telegram alert 110501 pukul 16.41 WIB.
+
+![Laporan Efektivitas S05](gambar-bab4/s05-laporan.png)
+
+(e) Laporan Efektivitas menilai percobaan TP dengan waktu deteksi 0,240 detik dan waktu blokir 2,047 detik.
+
+![IP Response S05](gambar-bab4/s05-ip-response.png)
+
+(f) IP penguji terblokir otomatis oleh Wazuh Active Response pukul 16.41 WIB sampai 17.11 WIB.
+
+![Device & Account Ban S05](gambar-bab4/s05-device-ban.png)
+
+(g) Akun B dan perangkat Firefox dibatasi pukul 16.41–17.41 WIB (pelanggaran ke-2); perangkat ditolak dua kali dari IP yang berubah (kemungkinan VPN); riwayat juga menampilkan pembatasan pertama pukul 15.58–16.28 WIB yang sudah berakhir; email akun disamarkan.
+
+![Nginx 403 S05](gambar-bab4/s05-nginx-403.png)
+
+(h) Halaman akun dari Firefox dengan IP yang diblokir dijawab *403 Forbidden* oleh Nginx.
+
+![curl S05](gambar-bab4/s05-curl.png)
+
+(i) Pemeriksaan IP dan halaman toko sebelum serangan (200, pukul 16.30 WIB) dan sesudah blokir (403, pukul 16.44 WIB).
+
+![Browser lain dari IP yang sama](gambar-bab4/s05-browser-lain.png)
+
+(j) Chromium dari IP yang sama juga dijawab *403 Forbidden*, karena blokir IP berlaku untuk semua browser.
+
+![Browser sama melalui VPN](gambar-bab4/s05-vpn-perangkat.png)
+
+(k) Firefox melalui VPN tetap ditolak karena perangkatnya dibatasi.
+
+![Browser lain melalui VPN](gambar-bab4/s05-vpn-browser-lain.png)
+
+(l) Chromium melalui VPN dapat membuka halaman toko.
+
+![Login akun B ditolak](gambar-bab4/s05-login-akun.png)
+
+(m) Login ke akun B dari browser dan IP lain ditolak karena akun dibatasi; email disamarkan.
+
+![Security Events S05](gambar-bab4/s05-security-events.png)
+
+(n) Security Events: tiga kejadian `unauthorized_object_access_attempt` (rule 110500, kode 404), pembatasan perangkat dan akun (rule 111100 dan 111101) pukul 16.41 WIB, permintaan perangkat yang dibatasi melalui VPN (rule 111102) pukul 16.47 WIB, dan login ke akun yang dibatasi (rule 111103) pukul 16.50 WIB; IP jaringan lain disamarkan.
+
+![Sesi lama ditolak](gambar-bab4/s05-sesi-dicabut.png)
+
+(o) Sesi lama akun B dijawab 401 setelah pembatasan pertama berakhir, karena sesi dicabut saat akun dibatasi.
+
+![Buka blokir otomatis S05](gambar-bab4/s05-unblock.png)
+
+(p) Blokir IP penguji dibuka otomatis oleh `wazuh:auto-expire` pukul 17.11 WIB dan blokir IP VPN pukul 17.17 WIB.
 
 Gambar 4.55. Bukti deteksi dan respons S05.
 
 **Rekap ulangan.** [isi: tabel rekap.]
 
-**Pembahasan.** Kode pesanan hanya mengidentifikasi objek, bukan membuktikan hak akses. Server mencocokkan pemilik pesanan dengan akun yang sedang login pada setiap *query*, sehingga akun lain hanya menerima 404. Jawaban 404, bukan 403, dipilih agar penyerang tidak dapat mengetahui apakah kode pesanan tersebut ada. Satu kali akses yang salah dapat terjadi karena salah ketik kode, sehingga blokir baru dilakukan setelah pola berulang. Pada skenario ini akun B ikut dibatasi karena pelakunya adalah pemilik akun itu sendiri. [isi: uraian hasil ulangan.]
+**Pembahasan.** Kode pesanan hanya mengidentifikasi objek, bukan membuktikan hak akses. Server mencocokkan pemilik pesanan dengan akun yang sedang login pada setiap *query*, sehingga akun lain hanya menerima 404. Jawaban 404, bukan 403, dipilih agar penyerang tidak dapat mengetahui apakah kode pesanan tersebut ada. Satu kali akses yang salah dapat terjadi karena salah ketik kode, sehingga blokir baru dilakukan setelah pola berulang. Pada skenario ini akun B ikut dibatasi karena pelakunya adalah pemilik akun itu sendiri. Percobaan 7 Desember 2026 memperlihatkan tiga lapis respons yang bekerja bersamaan. Lapis pertama adalah blokir IP di Nginx, yang menolak semua browser dan `curl` dari IP tersebut. Lapis kedua adalah pembatasan perangkat berdasarkan *cookie*, yang tetap menolak Firefox walaupun IP-nya berganti melalui VPN. Lapis ketiga adalah pembatasan akun, yang menolak login ke akun B dari browser lain dengan IP lain. Dengan demikian, penyerang baru dapat memakai akun B lagi setelah ketiga lapis berakhir. Hal ini berbeda dari S03 dan S04, yang hanya memblokir IP karena skrip tidak membawa *cookie* perangkat dan akun yang diserang milik korban. Pembatasan akun juga mencabut sesi yang sedang berjalan, sehingga sesi lama akun B tetap ditolak 401 walaupun masa pembatasannya sudah berakhir dan akun harus login ulang. Masa pembatasan 60 menit pada percobaan ini, bukan 30 menit, terjadi karena akun dan perangkat yang sama sudah dibatasi sekali pada percobaan sebelumnya pukul 15.58–16.28 WIB (Tabel 3.8). Ketika perangkat yang dibatasi kembali melalui VPN, aplikasi mencatat `banned_device_request` dan rule 111102 ikut memblokir IP VPN tersebut, sehingga pergantian IP tidak membuka akses dan justru menambah IP yang diblokir. [isi: uraian hasil ulangan.]
 
 ### 4.6.6 S06 Checkout Abuse (Pesanan oleh Bot)
 
