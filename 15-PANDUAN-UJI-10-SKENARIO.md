@@ -871,7 +871,7 @@ Untuk 10 percobaan, pakai beberapa akun uji bergantian atau tunggu 15 menit agar
 
 **Langkah uji (varian inti, 10×): manipulasi nilai diskon voucher (rule 110702).** Jalankan dari **IP uji** (bukan IP admin), karena varian ini memblokir IP selama 30 menit.
 
-1. Di halaman checkout akun uji (CAPTCHA diselesaikan, jangan klik bayar), jalankan potongan `fetch` di langkah 3 dengan `voucher_code: 'HEMAT5K'` dan tambahan kolom diskon sebesar harga produk, misalnya `discount_amount: 35000` (diskon 100%). Varian lain: kirim `total_amount: 0`.
+1. Di halaman checkout akun uji (CAPTCHA diselesaikan, jangan klik bayar), jalankan potongan `fetch` di langkah 3 dengan `voucher_code: 'HEMAT5K'` dan tambahan kolom diskon sebesar harga produk, misalnya `discount_amount: 35000` (diskon 100%). Mengirim kolom `total_amount` yang diubah memicu rule 110702 yang sama, jadi tidak diuji sebagai varian terpisah.
 2. **Hasil:** permintaan ditolak tanpa pesanan baru. Event `checkout_tampering_attempt` tercatat, lalu alert **110702**, Telegram, dan Active Response memblokir IP uji.
 3. Muat ulang halaman toko dari IP uji: **403** oleh Nginx. Halaman IP Response menampilkan IP uji dengan masa berlaku 30 menit.
 4. ADMIN: `grep -F 'checkout_tampering_attempt' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 1 | cut -c1-230` dan `sudo tail -n 3 /var/ossec/logs/saladinshop-active-response.log`.

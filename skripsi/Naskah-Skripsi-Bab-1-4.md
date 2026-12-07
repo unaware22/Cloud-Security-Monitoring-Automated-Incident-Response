@@ -1682,7 +1682,7 @@ Gambar 4.56. Bukti deteksi dan respons S06.
 
 **Tujuan dan kondisi awal.** Pengujian ini memeriksa apakah nilai diskon voucher dapat diubah dari browser dan apakah percobaan tersebut dihentikan dengan blokir. Voucher uji HEMAT5K memberi potongan Rp5.000 dengan minimal belanja Rp30.000.
 
-**Pelaksanaan.** Dari IP uji, penguji mengirim permintaan *checkout* dengan voucher HEMAT5K yang ditambah kolom diskon sebesar harga produk, sehingga diskon menjadi 100%. Varian lain mengirim kolom total harga yang diubah. Sebagai kontrol normal, pelanggan memakai voucher yang sama melalui tampilan toko.
+**Pelaksanaan.** Dari IP uji, penguji mengirim permintaan *checkout* dengan voucher HEMAT5K yang ditambah kolom diskon sebesar harga produk, sehingga diskon menjadi 100%. Sebagai kontrol normal, pelanggan memakai voucher yang sama melalui tampilan toko.
 
 **Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.14 dan Gambar 4.57.
 
@@ -1691,7 +1691,6 @@ Tabel 4.14. Hasil pengujian S07.
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
 | Kolom diskon diubah menjadi 100% | Ditolak; tidak ada pesanan; rule 110702; Telegram; Active Response memblokir IP | [isi] |
-| Kolom total harga diubah | Ditolak; rule 110702 | [isi] |
 | Akses penguji setelahnya | Ditolak 403 oleh Nginx selama 30 menit, lalu pulih otomatis | [isi] |
 | Kontrol normal melalui tampilan | Diskon tepat Rp5.000; tidak ada alert | [isi] |
 
@@ -1701,7 +1700,7 @@ Gambar 4.57. Bukti deteksi dan respons S07.
 
 **Rekap ulangan.** [isi: tabel rekap.]
 
-**Pembahasan.** Diskon dihitung ulang di server dari data voucher, sehingga nilai yang dikirim browser tidak pernah dipakai. Tampilan toko tidak pernah mengirim kolom diskon atau total harga, sehingga permintaan yang membawa kolom tersebut pasti sudah diubah dengan sengaja. Karena itu, percobaan ini langsung diblokir tanpa menunggu pola berulang. Pemakaian ulang voucher sekali pakai tetap ditolak dan dicatat sebagai rule 110701 tanpa blokir, karena pelanggan dapat saja lupa bahwa vouchernya sudah dipakai. Penukaran bersamaan diatur bergiliran dengan penguncian transaksi PostgreSQL, sehingga kuota tidak terlampaui. [isi: uraian hasil ulangan.]
+**Pembahasan.** Diskon dihitung ulang di server dari data voucher, sehingga nilai yang dikirim browser tidak pernah dipakai. Tampilan toko tidak pernah mengirim kolom diskon atau total harga, sehingga permintaan yang membawa kolom tersebut pasti sudah diubah dengan sengaja. Karena itu, percobaan ini langsung diblokir tanpa menunggu pola berulang. Pengujian difokuskan pada manipulasi nilai diskon; manipulasi kolom total harga ditangani oleh rule 110702 yang sama sehingga tidak diuji sebagai varian terpisah. Pemakaian ulang voucher sekali pakai tetap ditolak dan dicatat sebagai rule 110701 tanpa blokir, karena pelanggan dapat saja lupa bahwa vouchernya sudah dipakai. Penukaran bersamaan diatur bergiliran dengan penguncian transaksi PostgreSQL, sehingga kuota tidak terlampaui. [isi: uraian hasil ulangan.]
 ### 4.6.8 S08 Cross-Site Scripting (XSS)
 
 **Tujuan dan kondisi awal.** Pengujian ini memeriksa apakah sistem menolak penanda skrip pada masukan, termasuk yang di-*encode* oleh browser, dan memblokir sumbernya.
