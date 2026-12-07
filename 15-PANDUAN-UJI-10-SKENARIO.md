@@ -293,8 +293,8 @@ Metrik yang dihitung: detection rate, false positive, waktu deteksi (serangan �
 |---|---|---|
 | S01 SQL injection | 7 + 3 | Perintah SQL diselipkan di kata kunci pencarian (7). Setelah ketahuan, IP-nya diblokir (3) |
 | S02 Web defacement | 7 | Yang dirusak file aplikasi web (konfigurasi Nginx, `.env`). Perubahan dilakukan lewat SSH, bukan HTTP, jadi tidak ada IP yang diblokir |
-| S03 Brute force | 7 (V1) · 7 + 3 (V2) | Tebakan password lewat form login (7). Hanya login dari skrip, yang tidak membawa token Turnstile, yang diblokir IP-nya (3) |
-| S04 Credential stuffing | 7 (V1) · 7 + 3 (V2) | Daftar kredensial dicoba ke banyak akun lewat form login (7). Skrip tanpa token Turnstile diblokir (3) |
+| S03 Brute force | 7 + 3 | Tebakan password dikirim ke form login dengan skrip (7). Login dari skrip tidak membawa token Turnstile, jadi IP-nya diblokir (3) |
+| S04 Credential stuffing | 7 + 3 | Daftar kredensial dicoba ke banyak akun lewat form login dengan skrip (7). Skrip tanpa token Turnstile diblokir (3) |
 | S05 BOLA | 7 + 3 | Kode pesanan di URL diganti; hanya aplikasi yang tahu pesanan itu milik siapa (7). Percobaan berulang diblokir (3) |
 | S06 Fake order (bot) | 7 + 3 | Pembeda bot dan pembeli adalah token Turnstile di isi permintaan (7). Pola berulang dari satu IP diblokir (3) |
 | S07 Voucher (diskon diubah) | 7 + 3 | Kolom diskon atau harga ditambahkan ke isi permintaan (7). Toko tidak pernah mengirim kolom itu, jadi IP-nya diblokir (3) |
@@ -530,57 +530,39 @@ Cek: halaman utama normal kembali. Akun pengelola2 **tetap aktif** karena dipaka
 
 **Apa dan kenapa bisa terjadi.** Penyerang mencoba banyak password pada **satu akun** sampai ada yang cocok. Ini bisa berhasil bila login tidak membatasi percobaan dan password pengguna lemah. Akar masalahnya: **tidak ada batas percobaan dan tidak ada pemantauan pola**.
 
-**Dua varian, dua respons.** Pelanggan yang lupa password juga bisa salah 5 kali, jadi salah password lewat **browser** cukup **dibatasi** (limiting). Yang **diblokir** hanya percobaan dengan **skrip atau terminal** (curl, Hydra, Python dari Kali), yang dikenali dari jejak teknisnya: permintaan login **tanpa token Turnstile yang sah**. Browser asli selalu lolos Turnstile, skrip tidak.
+**Fokus skenario: skrip saja.** *Brute force* nyata dijalankan dengan alat otomatis (curl, Hydra, Python dari Kali), jadi skenario ini hanya menguji tebakan password dengan **skrip dari terminal**. Skrip dikenali dari jejak teknisnya: permintaan login **tanpa token Turnstile yang sah**. Browser asli selalu lolos Turnstile, skrip tidak.
 
-| Varian | Cara | Respons | Rule |
-|---|---|---|---|
-| **V1 — browser** | 5 password salah ke 1 akun dalam 15 menit | **Limiting**: login akun itu dari IP itu dijawab 429 selama **15 menit**. Tidak ada blokir IP, tidak ada Telegram, tidak ada ban perangkat. Dicatat ke dasbor | **110301** (admin **110303**), level 8 |
-| **V2 — skrip/terminal** | 3 permintaan login tanpa token Turnstile ke **akun yang sama** dalam 5 menit | **Blokir IP 30 menit + Telegram** | **110306** (admin **110307**) |
+| Cara | Respons | Rule |
+|---|---|---|
+| 3 permintaan login tanpa token Turnstile ke **akun yang sama** dalam 5 menit | **Blokir IP 30 menit + Telegram** | **110306** (admin **110307**) |
 
-**Landasan angka (CIS Microsoft Windows 11 Enterprise Benchmark v5.1.0).** 1.2.2 *Account lockout threshold* paling banyak **5** percobaan, 1.2.4 *Reset account lockout counter after* paling sedikit **15 menit**, 1.2.1 *Account lockout duration* paling sedikit **15 menit**. Jadi: 5 kali gagal dalam 15 menit → login dikunci 15 menit. Blokir IP tetap 30 menit (PCI DSS 8.3.4) dan hanya untuk V2.
+**Pengaman pendukung (tidak diuji).** Salah password lewat browser tetap ditahan aplikasi: 5 kali gagal dalam 15 menit membuat login dikunci 15 menit (CIS Microsoft Windows 11 Enterprise Benchmark v5.1.0 butir 1.2.1, 1.2.2, 1.2.4), rule 110301/110303 hanya dicatat. Ini fungsi bawaan untuk pelanggan yang lupa password, bukan varian uji.
 
 **Di balik layar saat uji.**
 
 | Langkah uji | Yang terjadi di dalam sistem | Bukti |
 |---|---|---|
-| V1: password salah ke-1 sampai ke-4 | Tiap kegagalan menulis `user_login_failed` (rule 110300) dengan `failures_for_account` yang naik | Log aplikasi |
-| V1: password salah ke-5 | Detektor menulis `user_bruteforce_attempt` (`lockout_minutes=15`) dan mengunci pasangan IP + akun selama 15 menit. Wazuh memicu **110301** (level 8) | Laporan Efektivitas, tanpa Telegram |
-| V1: password benar dari IP yang sama | Ditolak **429** sampai 15 menit habis. Halaman toko lain tetap bisa dibuka | Respons 429 |
-| V2: curl tanpa token Turnstile | Aplikasi menolak **403** sebelum memeriksa password, menulis `user_login_bot_attempt` (rule 110304) beserta `account_ref` (penanda email). Kejadian ke-3 ke akun yang sama dalam 5 menit memicu **110306** | Alert 110306, Telegram, `deny` di Nginx |
+| curl tanpa token Turnstile | Aplikasi menolak **403** sebelum memeriksa password, menulis `user_login_bot_attempt` (rule 110304) beserta `account_ref` (penanda email). Kejadian ke-3 ke akun yang sama dalam 5 menit memicu **110306** | Alert 110306, Telegram, `deny` di Nginx |
 
 **Lapisan utama dan parameternya.**
 
 | Lapisan | Kenapa lapisan ini | Tools | Parameter dan artinya |
 |---|---|---|---|
-| 7 Aplikasi | Tebakan password dikirim lewat form login. Benar-salahnya password dan ada-tidaknya token Turnstile hanya bisa diperiksa aplikasi | Turnstile, `credential-stuffing-detector`, pembatas login admin, Wazuh | V1: **5** gagal dalam **15 menit** (timeframe 900) → login dikunci **15 menit** (429); rule **110301 / 110303** level 8, dicatat saja. V2: login tanpa token → **403**, rule 110304 / 110305 per kejadian |
-| 3 Jaringan (V2 saja) | Login tanpa token Turnstile pasti dari skrip, jadi sumbernya ditahan berdasarkan IP | Active Response, Nginx `deny` | **3** kejadian ke akun yang sama dalam **300 detik** → rule **110306 / 110307** level 12 / 13 → blokir **1800 detik** + Telegram |
+| 7 Aplikasi | Tebakan password dikirim lewat form login. Ada-tidaknya token Turnstile hanya bisa diperiksa aplikasi | Turnstile, Wazuh | Login tanpa token → **403**, rule 110304 / 110305 per kejadian |
+| 3 Jaringan | Login tanpa token Turnstile pasti dari skrip, jadi sumbernya ditahan berdasarkan IP | Active Response, Nginx `deny` | **3** kejadian ke akun yang sama dalam **300 detik** → rule **110306 / 110307** level 12 / 13 → blokir **1800 detik** + Telegram |
 
-**Langkah uji V1 (browser).**
+**Langkah uji (terminal Kali).**
 
-1. Siapkan akun customer uji terverifikasi. Tekan **Mulai** di Laporan Efektivitas (S03, Serangan, varian `V1 ulangan N`).
-2. Di halaman login (browser PENGUJI), masukkan email akun uji dengan **password salah**, selesaikan CAPTCHA setiap kali, ulangi **5 kali**. Hasil: 401 empat kali, lalu kegagalan ke-5.
-3. Coba login dengan **password benar** dari browser yang sama → **429** "coba lagi dalam 15 menit". Buka halaman toko lain → tetap bisa (IP tidak diblokir).
-4. ADMIN:
+1. Tekan **Mulai** (S03, Serangan, `ulangan N`, IP publik Kali).
+2. Di terminal Kali, siapkan file kamus lalu jalankan:
 
    ```bash
-   sudo grep -E 'user_login_failed|user_bruteforce_attempt' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 6 | cut -c1-230
-   ```
-
-   Harus ada `user_bruteforce_attempt` dengan `lockout_minutes=15`. Hasil **TP** muncul sendiri dengan rule **110301**, kolom Telegram dan Blokir bertanda "-" (memang tidak diwajibkan). **Tidak ada** Telegram dan **tidak ada** baris baru di IP Response.
-5. Setelah 15 menit, login dengan password benar → berhasil.
-6. Untuk admin: ulangi di `/admin/login` dengan akun admin uji → rule **110303**, admin dikunci 15 menit. Jangan lakukan dari jaringan atau Tailscale yang dipakai administrasi.
-
-**Langkah uji V2 (terminal Kali).**
-
-1. Tekan **Mulai** (S03, Serangan, varian `V2 ulangan N`, IP publik Kali).
-2. Di terminal Kali:
-
-   ```bash
-   for p in tebakan1 tebakan2 tebakan3 tebakan4; do
+   printf 'tebakan1\ntebakan2\ntebakan3\ntebakan4\ntebakan5\n' > kamus.txt
+   while read -r p; do
      curl -s -o /dev/null -w "%{http_code}\n" -X POST https://saladinshop.duckdns.org/api/auth/login \
        -H "Content-Type: application/json" \
        -d "{\"email\":\"akun.uji@example.com\",\"password\":\"$p\"}"
-   done
+   done < kamus.txt
    ```
 
    Hasil: **403** (Turnstile gagal). Setelah permintaan ke-3, Wazuh memicu **110306** dan IP Kali diblokir, jadi permintaan berikutnya juga 403 tetapi dari Nginx.
@@ -590,7 +572,7 @@ Cek: halaman utama normal kembali. Akun pengelola2 **tetap aktif** karena dipaka
 
 **Kontrol normal.** Salah password 1–2 kali lalu benar → berhasil, tanpa pembatasan dan tanpa alert.
 
-**Penjelasan untuk dosen.** "Pelanggan bisa saja lupa password, jadi lima kali salah lewat browser hanya membuat login dikunci 15 menit, sesuai CIS Benchmark (maksimal 5 percobaan, kunci dan jendela 15 menit). Itu dicatat, tapi tidak dikirim ke Telegram dan IP tidak diblokir. Yang diblokir adalah tebakan password memakai skrip dari terminal: permintaannya tidak membawa token Turnstile, sesuatu yang tidak mungkin terjadi dari browser biasa. Tiga permintaan seperti itu ke akun yang sama dalam 5 menit memicu rule 110306 dan IP diblokir 30 menit. Kalau akunnya berbeda-beda, itu credential stuffing dan ditangkap rule lain, 110402."
+**Penjelasan untuk dosen.** "Brute force nyata dijalankan dengan skrip, jadi skenario saya fokus ke skrip. Login dari skrip tidak membawa token Turnstile, sesuatu yang tidak mungkin terjadi dari browser biasa, sehingga langsung ditolak 403 sebelum password diperiksa. Tiga permintaan seperti itu ke akun yang sama dalam 5 menit memicu rule 110306 dan IP diblokir 30 menit. Salah password dari browser tetap ditahan penguncian login 15 menit sesuai CIS Benchmark, tetapi itu fungsi bawaan untuk pelanggan yang lupa password, bukan skenario uji. Kalau akunnya berbeda-beda, itu credential stuffing dan ditangkap rule lain, 110402."
 
 ---
 
@@ -598,31 +580,23 @@ Cek: halaman utama normal kembali. Akun pengelola2 **tetap aktif** karena dipaka
 
 **Apa dan kenapa bisa terjadi.** Banyak orang memakai password yang sama di banyak situs. Penyerang membawa daftar email dan password hasil kebocoran situs lain, lalu mencobanya ke banyak akun, **masing-masing sekali**. Pembatas per akun tidak terpicu karena tiap akun hanya dicoba satu kali. Akar masalahnya: **pemakaian ulang password** ditambah **tidak ada pemantauan lintas akun**.
 
-**Dua varian, dua respons.**
+**Fokus skenario: skrip saja.** Serangan nyata memakai daftar kredensial berukuran besar yang dijalankan dengan skrip, jadi skenario ini hanya menguji varian **skrip dari terminal**.
 
-| Varian | Cara | Respons | Rule |
-|---|---|---|---|
-| **V1 — browser** | Login ke 5 email berbeda dari 1 IP dalam 15 menit | **Limiting**: semua login dari IP itu dijawab 429 selama **15 menit**, walaupun password benar. Dicatat ke dasbor, tanpa Telegram dan tanpa blokir | **110400**, level 8 |
-| **V2 — skrip** | Daftar kredensial (email berbeda-beda) dicoba dengan skrip tanpa token Turnstile | **Blokir IP 30 menit + Telegram** | **110402** |
+| Cara | Respons | Rule |
+|---|---|---|
+| Daftar kredensial (email berbeda-beda) dicoba dengan skrip tanpa token Turnstile | **Blokir IP 30 menit + Telegram** | **110402** |
+
+**Pengaman pendukung (tidak diuji).** Login gagal ke 5 email berbeda dari 1 IP dalam 15 menit lewat browser membuat login dari IP itu dikunci 15 menit (rule 110400, hanya dicatat). Ini fungsi bawaan, bukan varian uji.
 
 **Di balik layar saat uji.**
 
 | Langkah uji | Yang terjadi di dalam sistem | Bukti |
 |---|---|---|
-| V1: email berbeda ke-1 sampai ke-4 | Tiap kegagalan menambah `distinct_accounts` (1, 2, 3, 4) | Log `user_login_failed` |
-| V1: email berbeda ke-5 | `distinct_accounts=5` memicu `credential_stuffing_attempt` (`lockout_minutes=15`) dan mengunci login dari IP itu 15 menit | Rule **110400** di Laporan Efektivitas |
-| V2: skrip daftar kredensial | Setiap permintaan ditolak 403 karena tanpa token Turnstile (`user_login_bot_attempt` dengan `account_ref` yang berbeda-beda). Kejadian ke-3 dalam 5 menit memicu **110402** | Rule **110402**, Telegram, `deny` |
+| Skrip daftar kredensial | Setiap permintaan ditolak 403 karena tanpa token Turnstile (`user_login_bot_attempt` dengan `account_ref` yang berbeda-beda). Kejadian ke-3 dalam 5 menit memicu **110402** | Rule **110402**, Telegram, `deny` |
 
-**Langkah uji V1 (browser).**
+**Langkah uji (terminal Kali).**
 
-1. Mulai dari jendela bersih (≥ 15 menit sejak uji login terakhir dari IP yang sama). Tekan **Mulai** (S04, `V1 ulangan N`).
-2. Di form login, masukkan **5 email berbeda** (boleh tidak terdaftar) dengan password salah, CAPTCHA diselesaikan tiap kali.
-3. Login dengan akun yang **benar** dari IP yang sama → **429**. IP tidak diblokir, halaman toko tetap terbuka.
-4. ADMIN: `grep -F 'credential_stuffing_attempt' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 3`. Cari `distinct_accounts=5` dan `lockout_minutes=15`. Hasil **TP** muncul sendiri dengan rule **110400**, tanpa Telegram, tanpa blokir.
-
-**Langkah uji V2 (terminal Kali).**
-
-1. Tekan **Mulai** (S04, `V2 ulangan N`).
+1. Tekan **Mulai** (S04, Serangan, `ulangan N`).
 2. Buat daftar kredensial uji dan jalankan:
 
    ```bash
@@ -635,19 +609,20 @@ Cek: halaman utama normal kembali. Akun pengelola2 **tetap aktif** karena dipaka
 
    Hasil: **403** semua. Rule **110402**, Telegram, IP Kali diblokir 30 menit.
 3. Hasil **TP** muncul sendiri dengan rule **110402**, Telegram ✓, Blokir ✓. Kalau yang muncul 110306, berarti email di daftar sama semua; perbaiki daftarnya.
+4. Sebelum uji berikutnya, tunggu blokir habis sendiri (30 menit) atau pakai IP lain, sama seperti S03.
 
 **Kontrol normal.** Pengguna salah ketik email sekali lalu benar → tanpa pembatasan dan tanpa alert.
 
-**Batasan.** V1 dihitung per IP. Penyerang yang memutar IP **dan** perangkat setiap percobaan tidak dijamin terdeteksi, tetapi skrip tetap tertahan Turnstile.
+**Batasan.** Korelasi dihitung per IP. Penyerang yang memutar IP setiap percobaan tidak dijamin terkena rule 110402, tetapi setiap login dari skrip tetap ditolak Turnstile.
 
 **Lapisan utama dan parameternya.**
 
 | Lapisan | Kenapa lapisan ini | Tools | Parameter dan artinya |
 |---|---|---|---|
-| 7 Aplikasi | Daftar email dan password curian dicoba di form login. Yang dihitung adalah jumlah akun berbeda dari satu IP, dan itu hanya terlihat di aplikasi | Turnstile, `credential-stuffing-detector`, Wazuh | V1: **5 akun berbeda** dari 1 IP dalam **15 menit** → semua login dari IP itu dijawab 429 selama **15 menit**; rule **110400** level 8, dicatat saja |
-| 3 Jaringan (V2 saja) | Skrip tidak membawa token Turnstile, jadi IP sumbernya diblokir | Active Response, Nginx `deny` | 3 login tanpa token ke **akun yang berbeda** dalam 300 detik → rule **110402** level 12 → blokir **1800 detik** + Telegram. Bedanya dengan S03 V2 (110306): S03 menebak satu akun, S04 mencoba banyak akun |
+| 7 Aplikasi | Daftar email dan password curian dicoba di form login. Ada-tidaknya token Turnstile dan perbedaan akun (`account_ref`) hanya terlihat di aplikasi | Turnstile, Wazuh | Login tanpa token → **403**, rule 110304 per kejadian |
+| 3 Jaringan | Skrip tidak membawa token Turnstile, jadi IP sumbernya diblokir | Active Response, Nginx `deny` | 3 login tanpa token ke **akun yang berbeda** dalam 300 detik → rule **110402** level 12 → blokir **1800 detik** + Telegram. Bedanya dengan S03 (110306): S03 menebak satu akun, S04 mencoba banyak akun |
 
-**Penjelasan untuk dosen.** "Credential stuffing memanfaatkan password yang dipakai ulang. Karena tiap akun hanya dicoba sekali, pembatas per akun tidak berguna, jadi sistem menghitung jumlah akun berbeda per IP. Lima akun dalam 15 menit lewat browser hanya membuat login dari IP itu dikunci 15 menit. Serangan nyata memakai skrip dengan daftar kredensial besar, dan skrip itu tidak membawa token Turnstile, sehingga ditangkap rule 110402 dan diblokir 30 menit. Wazuh membedakannya dari brute force lewat penanda email: brute force selalu ke akun yang sama (110306), credential stuffing ke akun yang berbeda-beda (110402)."
+**Penjelasan untuk dosen.** "Credential stuffing memanfaatkan password yang dipakai ulang di banyak situs. Serangan nyata memakai skrip dengan daftar kredensial besar, jadi skenario saya fokus ke skrip. Skrip itu tidak membawa token Turnstile, sehingga setiap login ditolak 403, dan tiga login ke akun yang berbeda dalam 5 menit memicu rule 110402 lalu IP diblokir 30 menit. Wazuh membedakannya dari brute force lewat penanda email: brute force selalu ke akun yang sama (110306), credential stuffing ke akun yang berbeda-beda (110402)."
 
 ---
 
@@ -1128,8 +1103,8 @@ p.order.findUnique({ where: { orderCode: process.argv[1] }, select: { paymentSta
 |---|---|---|---|---|
 | S01 | SQL injection | Payload SQL di pencarian atau URL | 110100 | **Blokir** IP + ban perangkat |
 | S02 | Web defacement (penyerang sudah punya akses server) | V1 Nginx → halaman judi online; V2 kunci Midtrans di `.env` diganti | 110200 / 110201 / 110202 (whodata) | Notifikasi + pemulihan + cabut akses, **tanpa blokir IP** |
-| S03 | Brute force | V1: 5 password salah ke 1 akun lewat browser. V2: login skrip tanpa Turnstile ke 1 akun | V1: 110301 / 110303. V2: 110306 / 110307 | V1: **limiting 15 menit**, dicatat tanpa Telegram. V2: **blokir** IP + Telegram |
-| S04 | Credential stuffing | V1: 5 email berbeda dari 1 IP lewat browser. V2: daftar kredensial (email berbeda) dari skrip | V1: 110400. V2: 110402 | V1: **limiting 15 menit**, dicatat tanpa Telegram. V2: **blokir** IP + Telegram |
+| S03 | Brute force | Login skrip tanpa Turnstile ke 1 akun (file kamus password) | 110306 / 110307 | **Blokir** IP + Telegram |
+| S04 | Credential stuffing | Daftar kredensial (email berbeda) dari skrip | 110402 | **Blokir** IP + Telegram |
 | S05 | BOLA | Akun B membuka pesanan akun A | 110500 / 110501 | **Blokir** IP + ban perangkat dan akun |
 | S06 | Fake order oleh bot | 3 checkout tanpa token Turnstile dalam 5 menit | 110602 → 110603 | **Blokir** IP + Telegram |
 | S07 | Voucher abuse (manipulasi diskon) | Kolom diskon diubah sampai 100% | 110702 | **Blokir** IP + Telegram |
