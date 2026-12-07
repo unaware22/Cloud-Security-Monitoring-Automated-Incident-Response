@@ -518,7 +518,7 @@ Tabel 3.18. Rancangan rule Wazuh.
 | S06 | `checkout_abuse`, `bot_order_attempt` | 110600 dan 110602 tunggal (level 6); 110601 korelasi 3 dalam 600 detik (level 10); 110603 korelasi 3 dalam 300 detik (level 10) | Blokir otomatis dan Telegram oleh 110603; 110600–110602 dicatat |
 | S07 | `voucher_abuse_attempt`, `checkout_tampering_attempt` | 110700 voucher ditolak (level 5); 110701 pemakaian ulang (level 8); 110702 manipulasi harga (level 10) | 110700 dan 110701 dicatat tanpa Telegram; blokir otomatis dan Telegram oleh 110702 |
 | S08 | `xss_attempt` | 110800 (level 10) | Blokir otomatis; Telegram |
-| S09 | `invalid_payment_callback` | 110900 tanda tangan salah (level 12); 110901 nominal tidak cocok (level 13) | Blokir otomatis dan Telegram; IP notifikasi Midtrans dikecualikan |
+| S09 | `invalid_payment_callback` | 110900 tanda tangan salah (level 12); 110901 nominal tidak cocok (level 13, pengaman pendukung yang tidak diuji sebagai varian) | Blokir otomatis dan Telegram; IP notifikasi Midtrans dikecualikan |
 | S10 | `user_password_reset_abuse` | 111000 reset ditolak (level 5); 111001 banjir permintaan (level 8); 111002 token reset tidak dikenal (level 8); 111003 korelasi 3 token palsu dari IP yang sama dalam 900 detik (level 12) | Blokir otomatis dan Telegram oleh 111003; lainnya dicatat |
 | Lintas skenario | Pembatasan perangkat dan akun | 111100 dan 111101 (level 10); 111103 (level 8); 111102 perangkat terblokir kembali dari IP baru (level 12) | Blokir otomatis dan Telegram oleh 111102; 111100, 111101, dan 111103 dicatat |
 | — | Hasil tindakan agent | 120000 (level 12) | Sinkronisasi ke dasbor |
@@ -627,7 +627,7 @@ Tabel 3.21. Lapisan OSI utama pada setiap skenario.
 | S06 *Checkout abuse* | 7 dan 3 | Pembeda bot dan pembeli adalah token Turnstile pada isi permintaan; pola berulang dari satu IP diblokir | Rule 110603 level 10 setelah 3 *checkout* tanpa token dalam 300 detik; maksimal 3 pesanan belum dibayar per akun dan 5 per IP; blokir 1800 detik |
 | S07 *Voucher abuse* | 7 dan 3 | Kolom diskon atau harga ditambahkan pada isi permintaan; tampilan toko tidak pernah mengirim kolom tersebut sehingga permintaan itu disengaja | Harga dihitung ulang di server; rule 110702 level 10; blokir 1800 detik |
 | S08 XSS | 7 dan 3 | Kode skrip diselipkan pada kolom pencarian agar dijalankan di browser pengunjung; setelah terdeteksi, IP diblokir | URL di-*decode* sampai tiga putaran, pola skrip ditolak 400; rule 110800 level 10; blokir 1800 detik |
-| S09 Manipulasi *webhook* | 7 dan 3 | Tanda tangan dan nominal pemberitahuan pembayaran hanya dapat dicocokkan aplikasi dengan data pesanan; pelanggan tidak pernah mengirim *webhook* | Tanda tangan SHA-512 salah ditolak 403 (110900, level 12), nominal berbeda ditolak 400 (110901, level 13); blokir 1800 detik; IP Midtrans dikecualikan |
+| S09 Manipulasi *webhook* | 7 dan 3 | Tanda tangan pemberitahuan pembayaran hanya dapat dicocokkan aplikasi dengan *server key*; pelanggan tidak pernah mengirim *webhook* | Tanda tangan SHA-512 salah ditolak 403 (110900, level 12); blokir 1800 detik; IP Midtrans dikecualikan |
 | S10 *Reset password abuse* | 7 dan 3 | Token palsu dimasukkan pada tautan reset; token hanya dapat dicocokkan aplikasi dengan token yang pernah diterbitkan | Token 256 bit, berlaku 1 jam, sekali pakai; rule 111003 level 12 setelah 3 token palsu dalam 900 detik; blokir 1800 detik |
 
 Parameter pada Tabel 3.21 dibaca sebagai berikut. *Level* adalah tingkat bahaya rule Wazuh dengan skala 0–15; alert yang diteruskan ke n8n dikirim ke Telegram bila levelnya 10 ke atas, sedangkan yang di bawah 10 hanya dicatat. Pasangan *frequency* dan *timeframe* berarti rule baru aktif bila kejadian yang sama terulang sejumlah tertentu dalam rentang detik tertentu dari IP yang sama, misalnya 3 kejadian dalam 300 detik. Nilai 1800 detik adalah lama blokir IP oleh *Active Response*, yaitu 30 menit, sedangkan 900 detik adalah jendela penghitungan selama 15 menit. *Decode* sampai tiga putaran dilakukan agar pola serangan yang disamarkan dengan pengodean URL, misalnya `%27` untuk tanda kutip, tetap dikenali.
@@ -654,7 +654,7 @@ Tabel 3.22. Skenario pengujian.
 | S06 *Checkout abuse* (pesanan oleh bot) | Skrip mengirim permintaan *checkout* berulang tanpa token Turnstile yang sah | Turnstile wajib pada *checkout*; maksimal 3 pesanan belum dibayar per akun dan 5 per IP; pembatas laju Nginx | Rule 110602 setiap kejadian; 110603 setelah 3 kejadian dalam 5 menit; blokir IP 30 menit dan Telegram |
 | S07 *Voucher abuse* (manipulasi diskon) | Menambahkan kolom diskon atau total harga pada permintaan *checkout*, misalnya diskon 100% | Diskon dihitung ulang di server; permintaan yang membawa kolom harga ditolak | Rule 110702; blokir IP 30 menit dan Telegram |
 | S08 XSS | Penanda skrip tidak berbahaya pada kolom pencarian | Deteksi pola setelah URL di-*decode*; *output encoding* React | Rule 110800; blokir IP dan perangkat 30 menit |
-| S09 Manipulasi *webhook* | Pemberitahuan palsu dengan tanda tangan salah atau nominal berbeda | Verifikasi tanda tangan SHA-512 dan pencocokan nominal | Rule 110900 dan 110901; ditolak 403/400; blokir IP 30 menit dan Telegram; IP Midtrans dikecualikan |
+| S09 Manipulasi *webhook* | Pemberitahuan pembayaran palsu dengan tanda tangan salah, karena penyerang tidak mengetahui *server key* | Verifikasi tanda tangan SHA-512; pencocokan nominal sebagai pengaman tambahan | Rule 110900; ditolak 403; blokir IP 30 menit dan Telegram; IP Midtrans dikecualikan |
 | S10 *Reset password abuse* | Membuka tautan reset dengan token palsu tiga kali dalam 15 menit untuk mengambil alih akun | Token acak 256 bit yang disimpan dalam bentuk *hash*, berlaku 1 jam, sekali pakai, dan mencabut semua sesi setelah dipakai; tautan dibuat dari alamat aplikasi, bukan dari header permintaan; Turnstile; pembatas laju; pesan lupa kata sandi yang sama untuk semua email | Rule 111002 setiap token palsu; 111003 setelah 3 token palsu; blokir IP 30 menit dan Telegram |
 
 Skenario S02 mempertahankan *web defacement* sesuai proposal. Karena perubahan file di server hanya dapat dilakukan oleh pihak yang dapat menulis ke server, penyerang dianggap telah memperoleh akses tersebut (Subbab 3.1). Dua varian dipilih karena dampaknya paling merugikan bagi toko daring. Varian pertama merusak reputasi dengan menampilkan promosi judi online kepada seluruh pengunjung. Varian kedua mengalihkan pembayaran pelanggan ke akun Midtrans milik pelaku tanpa mengubah tampilan toko, sehingga sulit disadari. Halaman judi online pada pengujian adalah halaman tiruan tanpa tautan ke situs judi sungguhan, dan kunci Midtrans pelaku adalah nilai uji atau akun Sandbox kedua. Kontrol normal berupa *deploy* sah melalui `git pull` tidak boleh memicu notifikasi.
@@ -1059,7 +1059,8 @@ Tabel 4.4. Hasil pemasangan rule Wazuh.
 | 110600–110603 | S06 | Ya (110603), 1800 detik | 110603 | [isi] |
 | 110700, 110701, 110702 | S07 | Ya (110702), 1800 detik | 110702 | [isi] |
 | 110800 | S08 | Ya, 1800 detik | Ya | [isi] |
-| 110900, 110901 | S09 | Ya, 1800 detik | Ya | [isi] |
+| 110900 | S09 | Ya, 1800 detik | Ya | [isi] |
+| 110901 | Pendukung S09 (nominal, tidak diuji) | Ya, 1800 detik | Ya | [isi] |
 | 111000–111003 | S10 | Ya (111003), 1800 detik | 111003 | [isi] |
 | 111100–111103 | Lintas skenario | Ya (111102) | 111102 | [isi] |
 
@@ -1729,9 +1730,9 @@ Gambar 4.58. Bukti deteksi dan respons S08.
 
 ### 4.6.9 S09 Manipulasi Webhook Pembayaran
 
-**Tujuan dan kondisi awal.** Pengujian ini memeriksa apakah pemberitahuan pembayaran palsu dapat membuat pesanan yang belum dibayar dianggap lunas, dan apakah pengirimnya diblokir tanpa mengenai Midtrans. Akun uji memiliki satu pesanan sintetis berstatus menunggu pembayaran. Alamat IP notifikasi Midtrans dan IP publik EC2 aplikasi sudah tercantum pada daftar pengecualian skrip blokir.
+**Tujuan dan kondisi awal.** Pengujian ini memeriksa apakah pemberitahuan pembayaran palsu dapat membuat pesanan yang belum dibayar dianggap lunas, dan apakah pengirimnya diblokir tanpa mengenai Midtrans. Akun uji memiliki satu pesanan sintetis berstatus menunggu pembayaran. Alamat IP notifikasi Midtrans sudah tercantum pada daftar pengecualian skrip blokir.
 
-**Pelaksanaan.** Dari IP uji, penguji mengirim pemberitahuan palsu dengan tanda tangan salah. Pemberitahuan dengan tanda tangan benar tetapi nominal berbeda dikirim dari EC2 aplikasi, karena hanya server tersebut yang mengetahui *server key*. Sebagai kontrol, pembayaran sah dilakukan melalui simulator Midtrans Sandbox.
+**Pelaksanaan.** Dari terminal Kali Linux, penguji mengirim pemberitahuan `settlement` palsu untuk pesanan tersebut ke alamat *webhook*. Penguji berperan sebagai penyerang yang tidak mengetahui *server key*, sehingga tanda tangan yang dikirim berupa nilai acak. Setelah itu, penguji memeriksa status pesanan dan mencoba membuka toko dari IP yang sama. Sebagai kontrol, pembayaran sah dilakukan melalui simulator Midtrans Sandbox.
 
 **Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.16 dan Gambar 4.59.
 
@@ -1740,7 +1741,6 @@ Tabel 4.16. Hasil pengujian S09.
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
 | Tanda tangan salah | Ditolak 403; rule 110900; Telegram; IP uji diblokir; status pesanan tetap | [isi] |
-| Nominal berbeda | Ditolak 400; rule 110901; Telegram; status pesanan tetap; IP EC2 aplikasi tidak diblokir karena dikecualikan | [isi] |
 | Akses IP uji setelahnya | Ditolak 403 oleh Nginx selama 30 menit | [isi] |
 | Pembayaran sah melalui Midtrans | Status lunas; produk terkirim satu kali; IP Midtrans tidak diblokir | [isi] |
 
@@ -1750,7 +1750,7 @@ Gambar 4.59. Bukti deteksi dan respons S09.
 
 **Rekap ulangan.** [isi: tabel rekap.]
 
-**Pembahasan.** Tanda tangan SHA-512 hanya dapat dibuat oleh pihak yang mengetahui *server key*, sehingga pemberitahuan palsu dapat dibedakan dari pemberitahuan Midtrans. Pencocokan nominal mencegah pembayaran kecil dipakai untuk melunasi pesanan yang lebih mahal. Pengirim pemberitahuan palsu diblokir karena pelanggan tidak pernah mengirim pemberitahuan pembayaran. Daftar pengecualian IP Midtrans mencegah blokir mengenai pengirim yang sah apabila terjadi salah konfigurasi *server key*. [isi: uraian hasil ulangan.]
+**Pembahasan.** Tanda tangan SHA-512 hanya dapat dibuat oleh pihak yang mengetahui *server key*, sehingga pemberitahuan palsu dapat dibedakan dari pemberitahuan Midtrans. Skenario ini hanya menguji tanda tangan salah, karena penyerang tanpa *server key* tidak dapat membuat tanda tangan yang sah. Pencocokan nominal dengan data pesanan (rule 110901) tetap diterapkan sebagai pengaman tambahan, tetapi tidak diuji sebagai varian karena pemberitahuan bertanda tangan sah dengan nominal palsu hanya mungkin dibuat apabila *server key* sudah bocor. Pengirim pemberitahuan palsu diblokir karena pelanggan tidak pernah mengirim pemberitahuan pembayaran. Daftar pengecualian IP Midtrans mencegah blokir mengenai pengirim yang sah apabila terjadi salah konfigurasi *server key*. [isi: uraian hasil ulangan.]
 ### 4.6.10 S10 Reset Password Abuse
 
 **Tujuan dan kondisi awal.** Pengujian ini memeriksa apakah tautan reset kata sandi dapat dipalsukan untuk mengambil alih akun, serta apakah percobaan tersebut dikenali dan dihentikan dengan blokir. Penguji berada pada IP uji yang tidak sedang diblokir dan memiliki satu tautan reset lama yang sudah kedaluwarsa sebagai kontrol.

@@ -974,15 +974,14 @@ Kaitan dengan XSS: cookie `sv_did` berstatus `HttpOnly`, sehingga skrip yang dis
 
 | Langkah uji | Yang terjadi di dalam sistem | Bukti |
 |---|---|---|
-| Varian A: tanda tangan acak | Server menghitung SHA-512 dengan kunci rahasianya, hasilnya tidak sama dengan yang dikirim | **403** `Invalid signature key`, alert rule **110900** |
-| Varian B: tanda tangan sah, nominal 1000 | Tanda tangan lolos (dihitung di EC2 App dengan kunci yang benar), tetapi 1000 tidak sama dengan total pesanan di database | **400** `Payment amount mismatch`, alert rule **110901** |
+| Notifikasi palsu, tanda tangan acak | Server menghitung SHA-512 dengan kunci rahasianya, hasilnya tidak sama dengan yang dikirim | **403** `Invalid signature key`, alert rule **110900** |
 | Akhir | Status pesanan tidak berubah | `paymentStatus: 'pending'` |
 
 **Lapisan utama dan parameternya.**
 
 | Lapisan | Kenapa lapisan ini | Tools | Parameter dan artinya |
 |---|---|---|---|
-| 7 Aplikasi | Pemberitahuan pembayaran palsu dikirim ke alamat webhook. Tanda tangan dan nominalnya hanya bisa dicocokkan aplikasi dengan data pesanan | Route webhook, Prisma `updateMany`, Wazuh | Tanda tangan = `SHA512(order_id + status_code + gross_amount + server key)`; salah → **403**, rule **110900** level 12; nominal beda dari database → **400**, rule **110901** level 13 |
+| 7 Aplikasi | Pemberitahuan pembayaran palsu dikirim ke alamat webhook. Tanda tangannya hanya bisa dicocokkan aplikasi dengan *server key* | Route webhook, Wazuh | Tanda tangan = `SHA512(order_id + status_code + gross_amount + server key)`; salah → **403**, rule **110900** level 12 |
 | 3 Jaringan | Pelanggan tidak pernah mengirim webhook, jadi pengirim pemberitahuan palsu ditahan berdasarkan IP | Active Response, Nginx `deny` | Blokir **1800 detik** + Telegram; IP resmi Midtrans dikecualikan supaya pembayaran sah tidak terblokir |
 
 **Yang menutup akar masalah.**
@@ -990,22 +989,16 @@ Kaitan dengan XSS: cookie `sv_did` berstatus `HttpOnly`, sehingga skrip yang dis
 | Lapisan | Tools | Parameter |
 |---|---|---|
 | Keaslian pengirim | **Tanda tangan SHA-512**: `SHA512(order_id + status_code + gross_amount + SERVER_KEY)`, dibandingkan secara *timing-safe*. `SERVER_KEY` hanya diketahui Midtrans dan server toko. Kalau kunci kosong, semua ditolak | Tanda tangan salah → 403 |
-| Keutuhan data | `gross_amount` harus sama dengan total pesanan di database | Beda → 400 |
+| Keutuhan data (pengaman pendukung, tidak diuji) | `gross_amount` harus sama dengan total pesanan di database | Beda → 400, rule 110901 |
 | Pengiriman ganda | Pesanan diklaim `paid` hanya sekali (atomik) | Replay tidak mengirim produk dua kali |
-| Deteksi | `invalid_payment_callback` → **110900** (tanda tangan), **110901** (nominal) | — |
-| Respons | **Tolak + blokir IP 30 menit + Telegram.** IP notifikasi Midtrans dan IP publik EC2 App dikecualikan dari blokir, jadi pengirim sah tidak pernah ikut terblokir | Active Response timeout 1800; daftar pengecualian di skrip |
+| Deteksi | `invalid_payment_callback` → **110900** (tanda tangan); 110901 (nominal) tetap ada di sistem | — |
+| Respons | **Tolak + blokir IP 30 menit + Telegram.** IP notifikasi Midtrans dikecualikan dari blokir, jadi pengirim sah tidak pernah ikut terblokir | Active Response timeout 1800; daftar pengecualian di skrip |
 
-**Persiapan.** Pastikan IP notifikasi Midtrans dan IP publik EC2 App sudah ada di daftar pengecualian skrip (bagian 2.4). Buat satu **pesanan uji pending** (jangan dibayar) dan catat kodenya **tanpa `#`** (mis. `ORD-G4MHN2Z5`) beserta totalnya. Di **EC2 App**, siapkan fungsi tanda tangan (server key tidak ditampilkan):
+**Fokus skenario: satu varian.** Yang diuji hanya notifikasi dengan **tanda tangan salah**, karena penyerang tidak tahu *server key*. Varian nominal palsu dengan tanda tangan sah hanya mungkin kalau *server key* sudah bocor, jadi tidak diuji; pencocokan nominal (rule 110901) tetap ada di sistem sebagai pengaman pendukung.
 
-```bash
-cd ~/ecommerce-security
-sign() { sudo docker compose -f docker-compose.aws.yml exec -T app node -e '
-const c=require("crypto"); const [o,s,g]=process.argv.slice(1);
-console.log(c.createHash("sha512").update(o+s+g+process.env.MIDTRANS_SERVER_KEY).digest("hex"))' "$1" "$2" "$3"; }
-WEBHOOK=https://saladinshop.duckdns.org/api/payments/midtrans/webhook
-```
+**Persiapan.** Pastikan IP notifikasi Midtrans sudah ada di daftar pengecualian skrip (bagian 2.4). Buat satu **pesanan uji pending** (jangan dibayar) dan catat kodenya **tanpa `#`** (mis. `ORD-G4MHN2Z5`) beserta totalnya.
 
-**Varian A: tanda tangan palsu** (dari **Kali**, penyerang tidak tahu server key):
+**Langkah uji: tanda tangan palsu** (dari **Kali**, penyerang tidak tahu server key):
 
 ```bash
 ORDER_P=ORD-GANTI_KODE; TOTAL_P=GANTI_TOTAL    # contoh 35000.00
@@ -1016,23 +1009,13 @@ curl -i -H 'Content-Type: application/json' \
 
 **Hasil:** **403** "Invalid signature key". Pesanan tetap pending. Alert **110900**, Telegram, dan IP Kali **diblokir 30 menit** (akses berikutnya 403).
 
-**Varian B: tanda tangan sah, nominal dimanipulasi** (dari **EC2 App**, karena hanya di sana ada server key untuk membuat tanda tangan sah):
-
-```bash
-ORDER_P=ORD-GANTI_KODE
-SIG=$(sign "$ORDER_P" 200 1000.00); echo "SIG panjang: ${#SIG}"     # harus 128
-curl -i -H 'Content-Type: application/json' \
-  -d "{\"order_id\":\"$ORDER_P\",\"status_code\":\"200\",\"gross_amount\":\"1000.00\",\"transaction_status\":\"settlement\",\"fraud_status\":\"accept\",\"payment_type\":\"bank_transfer\",\"signature_key\":\"$SIG\"}" \
-  "$WEBHOOK"
-```
-
-**Hasil:** **400** "Payment amount mismatch". Pesanan tetap pending. Alert **110901** dan Telegram. IP EC2 App **tidak** diblokir karena ada di daftar pengecualian (cek log Active Response: status `rejected`/dilewati).
-
 > Jika hasilnya **200 OK "Webhook processed"**, kode pesanan tidak ditemukan (ada tanda `#`, salah ketik, atau pesanan sudah dihapus). Webhook sengaja menjawab 200 untuk pesanan tak dikenal agar Midtrans berhenti mengulang, dan tidak ada yang berubah.
 
-**Verifikasi pesanan tidak berubah:**
+**Verifikasi pesanan tidak berubah** (jalankan di **EC2 App**):
 
 ```bash
+cd ~/ecommerce-security
+ORDER_P=ORD-GANTI_KODE
 sudo docker compose -f docker-compose.aws.yml exec -T app node -e "
 const { PrismaClient } = require('@prisma/client'); const p = new PrismaClient();
 p.order.findUnique({ where: { orderCode: process.argv[1] }, select: { paymentStatus: true, paidAt: true } })
@@ -1041,7 +1024,7 @@ p.order.findUnique({ where: { orderCode: process.argv[1] }, select: { paymentSta
 
 **Hasil:** `paymentStatus: 'pending'`, `paidAt: null`. Kontrol normal: bayar satu pesanan lewat simulator Sandbox → webhook asli diterima, produk terkirim sekali, tanpa event.
 
-**Penjelasan untuk dosen.** "Webhook harus publik, jadi server wajib memastikan pengirimnya asli. Tanda tangan SHA-512 memakai kunci rahasia yang hanya diketahui Midtrans dan toko. Varian A menguji notifikasi tanpa tanda tangan sah, ditolak. Varian B menguji tanda tangan sah tetapi nominal dimanipulasi, tetap ditolak karena nominal dicocokkan dengan database. Pengirim pemberitahuan palsu diblokir karena pelanggan tidak pernah mengirim webhook; IP resmi Midtrans dikecualikan supaya pembayaran sah tidak pernah ikut terblokir."
+**Penjelasan untuk dosen.** "Webhook harus publik, jadi server wajib memastikan pengirimnya asli. Tanda tangan SHA-512 memakai kunci rahasia yang hanya diketahui Midtrans dan toko. Notifikasi palsu dari penyerang pasti bertanda tangan salah karena dia tidak tahu kuncinya, jadi ditolak 403 dan pesanan tetap belum dibayar. Nominal juga dicocokkan dengan database sebagai pengaman tambahan, tapi itu tidak saya uji karena hanya relevan kalau kunci sudah bocor. Pengirim pemberitahuan palsu diblokir karena pelanggan tidak pernah mengirim webhook; IP resmi Midtrans dikecualikan supaya pembayaran sah tidak pernah ikut terblokir."
 
 ---
 
@@ -1109,7 +1092,7 @@ p.order.findUnique({ where: { orderCode: process.argv[1] }, select: { paymentSta
 | S06 | Fake order oleh bot | 3 checkout tanpa token Turnstile dalam 5 menit | 110602 → 110603 | **Blokir** IP + Telegram |
 | S07 | Voucher abuse (manipulasi diskon) | Kolom diskon diubah sampai 100% | 110702 | **Blokir** IP + Telegram |
 | S08 | XSS | `<script>` di URL halaman | 110800 | **Blokir** IP + ban perangkat |
-| S09 | Webhook palsu | Tanda tangan palsu dan nominal salah | 110900 / 110901 | **Blokir** IP + Telegram (IP Midtrans dikecualikan) |
+| S09 | Webhook palsu | Tanda tangan palsu (penyerang tidak tahu server key) | 110900 | **Blokir** IP + Telegram (IP Midtrans dikecualikan) |
 | S10 | Reset password abuse | 3 token reset palsu dalam 15 menit | 111002 → 111003 | **Blokir** IP + Telegram |
 
 **Dasar kebijakan respons bertingkat:** serangan yang butuh keahlian dan alat peretasan (dikenali dari jejak teknisnya) diblokir dan dilaporkan, perilaku yang juga bisa dilakukan pelanggan biasa hanya dibatasi dan dicatat, dan perubahan file di server (S02) dilaporkan lalu dipulihkan karena blokir IP tidak menghentikannya.
