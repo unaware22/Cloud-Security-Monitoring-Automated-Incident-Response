@@ -90,6 +90,7 @@ export default function Navbar() {
 
   const navLinks = [
     { href: '/',            label: 'BERANDA' },
+    { href: '/products',    label: 'KATALOG' },
     { href: '/check-order', label: 'CEK PESANAN' },
     { href: '/bantuan',     label: 'BANTUAN' },
     { href: '/faq',         label: 'FAQ' },

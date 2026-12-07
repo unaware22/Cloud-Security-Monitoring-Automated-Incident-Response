@@ -1,29 +1,27 @@
 'use client';
 
 import React, { useState, useEffect, Suspense } from 'react';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import {
   Search,
-  Filter,
   SlidersHorizontal,
   Box,
   Layers,
   Sparkles,
   Loader2,
-  Gamepad2,
+  PackageSearch,
 } from 'lucide-react';
 import ProductCard from '@/components/product/ProductCard';
 import { GAME_CATEGORIES } from '@/lib/categories';
 import { ProductItem } from '@/lib/types';
 
 function ProductsContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
 
   const initialGame = searchParams.get('game') || 'all';
   const initialSub1 = searchParams.get('subCategory1') || 'all';
   const initialSub2 = searchParams.get('subCategory2') || 'all';
-  const initialSearch = searchParams.get('search') || '';
+  const initialSearch = searchParams.get('search') || searchParams.get('q') || '';
   const initialSort = searchParams.get('sort') || 'popular';
 
   const [selectedGame, setSelectedGame] = useState<string>(initialGame);
@@ -71,83 +69,70 @@ function ProductsContent() {
 
   const activeGameConfig = GAME_CATEGORIES.find((g) => g.id === selectedGame);
 
+  const gameTabs = [
+    { id: 'all', label: 'SEMUA GAME', Icon: Sparkles, active: 'bg-[#367723] border-[#1f4813]' },
+    { id: 'minecraft', label: 'MINECRAFT', Icon: Box, active: 'bg-[#367723] border-[#1f4813]' },
+    { id: 'roblox', label: 'ROBLOX', Icon: Layers, active: 'bg-[#0095f6] border-[#006bb3]' },
+  ];
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-      {/* Header Banner */}
-      <div className="p-8 rounded-3xl bg-surface border border-surface-border relative overflow-hidden">
-        <div className="relative z-10 max-w-2xl">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs font-semibold mb-3">
-            <Gamepad2 className="w-3.5 h-3.5" />
+    <div className="w-full min-h-screen bg-[#111111] text-white pt-[68px] sm:pt-[78px] md:pt-[86px] lg:pt-[92px]">
+      {/* ── Header Block (blocky Minecraft panel with pixel notches) ── */}
+      <section className="w-full bg-[#181818] border-b border-neutral-800">
+        <div className="w-full max-w-[1280px] mx-auto px-4 sm:px-8 lg:px-12 pt-8 pb-9">
+          {/* Stepped pixel notches */}
+          <div className="flex items-end gap-1.5 mb-4">
+            <div className="w-5 h-2.5 bg-[#367723]" />
+            <div className="w-5 h-4 bg-[#367723]" />
+            <div className="w-5 h-2.5 bg-[#367723]" />
+          </div>
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#367723] text-white text-[11px] font-black uppercase tracking-wider border-b-2 border-[#1f4813] mb-4">
+            <PackageSearch className="w-3.5 h-3.5" />
             <span>Katalog Resmi Game Item</span>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-            Katalog Produk Digital
+          <h1 className="minecraft-font-folder text-3xl sm:text-4xl lg:text-5xl text-white tracking-wide leading-none">
+            Katalog Produk
           </h1>
-          <p className="text-sm text-gray-400 mt-2 font-config-text">
-            Pilih game dan filter kategori untuk menemukan akun, items, skins, dan paket game yang Anda cari.
+          <p className="text-sm sm:text-base text-neutral-300 mt-3 max-w-2xl font-config-text">
+            Cari dan filter akun, item, skin, serta paket game Minecraft &amp; Roblox resmi dalam satu halaman.
           </p>
         </div>
-      </div>
+      </section>
 
-      {/* Main Filter Section */}
-      <div className="space-y-4">
+      {/* ── Filters + Grid ── */}
+      <div className="w-full max-w-[1280px] mx-auto px-4 sm:px-8 lg:px-12 py-8 space-y-7">
         {/* 1. Game Selector Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-surface-border">
-          <button
-            onClick={() => {
-              setSelectedGame('all');
-              setSelectedSub1('all');
-              setSelectedSub2('all');
-            }}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
-              selectedGame === 'all'
-                ? 'bg-indigo-600 text-white shadow-md'
-                : 'bg-surface text-gray-400 hover:text-white hover:bg-surface-hover border border-surface-border'
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Semua Game</span>
-          </button>
-
-          <button
-            onClick={() => {
-              setSelectedGame('minecraft');
-              setSelectedSub1('all');
-              setSelectedSub2('all');
-            }}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
-              selectedGame === 'minecraft'
-                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950/40'
-                : 'bg-surface text-gray-400 hover:text-emerald-400 hover:bg-surface-hover border border-surface-border'
-            }`}
-          >
-            <Box className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Minecraft</span>
-          </button>
-
-          <button
-            onClick={() => {
-              setSelectedGame('roblox');
-              setSelectedSub1('all');
-              setSelectedSub2('all');
-            }}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
-              selectedGame === 'roblox'
-                ? 'bg-rose-600 text-white shadow-md shadow-rose-950/40'
-                : 'bg-surface text-gray-400 hover:text-rose-400 hover:bg-surface-hover border border-surface-border'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5 text-rose-400" />
-            <span>Roblox</span>
-          </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {gameTabs.map(({ id, label, Icon, active }) => {
+            const isActive = selectedGame === id;
+            return (
+              <button
+                key={id}
+                onClick={() => {
+                  setSelectedGame(id);
+                  setSelectedSub1('all');
+                  setSelectedSub2('all');
+                }}
+                className={`flex items-center gap-2 px-5 sm:px-6 py-2.5 sm:py-3 rounded-none text-xs sm:text-sm font-black uppercase tracking-wider transition-all duration-150 border ${
+                  isActive
+                    ? `${active} text-white border-b-4 shadow-lg`
+                    : 'bg-neutral-900 text-neutral-300 hover:text-white hover:bg-neutral-800 border-neutral-800'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* 2. Subcategory Level 1 (Dynamic based on selected game) */}
         {activeGameConfig && (
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
-            <span className="text-gray-500 font-mono text-[11px] uppercase mr-1">Kategori:</span>
+          <div className="flex flex-wrap items-center gap-2 border-l-4 border-[#367723] pl-3">
+            <span className="text-neutral-500 font-mono text-[11px] uppercase mr-1 tracking-wider">Kategori</span>
             {activeGameConfig.subcategories.map((sub) => {
               const isSelected = selectedSub1 === sub.id;
+              const accent = selectedGame === 'roblox' ? 'bg-[#0095f6] border-[#006bb3]' : 'bg-[#367723] border-[#1f4813]';
               return (
                 <button
                   key={sub.id}
@@ -155,12 +140,10 @@ function ProductsContent() {
                     setSelectedSub1(sub.id);
                     setSelectedSub2('all');
                   }}
-                  className={`px-3 py-1.5 rounded-lg font-medium transition-all ${
+                  className={`px-3.5 py-1.5 rounded-none text-xs font-bold uppercase tracking-wide transition-all border ${
                     isSelected
-                      ? selectedGame === 'minecraft'
-                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                        : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                      : 'bg-surface/60 text-gray-400 hover:text-white border border-surface-border/60'
+                      ? `${accent} text-white border-b-2`
+                      : 'bg-neutral-900 text-neutral-400 hover:text-white hover:bg-neutral-800 border-neutral-800'
                   }`}
                 >
                   {sub.name}
@@ -176,18 +159,18 @@ function ProductsContent() {
           activeGameConfig?.subcategories
             .find((s) => s.id === selectedSub1)
             ?.childSubcategories && (
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs pl-2 border-l-2 border-rose-500/50">
-              <span className="text-gray-500 font-mono text-[11px] uppercase mr-1">Tipe:</span>
+            <div className="flex flex-wrap items-center gap-2 border-l-4 border-[#0095f6] pl-3">
+              <span className="text-neutral-500 font-mono text-[11px] uppercase mr-1 tracking-wider">Tipe</span>
               {activeGameConfig.subcategories
                 .find((s) => s.id === selectedSub1)
                 ?.childSubcategories?.map((child) => (
                   <button
                     key={child.id}
                     onClick={() => setSelectedSub2(child.id)}
-                    className={`px-3 py-1 rounded-md font-medium transition-all text-xs ${
+                    className={`px-3 py-1 rounded-none text-xs font-bold uppercase tracking-wide transition-all border ${
                       selectedSub2 === child.id
-                        ? 'bg-rose-950 text-rose-300 border border-rose-500/40 font-bold'
-                        : 'bg-surface text-gray-400 hover:text-gray-200 border border-surface-border'
+                        ? 'bg-[#0095f6] text-white border-[#006bb3] border-b-2'
+                        : 'bg-neutral-900 text-neutral-400 hover:text-white hover:bg-neutral-800 border-neutral-800'
                     }`}
                   >
                     {child.name}
@@ -197,27 +180,27 @@ function ProductsContent() {
           )}
 
         {/* 4. Search and Sort Bar */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
           {/* Search Input */}
-          <div className="relative w-full sm:w-80">
-            <Search className="w-4 h-4 text-gray-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <div className="relative w-full sm:max-w-md">
+            <Search className="w-4 h-4 text-neutral-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Cari nama item atau keyword..."
-              className="w-full pl-9 pr-4 py-2 rounded-xl bg-surface border border-surface-border text-xs text-white placeholder-gray-500 focus:outline-none focus:border-emerald-500 transition-colors"
+              className="w-full pl-10 pr-4 py-2.5 rounded-none bg-neutral-900 border border-neutral-800 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-[#367723] transition-colors"
             />
           </div>
 
           {/* Sort Selector */}
-          <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-            <SlidersHorizontal className="w-3.5 h-3.5 text-gray-500" />
-            <span className="text-xs text-gray-400">Urutkan:</span>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <SlidersHorizontal className="w-3.5 h-3.5 text-neutral-500" />
+            <span className="text-xs text-neutral-400 font-bold uppercase tracking-wider">Urutkan</span>
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-surface border border-surface-border text-xs text-white focus:outline-none focus:border-emerald-500"
+              className="px-3 py-2.5 rounded-none bg-neutral-900 border border-neutral-800 text-xs font-bold text-white uppercase tracking-wider focus:outline-none focus:border-[#367723] cursor-pointer"
             >
               <option value="popular">Terpopuler</option>
               <option value="price_asc">Harga Termurah</option>
@@ -225,28 +208,29 @@ function ProductsContent() {
             </select>
           </div>
         </div>
-      </div>
 
-      {/* Product Grid */}
-      {loading ? (
-        <div className="py-24 flex flex-col items-center justify-center gap-3">
-          <Loader2 className="w-8 h-8 text-emerald-400 animate-spin" />
-          <p className="text-xs text-gray-400">Memuat produk...</p>
-        </div>
-      ) : products.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {products.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
-      ) : (
-        <div className="p-16 rounded-3xl bg-surface/50 border border-surface-border text-center space-y-3">
-          <p className="text-sm font-semibold text-gray-300">Tidak ada produk yang cocok</p>
-          <p className="text-xs text-gray-500 max-w-sm mx-auto">
-            Coba ubah kata kunci pencarian atau ganti kategori filter di atas.
-          </p>
-        </div>
-      )}
+        {/* Product Grid */}
+        {loading ? (
+          <div className="py-24 flex flex-col items-center justify-center gap-3">
+            <Loader2 className="w-8 h-8 text-[#367723] animate-spin" />
+            <p className="text-xs text-neutral-400 font-bold uppercase tracking-wider">Memuat produk...</p>
+          </div>
+        ) : products.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
+            {products.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+        ) : (
+          <div className="py-20 bg-neutral-900/60 border border-neutral-800 rounded-none text-center space-y-3">
+            <PackageSearch className="w-10 h-10 text-neutral-600 mx-auto" />
+            <p className="text-sm font-black text-neutral-200 uppercase tracking-wider">Tidak ada produk yang cocok</p>
+            <p className="text-xs text-neutral-500 max-w-sm mx-auto font-config-text">
+              Coba ubah kata kunci pencarian atau ganti kategori filter di atas.
+            </p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -255,9 +239,9 @@ export default function ProductsPage() {
   return (
     <Suspense
       fallback={
-        <div className="py-32 flex flex-col items-center justify-center gap-3">
-          <Loader2 className="w-8 h-8 text-emerald-400 animate-spin" />
-          <p className="text-xs text-gray-400">Memuat katalog produk...</p>
+        <div className="py-32 flex flex-col items-center justify-center gap-3 min-h-screen bg-[#111111]">
+          <Loader2 className="w-8 h-8 text-[#367723] animate-spin" />
+          <p className="text-xs text-neutral-400 font-bold uppercase tracking-wider">Memuat katalog produk...</p>
         </div>
       }
     >
