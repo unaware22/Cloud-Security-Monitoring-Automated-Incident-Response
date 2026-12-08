@@ -1933,22 +1933,52 @@ Penguji berperan sebagai pelanggan dan menjalankan ketujuh tahap pada Tabel 3.23
 
 #### c. Hasil
 
-Hasil pengujian ditunjukkan pada Tabel 4.18 dan Gambar 4.61.
+Hasil pengujian pada ulangan pertama ditunjukkan pada Tabel 4.18 dan Gambar 4.61.
 
 Tabel 4.18. Hasil pengujian SN.
 
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
-| 1. Memilih produk | Halaman tampil (200); tidak ada kejadian keamanan | [isi] |
-| 2. Mengisi data *checkout* | Data dan token Turnstile diterima | [isi] |
-| 3. Membuat pesanan | Pesanan belum dibayar tersimpan; pelanggan diarahkan ke Snap | [isi] |
-| 4. Membayar | Status *settlement* pada Midtrans Sandbox | [isi] |
-| 5. Pemberitahuan pembayaran | Tanda tangan sah; pesanan lunas; stok berkurang; rule 110900 tidak terbit | [isi] |
-| 6. Melihat hasil | Halaman pembayaran berhasil beserta data produk | [isi] |
-| 7. Menerima email | Email berisi data produk diterima | [isi] |
-| Keseluruhan | Tidak ada alert, blokir IP, maupun pembatasan perangkat dan akun | [isi] |
+| 1. Memilih produk | Halaman tampil (200); tidak ada kejadian keamanan | Sesuai; pada 8 Desember 2026 halaman beranda menampilkan katalog Minecraft, lalu produk *Account Minecraft Java & Bedrock Edition* seharga Rp199.000 dipilih tanpa kejadian keamanan |
+| 2. Mengisi data *checkout* | Data dan token Turnstile diterima | Sesuai; nama, email uji, dan nomor telepon diisi pada halaman *checkout*, lalu metode QRIS dengan total tagihan Rp201.143 (termasuk biaya layanan Rp2.143) dipilih dan diterima tanpa penolakan |
+| 3. Membuat pesanan | Pesanan belum dibayar tersimpan; pelanggan diarahkan ke Snap | Sesuai; pesanan ORD-P3BBYFEH tersimpan pukul 23.34 WIB dengan status *Menunggu Pembayaran* dan instruksi pembayaran Midtrans ditampilkan |
+| 4. Membayar | Status *settlement* pada Midtrans Sandbox | Sesuai; pembayaran QRIS pada Midtrans Sandbox berhasil diselesaikan |
+| 5. Pemberitahuan pembayaran | Tanda tangan sah; pesanan lunas; stok berkurang; rule 110900 tidak terbit | Sesuai; status pesanan berubah sendiri menjadi selesai setelah pemberitahuan pembayaran diterima, stok produk berkurang satu, dan tidak ada alert 110900 maupun alert lain pada Laporan Efektivitas |
+| 6. Melihat hasil | Halaman pembayaran berhasil beserta data produk | Sesuai; halaman `/order/success/ORD-P3BBYFEH` menampilkan *Pesanan Selesai!*, keempat tahap progres transaksi, serta data akun produk beserta catatan pengirimannya |
+| 7. Menerima email | Email berisi data produk diterima | Sesuai, dengan catatan; email *[SALADINSHOP] Pengiriman Akun Digital - Pesanan #ORD-P3BBYFEH* berisi data akun produk diterima pukul 23.34 WIB, tetapi masuk ke folder Spam Gmail |
+| Keseluruhan | Tidak ada alert, blokir IP, maupun pembatasan perangkat dan akun | Sesuai; Laporan Efektivitas menilai ulangan ini TN tanpa alert, Telegram, maupun blokir IP |
 
-[Sisipkan tangkapan layar: (a) halaman pembayaran Midtrans Sandbox, (b) halaman pembayaran berhasil beserta data produk, (c) email berisi data produk dengan alamat email disamarkan, (d) Wazuh Dashboard dan dasbor administrator tanpa alert pada rentang waktu pengujian.]
+![Halaman beranda SN](gambar-bab4/sn-katalog.png)
+
+(a) Halaman beranda SALADINSHOP yang menampilkan katalog produk Minecraft.
+
+![Halaman checkout SN](gambar-bab4/sn-checkout.png)
+
+(b) Halaman *checkout* berisi data pemesan dengan alamat email disamarkan dan metode pembayaran QRIS.
+
+![Menunggu pembayaran SN](gambar-bab4/sn-menunggu.png)
+
+(c) Pesanan ORD-P3BBYFEH berstatus *Menunggu Pembayaran* sebelum pembayaran diselesaikan.
+
+![Pesanan selesai SN](gambar-bab4/sn-selesai.png)
+
+(d) Halaman pesanan berubah menjadi *Pesanan Selesai!* setelah pembayaran terverifikasi.
+
+![Data produk SN](gambar-bab4/sn-data-produk.png)
+
+(e) Data pengiriman produk digital pada halaman pesanan, dengan data akun disamarkan.
+
+![Email SN](gambar-bab4/sn-email.png)
+
+(f) Email pengiriman akun digital diterima pukul 23.34 WIB di folder Spam Gmail, dengan alamat pengirim dan data akun disamarkan.
+
+![Sepuluh email SN](gambar-bab4/sn-email-10.png)
+
+(g) Sepuluh email pengiriman akun digital dari sepuluh ulangan SN, masing-masing dengan kode pesanan berbeda, diterima pukul 23.34 sampai 00.04 WIB di folder Spam Gmail.
+
+![Laporan Efektivitas SN](gambar-bab4/sn-laporan.png)
+
+(h) Laporan Efektivitas setelah sepuluh ulangan: baris SN berisi FP 0, TN 10, dan FPR 0%, dengan IP penguji disamarkan.
 
 Gambar 4.61. Bukti alur pembelian normal SN.
 
@@ -1960,15 +1990,17 @@ Tabel 4.19. Rekap ulangan SN.
 
 | Ukuran | Hasil |
 |---|---|
-| Pembelian yang selesai sampai halaman pembayaran berhasil | [isi: x/10] |
-| Email berisi data produk diterima | [isi: x/10] |
-| Ulangan yang menerbitkan alert (FP) | [isi: x/10] |
-| Ulangan yang terkena blokir IP atau pembatasan | [isi: x/10] |
-| Median waktu dari pembayaran sampai email diterima | [isi: detik] |
+| Pembelian yang selesai sampai halaman pembayaran berhasil | 10/10 |
+| Email berisi data produk diterima | 10/10 (seluruhnya masuk folder Spam) |
+| Ulangan yang menerbitkan alert (FP) | 0/10 |
+| Ulangan yang dinilai TN | 10/10 |
+| Ulangan yang terkena blokir IP | 0/10 |
+| *False positive rate* | 0% (0/10) |
+| Perkiraan waktu dari pembayaran sampai email diterima | ±2 detik |
 
 #### e. Pembahasan
 
-Skenario SN menunjukkan bahwa seluruh aktivitas pelanggan yang sah, mulai dari mencari produk sampai menerima email, tidak meninggalkan jejak teknis serangan. Hal ini terjadi karena rule deteksi hanya bereaksi terhadap pola yang tidak mungkin dihasilkan oleh pemakaian biasa, seperti pola SQL, penanda skrip, permintaan tanpa token Turnstile, atau tanda tangan *webhook* yang salah. Pemberitahuan pembayaran yang sah juga tidak memicu rule 110900, karena tanda tangannya valid dan dikirim dari IP Midtrans. Dengan demikian, ulangan SN menjadi dasar perhitungan *false positive rate* pada Subbab 4.7. [isi: uraian hasil ulangan, termasuk kendala bila ada, misalnya email yang terlambat atau masuk ke folder spam.]
+Skenario SN menunjukkan bahwa seluruh aktivitas pelanggan yang sah, mulai dari mencari produk sampai menerima email, tidak meninggalkan jejak teknis serangan. Hal ini terjadi karena rule deteksi hanya bereaksi terhadap pola yang tidak mungkin dihasilkan oleh pemakaian biasa, seperti pola SQL, penanda skrip, permintaan tanpa token Turnstile, atau tanda tangan *webhook* yang salah. Pemberitahuan pembayaran yang sah juga tidak memicu rule 110900, karena tanda tangannya valid dan dikirim dari IP Midtrans. Dengan demikian, ulangan SN menjadi dasar perhitungan *false positive rate* pada Subbab 4.7. Sepuluh ulangan yang dijalankan pada 8 sampai 9 Desember 2026 seluruhnya selesai sampai halaman pesanan selesai, seluruh email berisi data produk diterima sekitar dua detik setelah pembayaran, dan seluruhnya dinilai TN oleh Laporan Efektivitas, tanpa alert, pesan Telegram, maupun blokir IP, sehingga *false positive rate* bernilai 0% (0/10). Artinya, tidak ada satu pun pembelian sah yang salah dikenali sebagai serangan. Kendala yang ditemukan bukan berasal dari sistem keamanan, melainkan dari pengiriman email: kesepuluh email berisi data produk diterima, tetapi seluruhnya masuk ke folder Spam Gmail. Hal ini terjadi karena email dikirim melalui akun Gmail biasa tanpa domain pengirim sendiri, sehingga Gmail menilai pesan tersebut mirip dengan pesan yang pernah ditandai sebagai spam. Kendala ini dapat dikurangi dengan memakai domain pengirim sendiri yang dilengkapi SPF dan DKIM, dan tidak memengaruhi hasil deteksi.
 
 ### 4.6.12 Pengujian pada Kondisi Wazuh Nonaktif
 
@@ -2026,7 +2058,7 @@ Tabel 4.21. Rekap deteksi per skenario pada versi [isi].
 | S08 | [isi] | [isi] | – | – | [isi] | – | – |
 | S09 | [isi] | [isi] | – | – | [isi] | – | – |
 | S10 | [isi] | [isi] | – | – | [isi] | – | – |
-| SN (normal) | – | – | [isi] | [isi] | – | – | [isi] |
+| SN (normal) | – | – | 0 | 10 | – | – | 0% |
 | Total | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] |
 
 Adapun hasil notifikasi, penegakan, dan kesesuaian dasbor ditunjukkan pada Tabel 4.22.
