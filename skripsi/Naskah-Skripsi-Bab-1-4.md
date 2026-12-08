@@ -2,23 +2,23 @@
 
 ## 1.1 Latar Belakang Masalah
 
-Perdagangan elektronik memudahkan pelaku usaha kecil menjual produk tanpa toko fisik. Salah satu bentuknya adalah toko produk digital, yaitu toko yang menjual barang tanpa wujud fisik dan mengirimkannya secara otomatis begitu pembayaran dinyatakan berhasil. SALADINSHOP merupakan toko jenis ini, yang menjual produk digital untuk permainan daring.
+Dengan pesatnya perkembangan teknologi informasi, perdagangan elektronik (*e-commerce*) semakin memudahkan pelaku usaha kecil untuk menjual produknya tanpa harus memiliki toko fisik. Salah satu bentuk yang banyak bermunculan adalah toko produk digital, yaitu toko yang menjual barang tanpa wujud fisik dan mengirimkannya secara otomatis kepada pembeli setelah pembayaran dinyatakan berhasil. SALADINSHOP merupakan salah satu toko jenis ini, yang menjual produk digital untuk kebutuhan permainan daring seperti Minecraft dan Roblox.
 
-Pengiriman otomatis membuat toko produk digital memiliki risiko yang berbeda dari toko barang fisik. Barang fisik masih dapat ditahan apabila pembayaran ternyata bermasalah, sedangkan produk digital yang sudah terkirim tidak dapat ditarik kembali. Akibatnya, setiap kelemahan pada alur transaksi langsung menjadi kerugian, misalnya status pembayaran yang dapat dipalsukan, voucher yang dapat dipakai berulang kali, atau pesanan milik pelanggan lain yang dapat dibuka. Selain itu, toko menyimpan data akun, alamat email, dan riwayat pesanan pelanggan yang harus dijaga kerahasiaannya.
+Namun, pengiriman otomatis tersebut membuat toko produk digital memiliki risiko yang berbeda dibandingkan dengan toko barang fisik. Pada toko barang fisik, barang masih dapat ditahan apabila pembayaran ternyata bermasalah, sedangkan produk digital yang sudah terkirim tidak dapat ditarik kembali. Hal ini menyebabkan setiap kelemahan pada alur transaksi dapat langsung menjadi kerugian bagi toko, seperti status pembayaran yang dapat dipalsukan, voucher yang dapat dipakai berulang kali, ataupun pesanan milik pelanggan lain yang dapat dibuka. Selain itu, toko juga menyimpan data akun, alamat email, dan riwayat pesanan pelanggan yang harus dijaga kerahasiaannya.
 
-Ancaman terhadap aplikasi web pada sektor ritel tergolong tinggi. Laporan *Data Breach Investigations Report* (DBIR) 2025 mencatat 837 insiden pada sektor ritel, 419 di antaranya dengan pengungkapan data yang terkonfirmasi. Pola *system intrusion*, *social engineering*, dan *basic web application attacks* mencakup 93% pelanggaran pada sektor tersebut [1]. Pada laporan tahun 2026, eksploitasi kerentanan menjadi jalur akses awal pada 31% pelanggaran yang dianalisis [2]. Di sisi pembayaran, laporan industri juga menempatkan penyalahgunaan kebijakan oleh pelanggan, seperti penyalahgunaan promosi, sebagai masalah yang dihadapi pedagang daring [3].
+Ancaman terhadap aplikasi web pada sektor ritel sendiri tergolong tinggi. Hal ini dapat dilihat dari laporan *Data Breach Investigations Report* (DBIR) 2025 yang mencatat 837 insiden pada sektor ritel, dengan 419 di antaranya merupakan pengungkapan data yang terkonfirmasi. Dalam laporan yang sama, pola *system intrusion*, *social engineering*, dan *basic web application attacks* tercatat mencakup 93% pelanggaran pada sektor tersebut [1]. Selanjutnya, pada laporan tahun 2026, eksploitasi kerentanan menjadi jalur akses awal pada 31% pelanggaran yang dianalisis [2]. Tidak hanya itu, dari sisi pembayaran, laporan industri juga menempatkan penyalahgunaan kebijakan oleh pelanggan, seperti penyalahgunaan promosi, sebagai salah satu masalah yang dihadapi oleh pedagang daring [3].
 
-Pengamanan pada tingkat kode, seperti validasi masukan, pembatasan jumlah permintaan, dan CAPTCHA, merupakan lapisan pencegahan yang penting. Namun, kontrol pencegahan tidak memberi tahu administrator ketika seseorang sedang mencoba menembus sistem. Tanpa pencatatan terstruktur dan pemantauan terpusat, administrator toko kecil yang tidak memiliki tim keamanan baru mengetahui serangan setelah kerugian terjadi. Oleh karena itu, toko memerlukan sistem yang dapat mendeteksi serangan, memberi tahu administrator, dan mengambil tindakan awal secara otomatis.
+Pada dasarnya, pengamanan pada tingkat kode seperti validasi masukan, pembatasan jumlah permintaan, dan CAPTCHA merupakan lapisan pencegahan yang penting bagi sebuah aplikasi web. Namun, kontrol pencegahan tersebut tidak memberi tahu administrator ketika ada seseorang yang sedang mencoba menembus sistem. Tanpa adanya pencatatan yang terstruktur dan pemantauan yang terpusat, administrator toko kecil yang tidak memiliki tim keamanan khusus baru akan mengetahui adanya serangan setelah kerugian terjadi. Oleh karena itu, toko memerlukan sebuah sistem yang mampu mendeteksi serangan, memberi tahu administrator, serta mengambil tindakan awal secara otomatis.
 
-*Security Information and Event Management* (SIEM) dapat memenuhi kebutuhan tersebut. Farrel, Mardianto, dan Qamar menunjukkan bahwa Wazuh dengan *Active Response* dan notifikasi Telegram mampu mendeteksi dan memitigasi serangan *brute force* [4]. Pedoman penanganan insiden NIST juga menempatkan kemampuan mendeteksi, merespons, dan memulihkan layanan sebagai bagian dari pengelolaan risiko keamanan siber [5]. Adnyana dkk. kemudian menghubungkan Wazuh dengan n8n untuk meneruskan peringatan ke Telegram [6]. Akan tetapi, penelitian tersebut umumnya berhenti pada terbitnya peringatan dan terkirimnya notifikasi. Pada toko daring, masih ada pertanyaan lanjutan: apakah pemblokiran benar-benar berlaku di server, apakah pesanan tetap terlindungi, dan apakah administrator melihat status yang sama dengan keadaan sebenarnya.
+Salah satu solusi yang dapat diterapkan untuk memenuhi kebutuhan tersebut adalah *Security Information and Event Management* (SIEM). Menurut hasil penelitian Farrel, Mardianto, dan Qamar, Wazuh yang dilengkapi *Active Response* dan notifikasi Telegram terbukti mampu mendeteksi sekaligus memitigasi serangan *brute force* [4]. Hal ini sejalan dengan pedoman penanganan insiden NIST yang menempatkan kemampuan mendeteksi, merespons, dan memulihkan layanan sebagai bagian dari pengelolaan risiko keamanan siber [5]. Selanjutnya, Adnyana dkk. mengembangkan pendekatan tersebut dengan menghubungkan Wazuh dan n8n untuk meneruskan peringatan ke Telegram [6]. Namun, penelitian-penelitian tersebut umumnya hanya berhenti pada terbitnya peringatan dan terkirimnya notifikasi. Pada toko daring, masih terdapat beberapa pertanyaan lanjutan yang perlu dijawab, yaitu apakah pemblokiran benar-benar berlaku di server, apakah pesanan tetap terlindungi, dan apakah administrator melihat status yang sama dengan keadaan yang sebenarnya.
 
-Persoalan lain muncul dari identitas penyerang. Pemblokiran berdasarkan alamat IP mudah dihindari, karena penyerang cukup menyalakan VPN untuk memperoleh IP baru. Sebaliknya, satu alamat IP dapat dipakai bersama oleh banyak pelanggan sah, misalnya pada jaringan seluler atau Wi-Fi publik, sehingga blokir IP yang terlalu lama dapat merugikan pelanggan lain. Karena itu, sistem pertahanan perlu memperhitungkan identitas lain yang dibawa penyerang, seperti penanda perangkat pada browser dan akun yang sedang digunakan, serta menetapkan durasi pembatasan yang memiliki landasan.
+Selain itu, persoalan lain juga muncul dari sisi identitas penyerang. Pemblokiran yang hanya berdasarkan alamat IP mudah untuk dihindari, karena penyerang cukup menyalakan VPN untuk memperoleh alamat IP yang baru. Sebaliknya, satu alamat IP dapat dipakai bersama oleh banyak pelanggan sah, misalnya pada jaringan seluler atau Wi-Fi publik, sehingga blokir IP yang terlalu lama justru dapat merugikan pelanggan lain. Oleh karena itu, sistem pertahanan perlu memperhitungkan identitas lain yang dibawa oleh penyerang, seperti penanda perangkat pada browser dan akun yang sedang digunakan, serta menetapkan durasi pembatasan yang memiliki landasan yang jelas.
 
-Berdasarkan uraian tersebut, penelitian ini merancang, membangun, dan mengevaluasi sistem monitoring keamanan dan respons insiden otomatis pada SALADINSHOP. Aplikasi berjalan di Amazon EC2 dengan basis data Amazon RDS PostgreSQL. Wazuh berperan sebagai pendeteksi dan pengambil keputusan, Nginx sebagai penegak blokir IP, n8n sebagai penghubung notifikasi dan sinkronisasi, serta Telegram sebagai kanal peringatan bagi administrator. Efektivitas sistem diuji melalui sepuluh skenario serangan dan lalu lintas normal sebagai pembanding, dengan prosedur yang dapat diulang oleh peneliti lain.
+Berdasarkan uraian tersebut, penelitian ini bertujuan untuk merancang, membangun, dan mengevaluasi sistem monitoring keamanan dan respons insiden otomatis pada SALADINSHOP. Aplikasi dijalankan di Amazon EC2 dengan basis data Amazon RDS PostgreSQL. Dalam sistem ini, Wazuh berperan sebagai pendeteksi dan pengambil keputusan, Nginx sebagai penegak blokir IP, n8n sebagai penghubung notifikasi dan sinkronisasi, serta Telegram sebagai kanal peringatan bagi administrator. Efektivitas sistem kemudian diuji melalui sepuluh skenario serangan dan lalu lintas normal sebagai pembanding, dengan prosedur yang dapat diulang oleh peneliti lain.
 
 ## 1.2 Rumusan Masalah
 
-Berdasarkan latar belakang, permasalahan dalam penelitian ini dirumuskan sebagai berikut.
+Berdasarkan latar belakang yang telah diuraikan, permasalahan dalam penelitian ini dapat dirumuskan sebagai berikut.
 
 1. Toko produk digital SALADINSHOP belum memiliki pemantauan keamanan terpusat yang dapat mengenali aktivitas mencurigakan dari log aplikasi, log Nginx, dan perubahan file.
 2. Peringatan keamanan yang hanya tersimpan di dasbor pemantauan berisiko terlambat ditangani apabila tidak diteruskan kepada administrator secara otomatis.
@@ -38,7 +38,7 @@ Berdasarkan latar belakang, permasalahan dalam penelitian ini dirumuskan sebagai
 
 ## 1.4 Tujuan Penelitian
 
-Sesuai dengan pertanyaan penelitian, tujuan penelitian ini adalah sebagai berikut.
+Sesuai dengan pertanyaan penelitian yang telah dirumuskan, tujuan dari penelitian ini adalah sebagai berikut.
 
 1. Merancang arsitektur monitoring keamanan untuk SALADINSHOP yang menghubungkan aplikasi di EC2, basis data RDS, Wazuh, dan n8n.
 2. Menyusun format log keamanan dan aturan deteksi Wazuh untuk sepuluh skenario serangan.
@@ -51,23 +51,23 @@ Sesuai dengan pertanyaan penelitian, tujuan penelitian ini adalah sebagai beriku
 
 ### 1.5.1 Manfaat Teoritis
 
-1. Menambah kajian penerapan SIEM dan respons insiden otomatis pada aplikasi e-commerce, khususnya toko produk digital.
-2. Memberikan contoh pengukuran yang memisahkan penolakan oleh aplikasi, deteksi oleh SIEM, dan keberhasilan tindakan di server, sehingga kegagalan pada setiap lapisan dapat ditelusuri.
-3. Menyediakan prosedur pengujian yang terdokumentasi sehingga dapat diulang dan dibandingkan oleh peneliti lain.
+1. Menambah kajian mengenai penerapan SIEM dan respons insiden otomatis pada aplikasi e-commerce, khususnya pada toko produk digital.
+2. Memberikan contoh pengukuran yang memisahkan antara penolakan oleh aplikasi, deteksi oleh SIEM, dan keberhasilan tindakan di server, sehingga kegagalan yang terjadi pada setiap lapisan dapat ditelusuri dengan jelas.
+3. Menyediakan prosedur pengujian yang terdokumentasi dengan baik, sehingga dapat diulang dan dibandingkan oleh peneliti lain pada penelitian selanjutnya.
 
 ### 1.5.2 Manfaat Praktis
 
-1. Membantu administrator toko kecil mengetahui serangan secara cepat melalui Telegram dan dasbor.
-2. Mengurangi waktu respons awal melalui pemblokiran otomatis terhadap serangan yang jelas berbahaya.
-3. Menyediakan jejak audit dari deteksi sampai pemulihan akses untuk evaluasi insiden.
-4. Memberikan contoh rancangan keamanan berbiaya rendah dengan perangkat lunak sumber terbuka dan kombinasi AWS dengan server rumahan (*homelab*).
+1. Membantu administrator toko kecil untuk mengetahui adanya serangan secara cepat melalui notifikasi Telegram dan dasbor administrator.
+2. Mengurangi waktu respons awal melalui pemblokiran otomatis terhadap serangan yang jelas berbahaya, sehingga administrator tidak perlu memblokir sumber serangan secara manual.
+3. Menyediakan jejak audit mulai dari deteksi sampai pemulihan akses yang dapat digunakan untuk evaluasi insiden.
+4. Memberikan contoh rancangan keamanan berbiaya rendah dengan memanfaatkan perangkat lunak sumber terbuka serta kombinasi antara AWS dan server rumahan (*homelab*).
 
 ## 1.6 Batasan Masalah
 
-1. Objek penelitian adalah aplikasi SALADINSHOP milik peneliti di AWS (EC2 dan RDS), dengan Wazuh sebagai SIEM dan n8n pada *homelab*. Pengujian memakai data sintetis dan Midtrans Sandbox, tanpa transaksi uang sungguhan.
-2. Pengujian mencakup sepuluh skenario serangan terhadap aplikasi dan file penting di server, beserta lalu lintas normal sebagai pembanding. Serangan volumetrik seperti DDoS tidak diuji.
-3. Penyerang dimodelkan sebagai pengguna dengan kemampuan menengah yang memakai browser, `curl`, skrip sederhana, dan VPN, tanpa eksploitasi *zero-day*. Khusus skenario *web defacement*, penyerang dianggap telah memperoleh akses tulis ke server, dan cara memperoleh akses tersebut tidak diuji.
-4. Pengenalan perangkat hanya memakai cookie bertanda tangan, tanpa *browser fingerprinting*. Penyerang yang berganti IP sekaligus berganti browser atau menghapus cookie, tanpa masuk ke akun yang sama, tidak dapat dikenali sebagai orang yang sama.
+1. Objek penelitian ini adalah aplikasi SALADINSHOP milik peneliti yang berjalan di AWS (EC2 dan RDS), dengan Wazuh sebagai SIEM dan n8n yang dipasang pada *homelab*. Pengujian dilakukan menggunakan data sintetis dan Midtrans Sandbox, sehingga tidak melibatkan transaksi uang sungguhan.
+2. Pengujian mencakup sepuluh skenario serangan terhadap aplikasi dan file penting di server, beserta lalu lintas normal sebagai pembanding. Adapun serangan volumetrik seperti DDoS tidak termasuk dalam pengujian.
+3. Penyerang dimodelkan sebagai pengguna dengan kemampuan menengah yang menggunakan browser, `curl`, skrip sederhana, dan VPN, tanpa melakukan eksploitasi *zero-day*. Khusus pada skenario *web defacement*, penyerang dianggap telah memperoleh akses tulis ke server, sedangkan cara memperoleh akses tersebut tidak diuji.
+4. Pengenalan perangkat hanya menggunakan cookie bertanda tangan tanpa *browser fingerprinting*. Oleh karena itu, penyerang yang berganti IP sekaligus berganti browser atau menghapus cookie, tanpa masuk ke akun yang sama, tidak dapat dikenali sebagai orang yang sama.
 
 # BAB II. TINJAUAN PUSTAKA
 
@@ -75,88 +75,88 @@ Sesuai dengan pertanyaan penelitian, tujuan penelitian ini adalah sebagai beriku
 
 ### 2.1.1 Keamanan Informasi dan Pertahanan Berlapis
 
-Keamanan informasi bertujuan menjaga tiga aspek, yaitu kerahasiaan (*confidentiality*), keutuhan (*integrity*), dan ketersediaan (*availability*). Pada toko daring, kerahasiaan berkaitan dengan data akun dan pesanan pelanggan, keutuhan berkaitan dengan harga, status pembayaran, dan file aplikasi, sedangkan ketersediaan berkaitan dengan kemampuan pelanggan sah untuk tetap berbelanja.
+Keamanan informasi pada dasarnya bertujuan untuk menjaga tiga aspek utama, yaitu kerahasiaan (*confidentiality*), keutuhan (*integrity*), dan ketersediaan (*availability*). Jika diterapkan pada toko daring, kerahasiaan berkaitan dengan data akun dan pesanan pelanggan, keutuhan berkaitan dengan harga, status pembayaran, dan file aplikasi, sedangkan ketersediaan berkaitan dengan kemampuan pelanggan sah untuk tetap dapat berbelanja tanpa gangguan.
 
-Tidak ada satu kontrol yang mampu menghadapi semua jenis serangan. Karena itu, pengamanan disusun secara berlapis (*defense in depth*). Kontrol pencegahan, seperti validasi masukan, *query* terparameter, pembatasan laju permintaan, dan CAPTCHA, berusaha menghentikan serangan sebelum berhasil. Kontrol deteksi dan respons, seperti pencatatan log, SIEM, dan pemblokiran otomatis, menangani serangan yang tetap terjadi dan memberi informasi kepada administrator.
+Namun, tidak ada satu kontrol keamanan pun yang mampu menghadapi semua jenis serangan. Oleh karena itu, pengamanan perlu disusun secara berlapis atau dikenal dengan istilah *defense in depth*. Kontrol pencegahan, seperti validasi masukan, *query* terparameter, pembatasan laju permintaan, dan CAPTCHA, memiliki fungsi untuk menghentikan serangan sebelum berhasil. Adapun kontrol deteksi dan respons, seperti pencatatan log, SIEM, dan pemblokiran otomatis, berperan untuk menangani serangan yang tetap terjadi serta memberikan informasi kepada administrator. Dengan demikian, kedua jenis kontrol tersebut saling melengkapi dan tidak dapat saling menggantikan.
 
 ### 2.1.2 Jenis Serangan pada Aplikasi E-Commerce
 
-Penelitian ini menguji sepuluh kelompok serangan. Pengertian setiap serangan diuraikan sebagai berikut.
+Pada penelitian ini, terdapat sepuluh kelompok serangan yang diuji. Adapun pengertian dari setiap serangan tersebut diuraikan sebagai berikut.
 
-1. ***SQL injection*** adalah penyisipan perintah SQL melalui masukan pengguna agar *query* basis data berjalan di luar kehendak pengembang. Serangan ini dapat membocorkan atau mengubah data [7].
-2. ***Web defacement.*** *Web defacement* adalah perubahan tampilan atau konfigurasi situs oleh pihak yang tidak berwenang, sehingga halaman yang diterima seluruh pengunjung ikut berubah. Perubahan ini berbeda dari mengubah tampilan melalui *inspect element*, yang hanya mengubah salinan halaman di browser pelakunya sendiri dan hilang ketika halaman dimuat ulang. Untuk mengubah halaman yang dikirim server, pelaku harus dapat menulis ke server. Pada penelitian ini pelaku dimodelkan sebagai penyerang yang telah memperoleh akses tulis ke server, misalnya melalui kredensial SSH yang bocor, lalu mengganti halaman toko menjadi promosi judi online atau mengganti kunci pembayaran agar dana pelanggan masuk ke akun pelaku. Cara penyerang memperoleh akses tersebut tidak menjadi bagian pengujian. Perubahan file dideteksi dengan *File Integrity Monitoring* (FIM) [8].
-3. ***Brute force*** adalah percobaan banyak kata sandi terhadap satu akun sampai salah satunya benar.
-4. ***Credential stuffing*** adalah percobaan pasangan email dan kata sandi hasil kebocoran layanan lain terhadap banyak akun. Polanya berbeda dari *brute force* karena sasarannya banyak akun dengan sedikit percobaan per akun [9].
-5. ***Broken Object Level Authorization*** (BOLA) terjadi ketika server tidak memeriksa apakah pengguna berhak atas objek yang diminta, misalnya akun B dapat membuka pesanan milik akun A hanya dengan mengganti kode pesanan [10].
-6. ***Checkout abuse*** adalah penyalahgunaan proses pemesanan, misalnya membuat banyak pesanan palsu secara otomatis dengan skrip atau bot sehingga stok tertahan dan pesanan pelanggan sah terganggu. CAPTCHA dipakai untuk membedakan permintaan dari manusia dan dari bot.
-7. ***Voucher abuse*** adalah penyalahgunaan kode promosi, misalnya mengubah nilai diskon yang dikirim browser sehingga potongan harga melebihi ketentuan voucher, bahkan sampai 100%.
-8. ***Cross-site scripting*** (XSS) adalah penyisipan skrip ke halaman web agar dijalankan di browser pengguna lain [11].
-9. **Manipulasi *webhook* pembayaran** adalah pengiriman pemberitahuan pembayaran palsu ke server toko agar pesanan yang belum dibayar dianggap lunas. Midtrans melindungi pemberitahuannya dengan `signature_key`, yaitu nilai *hash* SHA-512 dari nomor pesanan, kode status, nominal, dan *server key* [12].
-10. **Penyalahgunaan reset kata sandi** (*reset password abuse*) adalah penyalahgunaan fitur lupa kata sandi untuk mengambil alih akun orang lain, misalnya dengan memalsukan atau menebak token pada tautan reset, atau membanjiri korban dengan email reset. Fitur ini juga dapat membocorkan keberadaan akun apabila pesan, kode status, atau waktu responsnya berbeda untuk email terdaftar dan tidak terdaftar.
+1. ***SQL injection*** adalah serangan berupa penyisipan perintah SQL melalui masukan pengguna, sehingga *query* basis data berjalan di luar kehendak pengembang. Serangan ini berbahaya karena dapat membocorkan maupun mengubah data yang tersimpan di dalam basis data [7].
+2. ***Web defacement*** adalah perubahan tampilan atau konfigurasi situs yang dilakukan oleh pihak yang tidak berwenang, sehingga halaman yang diterima oleh seluruh pengunjung ikut berubah. Perubahan ini berbeda dengan mengubah tampilan melalui *inspect element*, karena *inspect element* hanya mengubah salinan halaman di browser pelakunya sendiri dan akan hilang ketika halaman dimuat ulang. Untuk dapat mengubah halaman yang dikirim oleh server, pelaku harus memiliki akses untuk menulis ke server. Oleh karena itu, pada penelitian ini pelaku dimodelkan sebagai penyerang yang telah memperoleh akses tulis ke server, misalnya melalui kredensial SSH yang bocor, lalu mengganti halaman toko menjadi promosi judi online atau mengganti kunci pembayaran agar dana pelanggan masuk ke akun milik pelaku. Adapun cara penyerang memperoleh akses tersebut tidak menjadi bagian dari pengujian. Perubahan file tersebut dideteksi menggunakan *File Integrity Monitoring* (FIM) [8].
+3. ***Brute force*** adalah serangan yang dilakukan dengan mencoba banyak kata sandi terhadap satu akun secara terus-menerus sampai salah satunya benar.
+4. ***Credential stuffing*** adalah serangan yang mencoba pasangan email dan kata sandi hasil kebocoran dari layanan lain terhadap banyak akun. Pola serangan ini berbeda dengan *brute force*, karena sasarannya adalah banyak akun dengan jumlah percobaan yang sedikit pada setiap akun [9].
+5. ***Broken Object Level Authorization*** (BOLA) adalah celah yang terjadi ketika server tidak memeriksa apakah pengguna memiliki hak atas objek yang diminta. Contohnya, akun B dapat membuka pesanan milik akun A hanya dengan mengganti kode pesanan pada permintaan [10].
+6. ***Checkout abuse*** adalah penyalahgunaan proses pemesanan, misalnya dengan membuat banyak pesanan palsu secara otomatis menggunakan skrip atau bot, sehingga stok menjadi tertahan dan pesanan pelanggan sah ikut terganggu. Untuk mengatasi hal ini, CAPTCHA digunakan untuk membedakan permintaan yang berasal dari manusia dan yang berasal dari bot.
+7. ***Voucher abuse*** adalah penyalahgunaan kode promosi, misalnya dengan mengubah nilai diskon yang dikirim oleh browser sehingga potongan harga yang diperoleh melebihi ketentuan voucher, bahkan hingga mencapai 100%.
+8. ***Cross-site scripting*** (XSS) adalah serangan berupa penyisipan skrip ke dalam halaman web, dengan tujuan agar skrip tersebut dijalankan di browser pengguna lain [11].
+9. **Manipulasi *webhook* pembayaran** adalah tindakan mengirim pemberitahuan pembayaran palsu ke server toko, dengan tujuan agar pesanan yang belum dibayar dianggap sudah lunas. Untuk mencegah hal tersebut, Midtrans melindungi setiap pemberitahuannya dengan `signature_key`, yaitu nilai *hash* SHA-512 dari nomor pesanan, kode status, nominal, dan *server key* [12].
+10. **Penyalahgunaan reset kata sandi** (*reset password abuse*) adalah penyalahgunaan fitur lupa kata sandi untuk mengambil alih akun milik orang lain, misalnya dengan memalsukan atau menebak token pada tautan reset, ataupun membanjiri korban dengan email reset. Selain itu, fitur ini juga dapat membocorkan keberadaan sebuah akun apabila pesan, kode status, atau waktu responsnya berbeda antara email yang terdaftar dan yang tidak terdaftar.
 
 ### 2.1.3 SIEM dan Wazuh
 
-SIEM adalah sistem yang mengumpulkan log dari berbagai sumber, menganalisisnya dengan aturan, lalu menghasilkan peringatan (*alert*) ketika ditemukan pola mencurigakan. Wazuh adalah platform SIEM sumber terbuka yang terdiri atas empat komponen utama [13].
+*Security Information and Event Management* (SIEM) adalah sistem yang memiliki fungsi untuk mengumpulkan log dari berbagai sumber, menganalisis log tersebut berdasarkan aturan tertentu, lalu menghasilkan peringatan (*alert*) ketika ditemukan pola yang mencurigakan. Dengan adanya SIEM, administrator tidak perlu memeriksa log dari setiap server satu per satu, karena seluruh kejadian sudah dikumpulkan dan dianalisis secara terpusat. Salah satu platform SIEM yang dapat digunakan adalah Wazuh, yaitu platform sumber terbuka yang terdiri atas empat komponen utama sebagai berikut [13].
 
-1. **Wazuh Agent** dipasang pada server yang dipantau. Agent membaca file log dan memantau perubahan file, lalu mengirimkan kejadian ke manager melalui TCP 1514. Pendaftaran agent dilakukan melalui TCP 1515.
-2. **Wazuh Manager** menerjemahkan setiap baris log dengan *decoder*, lalu mencocokkannya dengan *rule*. Setiap rule memiliki nomor identitas dan tingkat keparahan (*level*) 0–16.
-3. **Wazuh Indexer** menyimpan alert agar dapat dicari.
-4. **Wazuh Dashboard** menampilkan alert dalam bentuk antarmuka web.
+1. **Wazuh Agent** dipasang pada server yang dipantau dan memiliki fungsi untuk membaca file log serta memantau perubahan file, lalu mengirimkan kejadian tersebut ke manager melalui TCP 1514. Adapun pendaftaran agent ke manager dilakukan melalui TCP 1515.
+2. **Wazuh Manager** berperan untuk menerjemahkan setiap baris log menggunakan *decoder*, kemudian mencocokkannya dengan *rule* yang telah ditentukan. Setiap rule memiliki nomor identitas serta tingkat keparahan (*level*) dengan rentang 0–16.
+3. **Wazuh Indexer** digunakan untuk menyimpan alert agar dapat dicari kembali dengan mudah.
+4. **Wazuh Dashboard** berfungsi untuk menampilkan alert dalam bentuk antarmuka web, sehingga administrator dapat memantau kejadian keamanan melalui browser.
 
-Wazuh mengizinkan pembuatan rule sendiri (*custom rule*) agar deteksi sesuai dengan aplikasi yang dipantau [14]. Rule dapat bersifat tunggal, yaitu terpicu oleh satu kejadian, atau bersifat korelasi, yaitu terpicu apabila kejadian yang sama muncul beberapa kali dalam jangka waktu tertentu. Rule korelasi memakai atribut `frequency` (jumlah kejadian), `timeframe` (jendela waktu dalam detik), dan `same_field` (kolom yang harus sama, misalnya alamat IP). Misalnya, rule dengan `frequency="5"` dan `timeframe="900"` terpicu apabila lima kejadian dari IP yang sama muncul dalam 15 menit.
+Selain menyediakan rule bawaan, Wazuh juga mengizinkan pembuatan rule sendiri (*custom rule*) agar deteksi dapat disesuaikan dengan aplikasi yang dipantau [14]. Rule tersebut dapat bersifat tunggal, yaitu terpicu oleh satu kejadian saja, atau bersifat korelasi, yaitu terpicu apabila kejadian yang sama muncul beberapa kali dalam jangka waktu tertentu. Untuk rule korelasi, digunakan atribut `frequency` (jumlah kejadian), `timeframe` (jendela waktu dalam detik), dan `same_field` (kolom yang harus sama, misalnya alamat IP). Sebagai contoh, rule dengan `frequency="5"` dan `timeframe="900"` akan terpicu apabila terdapat lima kejadian dari IP yang sama yang muncul dalam 15 menit.
 
-FIM pada Wazuh menyimpan nilai *checksum* dan atribut setiap file yang dipantau sebagai acuan, lalu membandingkannya dengan kondisi terbaru. Penambahan, perubahan, dan penghapusan file menghasilkan kejadian yang memuat *hash* sebelum dan sesudah perubahan [8]. Pada mode *whodata*, FIM memanfaatkan subsistem audit Linux sehingga setiap kejadian juga memuat pengguna dan proses yang mengubah file [8].
+Selain itu, Wazuh juga memiliki fitur FIM yang bekerja dengan cara menyimpan nilai *checksum* dan atribut dari setiap file yang dipantau sebagai acuan, lalu membandingkannya dengan kondisi terbaru. Setiap penambahan, perubahan, maupun penghapusan file akan menghasilkan kejadian yang memuat *hash* sebelum dan sesudah perubahan [8]. Pada mode *whodata*, FIM memanfaatkan subsistem audit Linux, sehingga setiap kejadian juga memuat informasi mengenai pengguna dan proses yang mengubah file tersebut [8].
 
 ### 2.1.4 Active Response
 
-*Active Response* adalah fitur Wazuh untuk menjalankan perintah secara otomatis ketika rule tertentu terpicu [15]. Manager memutuskan perintah mana yang dijalankan, sedangkan agent yang menjalankannya di server sasaran. Respons dapat bersifat *stateful*, yaitu dibatalkan otomatis setelah waktu tertentu (*timeout*). Pada penelitian ini, Active Response menjalankan skrip yang menambahkan alamat IP ke daftar blokir Nginx, lalu menghapusnya kembali setelah *timeout* berakhir.
+*Active Response* adalah fitur pada Wazuh yang memiliki fungsi untuk menjalankan perintah secara otomatis ketika rule tertentu terpicu [15]. Dalam fitur ini, manager berperan untuk memutuskan perintah mana yang dijalankan, sedangkan agent bertugas menjalankan perintah tersebut di server sasaran. Respons yang dijalankan dapat bersifat *stateful*, yaitu dibatalkan secara otomatis setelah waktu tertentu (*timeout*). Pada penelitian ini, Active Response digunakan untuk menjalankan skrip yang menambahkan alamat IP ke daftar blokir Nginx, lalu menghapusnya kembali setelah *timeout* berakhir.
 
 ### 2.1.5 Nginx sebagai Reverse Proxy
 
-Nginx adalah server web yang dapat berperan sebagai *reverse proxy*, yaitu satu-satunya pintu masuk dari internet menuju aplikasi. Dengan demikian, aplikasi tidak perlu terbuka langsung ke internet. Nginx menyediakan direktif `deny` untuk menolak permintaan dari alamat IP tertentu dengan kode 403, direktif `limit_req` untuk membatasi laju permintaan, serta pencatatan log akses. Pada penelitian ini, Nginx berperan sebagai penegak blokir IP yang diperintahkan oleh Wazuh.
+Nginx adalah server web yang dapat berperan sebagai *reverse proxy*, yaitu satu-satunya pintu masuk dari internet menuju aplikasi. Dengan menggunakan *reverse proxy*, aplikasi tidak perlu terbuka secara langsung ke internet. Selain itu, Nginx juga menyediakan direktif `deny` untuk menolak permintaan dari alamat IP tertentu dengan kode 403, direktif `limit_req` untuk membatasi laju permintaan, serta fitur pencatatan log akses. Pada penelitian ini, Nginx berperan sebagai penegak blokir IP yang diperintahkan oleh Wazuh.
 
 ### 2.1.6 n8n dan Telegram
 
-n8n adalah platform otomasi alur kerja (*workflow*) berbasis *low-code* yang menghubungkan berbagai layanan melalui *webhook* dan API [16]. n8n dapat dipasang sendiri (*self-hosted*) sehingga data alert tidak melewati layanan pihak ketiga. Telegram Bot API memungkinkan program mengirim pesan ke akun atau grup Telegram melalui permintaan HTTP. Dalam penelitian ini, n8n menerima alert dari Wazuh, memilah alert berdasarkan nomor rule, mengirim pesan Telegram, mencatat alert ke dasbor untuk laporan efektivitas, serta meneruskan hasil tindakan blokir ke dasbor administrator.
+n8n adalah platform otomasi alur kerja (*workflow*) berbasis *low-code* yang memiliki fungsi untuk menghubungkan berbagai layanan melalui *webhook* dan API [16]. Salah satu kelebihan n8n adalah dapat dipasang sendiri (*self-hosted*), sehingga data alert tidak perlu melewati layanan pihak ketiga. Sementara itu, Telegram Bot API memungkinkan sebuah program untuk mengirim pesan ke akun atau grup Telegram melalui permintaan HTTP. Dalam penelitian ini, n8n digunakan untuk menerima alert dari Wazuh, memilah alert berdasarkan nomor rule, mengirim pesan Telegram, mencatat alert ke dasbor untuk laporan efektivitas, serta meneruskan hasil tindakan blokir ke dasbor administrator.
 
 ### 2.1.7 Infrastruktur AWS dan Tailscale
 
-Amazon *Elastic Compute Cloud* (EC2) menyediakan mesin virtual dengan akses penuh ke sistem operasi. Amazon *Relational Database Service* (RDS) menyediakan basis data relasional terkelola, termasuk pencadangan otomatis. Kedua layanan ditempatkan di dalam jaringan AWS yang tersusun atas beberapa komponen berikut [17].
+Amazon *Elastic Compute Cloud* (EC2) adalah layanan AWS yang menyediakan mesin virtual dengan akses penuh ke sistem operasi. Adapun Amazon *Relational Database Service* (RDS) merupakan layanan yang menyediakan basis data relasional terkelola, termasuk fitur pencadangan otomatis. Kedua layanan tersebut ditempatkan di dalam jaringan AWS yang tersusun atas beberapa komponen sebagai berikut [17].
 
-1. ***Virtual Private Cloud* (VPC)** adalah jaringan privat milik pengguna di AWS dengan rentang alamat IP sendiri, misalnya 172.31.0.0/16. Setiap akun memiliki *default VPC* di setiap region yang dapat langsung dipakai. Rentang alamat ditulis dalam notasi *Classless Inter-Domain Routing* (CIDR), yaitu alamat IP diikuti garis miring dan angka yang menunjukkan jumlah bit awal yang tetap. Semakin kecil angka tersebut, semakin besar rentangnya: blok /16 berisi 65.536 alamat, sedangkan blok /20 berisi 4.096 alamat.
-2. **Subnet** adalah potongan rentang alamat VPC yang berada di satu *availability zone* (AZ). Subnet dipakai untuk mengelompokkan sumber daya dan menempatkannya di AZ tertentu. AWS mencadangkan lima alamat pada setiap subnet untuk keperluan jaringan. Subnet disebut publik apabila tabel rutenya memiliki jalur ke *internet gateway*, dan disebut privat apabila tidak memiliki jalur tersebut.
-3. ***Route table*** menentukan ke mana lalu lintas dari suatu subnet dikirim. Rute `local` menghubungkan seluruh subnet di dalam VPC, sedangkan rute `0.0.0.0/0` menentukan jalur menuju internet.
-4. ***Internet gateway*** adalah pintu dua arah antara VPC dan internet, sedangkan *NAT gateway* hanya mengizinkan server di subnet privat memulai koneksi keluar.
-5. ***Security Group*** berfungsi sebagai *firewall* virtual pada tingkat instance. Security Group bersifat *stateful*, yaitu balasan atas koneksi yang diizinkan otomatis diterima, dan dapat merujuk Security Group lain sebagai sumber. ***Network ACL*** berfungsi pada tingkat subnet dan bersifat *stateless*, sehingga aturan masuk dan keluar harus ditetapkan terpisah.
+1. ***Virtual Private Cloud* (VPC)** adalah jaringan privat milik pengguna di AWS yang memiliki rentang alamat IP sendiri, misalnya 172.31.0.0/16. Setiap akun AWS memiliki *default VPC* di setiap region yang dapat langsung digunakan. Rentang alamat tersebut ditulis dalam notasi *Classless Inter-Domain Routing* (CIDR), yaitu alamat IP yang diikuti garis miring dan angka yang menunjukkan jumlah bit awal yang tetap. Semakin kecil angka tersebut, maka semakin besar rentang alamatnya, misalnya blok /16 berisi 65.536 alamat, sedangkan blok /20 berisi 4.096 alamat.
+2. **Subnet** adalah potongan dari rentang alamat VPC yang berada di satu *availability zone* (AZ). Subnet digunakan untuk mengelompokkan sumber daya dan menempatkannya di AZ tertentu. Pada setiap subnet, AWS mencadangkan lima alamat untuk keperluan jaringan. Sebuah subnet disebut publik apabila tabel rutenya memiliki jalur ke *internet gateway*, dan disebut privat apabila tidak memiliki jalur tersebut.
+3. ***Route table*** berfungsi untuk menentukan ke mana lalu lintas dari suatu subnet akan dikirim. Rute `local` menghubungkan seluruh subnet yang berada di dalam VPC, sedangkan rute `0.0.0.0/0` menentukan jalur menuju internet.
+4. ***Internet gateway*** adalah pintu dua arah yang menghubungkan VPC dengan internet. Berbeda dengan *internet gateway*, *NAT gateway* hanya mengizinkan server di subnet privat untuk memulai koneksi keluar.
+5. ***Security Group*** berfungsi sebagai *firewall* virtual pada tingkat instance. Security Group bersifat *stateful*, yaitu balasan atas koneksi yang diizinkan akan diterima secara otomatis, serta dapat merujuk Security Group lain sebagai sumber. Adapun ***Network ACL*** berfungsi pada tingkat subnet dan bersifat *stateless*, sehingga aturan masuk dan keluar harus ditetapkan secara terpisah.
 
-AWS menyarankan agar basis data tidak dibuka ke publik dan hanya menerima koneksi dari sumber yang diperlukan [18]. Tailscale adalah layanan jaringan privat berbasis WireGuard yang menghubungkan perangkat di lokasi berbeda melalui terowongan terenkripsi tanpa membuka port ke internet.
+Terkait keamanan basis data, AWS menyarankan agar basis data tidak dibuka ke publik dan hanya menerima koneksi dari sumber yang memang diperlukan [18]. Selain layanan AWS, penelitian ini juga menggunakan Tailscale, yaitu layanan jaringan privat berbasis WireGuard yang memiliki fungsi untuk menghubungkan perangkat di lokasi yang berbeda melalui terowongan terenkripsi tanpa harus membuka port ke internet.
 
 ### 2.1.8 Identitas pada Permintaan Web
 
-Setiap permintaan dari browser membawa beberapa atribut yang dapat dipakai untuk mengenali pengirimnya.
+Setiap permintaan yang dikirim dari browser membawa beberapa atribut yang dapat digunakan untuk mengenali pengirimnya, yaitu sebagai berikut.
 
-1. **Alamat IP** ditentukan oleh jaringan, penyedia internet, atau VPN yang dipakai. Alamat ini mudah berubah dan dapat dipakai bersama oleh banyak orang.
-2. **Cookie** disimpan di dalam browser dan dikirim kembali ke situs yang menerbitkannya. Karena tersimpan di browser, cookie tetap terkirim walaupun alamat IP berubah. Cookie dapat diberi tanda tangan *Hash-based Message Authentication Code* (HMAC) agar tidak dapat dipalsukan. Atribut `HttpOnly` mencegah cookie dibaca JavaScript, `Secure` membatasi pengiriman pada HTTPS, dan `SameSite` membatasi pengiriman pada permintaan lintas situs.
-3. **Sesi login** menunjukkan akun yang sedang digunakan. Pada penelitian ini, sesi disimpan sebagai *JSON Web Token* (JWT) bertanda tangan di dalam cookie.
-4. **User-Agent** berisi nama dan versi browser. Nilai ini mudah dipalsukan sehingga hanya cocok sebagai keterangan pendukung.
+1. **Alamat IP** ditentukan oleh jaringan, penyedia internet, atau VPN yang digunakan. Alamat ini mudah berubah dan dapat dipakai bersama oleh banyak orang, sehingga tidak selalu mewakili satu pengguna.
+2. **Cookie** disimpan di dalam browser dan akan dikirim kembali ke situs yang menerbitkannya. Karena tersimpan di browser, cookie tetap terkirim walaupun alamat IP pengguna berubah. Agar tidak dapat dipalsukan, cookie dapat diberi tanda tangan *Hash-based Message Authentication Code* (HMAC). Selain itu, atribut `HttpOnly` berfungsi untuk mencegah cookie dibaca oleh JavaScript, `Secure` membatasi pengiriman cookie hanya pada HTTPS, dan `SameSite` membatasi pengiriman cookie pada permintaan lintas situs.
+3. **Sesi login** menunjukkan akun yang sedang digunakan oleh pengguna. Pada penelitian ini, sesi disimpan dalam bentuk *JSON Web Token* (JWT) bertanda tangan di dalam cookie.
+4. **User-Agent** berisi nama dan versi browser yang digunakan. Namun, nilai ini mudah dipalsukan sehingga hanya cocok digunakan sebagai keterangan pendukung.
 
-VPN hanya mengganti alamat IP. Cookie dan sesi yang tersimpan di browser tidak ikut berubah. Sebaliknya, browser lain, mode penyamaran (*incognito*), atau penghapusan cookie menghasilkan penyimpanan cookie yang baru.
+Dari keempat atribut tersebut, dapat diketahui bahwa VPN hanya mengganti alamat IP, sedangkan cookie dan sesi yang tersimpan di browser tidak ikut berubah. Sebaliknya, penggunaan browser lain, mode penyamaran (*incognito*), atau penghapusan cookie akan menghasilkan penyimpanan cookie yang baru.
 
 ### 2.1.9 Pembatasan Percobaan dan Durasi Penguncian
 
-NIST SP 800-63B-4 mewajibkan pembatasan percobaan autentikasi yang gagal, dengan batas paling banyak 100 kegagalan berturut-turut per akun. Teknik tambahan yang disebutkan antara lain tantangan anti-bot dan waktu tunggu yang bertambah setelah setiap kegagalan [19]. *Payment Card Industry Data Security Standard* (PCI DSS) v4.0.1 butir 8.3.4 menetapkan bahwa akun dikunci setelah paling banyak 10 percobaan gagal, dengan durasi penguncian minimal 30 menit atau sampai identitas pengguna dikonfirmasi [20]. Persyaratan 8 dalam PCI DSS berlaku untuk akun karyawan, administrator, dan pihak ketiga, serta tidak berlaku untuk akun konsumen. Oleh karena itu, penelitian ini memakai angka 30 menit sebagai acuan praktik industri pembayaran, bukan sebagai kewajiban kepatuhan.
+Terkait pembatasan percobaan login, NIST SP 800-63B-4 mewajibkan adanya pembatasan terhadap percobaan autentikasi yang gagal, dengan batas paling banyak 100 kegagalan berturut-turut pada setiap akun. Selain itu, pedoman tersebut juga menyebutkan beberapa teknik tambahan, antara lain tantangan anti-bot dan waktu tunggu yang bertambah setelah setiap kegagalan [19]. Hal ini diperkuat oleh *Payment Card Industry Data Security Standard* (PCI DSS) v4.0.1 butir 8.3.4 yang menetapkan bahwa akun harus dikunci setelah paling banyak 10 percobaan gagal, dengan durasi penguncian minimal 30 menit atau sampai identitas pengguna dikonfirmasi [20]. Namun, persyaratan 8 dalam PCI DSS hanya berlaku untuk akun karyawan, administrator, dan pihak ketiga, serta tidak berlaku untuk akun konsumen. Oleh karena itu, penelitian ini menggunakan angka 30 menit sebagai acuan praktik industri pembayaran, bukan sebagai kewajiban kepatuhan.
 
 ### 2.1.10 Model OSI
 
-Model *Open Systems Interconnection* (OSI) membagi komunikasi jaringan menjadi tujuh lapisan, yaitu fisik, data link, jaringan, transport, sesi, presentasi, dan aplikasi. Model ini dipakai untuk menunjukkan lapisan mana yang menjadi sasaran setiap serangan dan lapisan mana yang menjadi tempat pertahanan diterapkan. Pada aplikasi web, lapisan sesi, presentasi, dan aplikasi sering digabung menjadi satu lapisan aplikasi dalam model TCP/IP. Penelitian ini hanya memetakan lapisan utama, yaitu lapisan tempat serangan terjadi dan lapisan tempat respons diterapkan.
+Model *Open Systems Interconnection* (OSI) adalah model yang membagi komunikasi jaringan menjadi tujuh lapisan, yaitu fisik, data link, jaringan, transport, sesi, presentasi, dan aplikasi. Dalam penelitian ini, model OSI digunakan untuk menunjukkan lapisan mana yang menjadi sasaran dari setiap serangan serta lapisan mana yang menjadi tempat pertahanan diterapkan. Pada aplikasi web, lapisan sesi, presentasi, dan aplikasi sering digabung menjadi satu lapisan aplikasi dalam model TCP/IP. Oleh karena itu, penelitian ini hanya memetakan lapisan utama, yaitu lapisan tempat serangan terjadi dan lapisan tempat respons diterapkan.
 
 ### 2.1.11 Penanganan Insiden dan Metrik Evaluasi
 
-NIST SP 800-61 Rev. 3 menempatkan penanganan insiden sebagai bagian dari pengelolaan risiko keamanan siber yang mencakup persiapan, deteksi, respons, dan pemulihan [5]. Evaluasi sistem deteksi menggunakan empat kemungkinan hasil. *True positive* (TP) adalah serangan yang terdeteksi, *false negative* (FN) adalah serangan yang tidak terdeteksi, *false positive* (FP) adalah aktivitas normal yang dianggap serangan, dan *true negative* (TN) adalah aktivitas normal yang tidak dianggap serangan. Dari keempat nilai tersebut dihitung *detection rate*, *precision*, dan *false positive rate*. Kecepatan sistem diukur dengan MTTD, yaitu rata-rata waktu sejak serangan dikirim sampai alert terbit, dan MTTR, yaitu rata-rata waktu sejak alert terbit sampai tindakan pertahanan berlaku [4].
+Menurut NIST SP 800-61 Rev. 3, penanganan insiden merupakan bagian dari pengelolaan risiko keamanan siber yang mencakup persiapan, deteksi, respons, dan pemulihan [5]. Untuk mengevaluasi sebuah sistem deteksi, digunakan empat kemungkinan hasil. *True positive* (TP) adalah serangan yang berhasil terdeteksi, *false negative* (FN) adalah serangan yang tidak terdeteksi, *false positive* (FP) adalah aktivitas normal yang dianggap sebagai serangan, dan *true negative* (TN) adalah aktivitas normal yang tidak dianggap sebagai serangan. Dari keempat nilai tersebut, kemudian dihitung *detection rate*, *precision*, dan *false positive rate*. Selain itu, kecepatan sistem diukur menggunakan MTTD, yaitu rata-rata waktu sejak serangan dikirim sampai alert terbit, dan MTTR, yaitu rata-rata waktu sejak alert terbit sampai tindakan pertahanan berlaku [4].
 
 ## 2.2 State of the Art
 
-Tabel 2.1 merangkum penelitian terdahulu yang berkaitan dengan penelitian ini.
+Adapun penelitian terdahulu yang berkaitan dengan penelitian ini dirangkum pada Tabel 2.1 berikut.
 
 Tabel 2.1. Perbandingan penelitian terdahulu.
 
@@ -169,9 +169,9 @@ Tabel 2.1. Perbandingan penelitian terdahulu.
 | Winkler dan Sharma (2025) [24] | Evaluasi cakupan deteksi Wazuh terhadap teknik MITRE ATT&CK dengan Atomic Red Team. | *Precision* 91,4%, *recall* 85,2%, *false positive rate* 4,8%. | Lingkungan *enterprise*, bukan alur transaksi toko daring. |
 | Adnyana dkk. (2026) [6] | Implementasi SOC sederhana dengan Wazuh, n8n, Docker, dan Telegram. | Log, alert Wazuh, pemrosesan n8n, dan Telegram terintegrasi. | Belum ada blokir yang ditegakkan di web server, belum ada konfirmasi hasil tindakan, dan belum ada dasbor status. |
 
-Penelitian terdahulu menunjukkan bahwa Wazuh mampu mendeteksi serangan dan menjalankan respons otomatis, serta dapat dihubungkan dengan Telegram maupun n8n. Namun, ada empat hal yang belum dibahas. Pertama, serangan yang diuji umumnya terbatas pada serangan teknis seperti *brute force*, pemindaian, dan DoS, belum menyentuh logika bisnis toko seperti kepemilikan pesanan, voucher, dan pemberitahuan pembayaran. Kedua, pemblokiran hanya berdasarkan alamat IP, sehingga belum dibahas apa yang terjadi ketika penyerang berganti IP. Ketiga, keberhasilan respons umumnya dinilai dari terbitnya alert atau terkirimnya notifikasi, belum dari bukti bahwa blokir benar-benar berlaku di server dan tercermin di dasbor. Keempat, belum ada pembedaan jenis respons menurut tingkat bahaya serangan.
+Dari Tabel 2.1 di atas, dapat dilihat bahwa penelitian terdahulu telah membuktikan Wazuh mampu mendeteksi serangan dan menjalankan respons otomatis, serta dapat dihubungkan dengan Telegram maupun n8n. Namun, masih terdapat empat hal yang belum dibahas pada penelitian-penelitian tersebut. Pertama, serangan yang diuji umumnya masih terbatas pada serangan teknis seperti *brute force*, pemindaian, dan DoS, sehingga belum menyentuh logika bisnis toko seperti kepemilikan pesanan, voucher, dan pemberitahuan pembayaran. Kedua, pemblokiran hanya dilakukan berdasarkan alamat IP, sehingga belum dibahas apa yang terjadi ketika penyerang berganti IP. Ketiga, keberhasilan respons umumnya hanya dinilai dari terbitnya alert atau terkirimnya notifikasi, dan belum dari bukti bahwa blokir benar-benar berlaku di server serta tercermin di dasbor. Keempat, belum ada pembedaan jenis respons berdasarkan tingkat bahaya dari serangan.
 
-Penelitian ini tidak mengusulkan algoritma deteksi baru. Kontribusi penelitian ini adalah rancangan dan evaluasi sistem pertahanan tertutup (*closed-loop*) pada toko produk digital, yang mencakup:
+Perlu diketahui bahwa penelitian ini tidak mengusulkan algoritma deteksi yang baru. Kontribusi dari penelitian ini adalah rancangan dan evaluasi sistem pertahanan tertutup (*closed-loop*) pada toko produk digital, yang mencakup hal-hal berikut:
 
 1. log keamanan khusus aplikasi untuk sepuluh skenario, termasuk serangan pada logika bisnis;
 2. respons bertingkat, yaitu blokir untuk serangan yang memerlukan pengetahuan dan alat peretasan, pembatasan dan pencatatan untuk perilaku yang dapat juga dilakukan pelanggan biasa, serta pemberitahuan dan pemulihan untuk perubahan file di server;
@@ -379,7 +379,7 @@ Arsitektur sistem secara keseluruhan ditunjukkan pada Gambar 3.2. Gambar ini mem
 
 ![Arsitektur sistem](arsitektur-sistem-bab-3.png)
 
-Gambar 3.2. Arsitektur sistem monitoring SALADINSHOP pada AWS.
+Gambar 3.2. Arsitektur sistem monitoring SALADINSHOP pada AWS (alur pertahanan).
 
 <!-- /landscape -->
 
@@ -398,6 +398,25 @@ Tabel 3.11. Jalur jaringan antarkomponen.
 | Laptop administrator | Wazuh Dashboard | HTTPS 443 melalui Tailscale | Memantau alert dan status agent |
 | n8n | Telegram | HTTPS | Notifikasi |
 | n8n | Aplikasi | HTTPS | Sinkronisasi hasil tindakan dan pencatatan alert untuk laporan efektivitas |
+
+Selain melayani alur pertahanan pada Gambar 3.2, arsitektur yang sama juga melayani alur pembelian oleh pelanggan sah dari awal sampai akhir. Toko ini dirancang agar pelanggan dapat langsung membeli produk yang diinginkan tanpa harus memasukkannya ke keranjang terlebih dahulu. Alur pembelian normal tersebut ditunjukkan pada Gambar 3.3, dan tahapannya diuraikan sebagai berikut.
+
+<!-- landscape -->
+
+![Alur kontrol normal](kontrol-normal-bab-3.png)
+
+Gambar 3.3. Arsitektur SALADINSHOP pada alur kontrol normal (pembelian).
+
+<!-- /landscape -->
+
+1. **Memilih produk dan menuju *checkout*.** Pelanggan membuka halaman produk, lalu menekan tombol beli dan langsung diarahkan ke halaman *checkout* produk tersebut. Seluruh permintaan tetap melewati Nginx pada TCP 443 dan diteruskan ke aplikasi Next.js, sebagaimana alur 1 dan 2 pada Gambar 3.3.
+2. **Mengisi data pesanan.** Pada halaman *checkout*, pelanggan mengisi data pesanan seperti nama, alamat email, dan nomor telepon, serta dapat memasukkan kode voucher apabila ada. Sebelum pesanan dikirim, pelanggan menyelesaikan verifikasi Cloudflare Turnstile yang berfungsi untuk membedakan permintaan manusia dari bot.
+3. **Membuat pesanan dan menuju pembayaran.** Aplikasi menghitung ulang harga dan diskon di sisi server, menyimpan pesanan dengan status belum dibayar ke basis data RDS (alur 3 pada Gambar 3.3), kemudian membuat transaksi Snap pada Midtrans (alur 4) dan mengarahkan pelanggan ke halaman pembayaran Midtrans.
+4. **Melakukan pembayaran melalui Midtrans Sandbox.** Pelanggan memilih metode pembayaran dan menyelesaikan pembayaran pada antarmuka Midtrans (alur 5). Dalam penelitian ini digunakan Midtrans Sandbox, sehingga tidak ada uang sungguhan yang berpindah.
+5. **Menerima pemberitahuan pembayaran.** Setelah pembayaran berhasil, Midtrans mengirim pemberitahuan (*webhook*) ke server toko (alur 6). Aplikasi memverifikasi tanda tangan SHA-512 pada pemberitahuan tersebut dan mencocokkan nominalnya. Apabila sah, status pesanan diubah menjadi lunas dan stok produk dikurangi secara otomatis.
+6. **Menampilkan hasil dan mengirim produk.** Pelanggan melihat halaman konfirmasi yang menyatakan pembayaran berhasil beserta data produk digital yang dibeli (alur 7). Pada saat yang bersamaan, aplikasi mengirim email berisi data produk tersebut ke alamat email pelanggan melalui SMTP (alur 8 dan 9), sehingga pelanggan juga menerima salinannya di email.
+
+Alur pembelian normal ini menjadi dasar kontrol normal pada Tabel 3.23. Seluruh tahapnya merupakan aktivitas pelanggan yang sah, sehingga tidak menghasilkan kejadian keamanan maupun blokir, baik ketika Wazuh aktif maupun nonaktif.
 
 Ketiga sumber daya ditempatkan pada satu VPC agar komunikasi antarkomponen, yaitu aplikasi ke basis data dan agent ke manager, berjalan melalui alamat privat dan tidak melewati internet. Setiap server berada pada subnet yang berbeda karena *default VPC* menyediakan satu subnet untuk setiap AZ, dan AWS menempatkan instance pada AZ yang tersedia ketika tidak dipilih secara khusus. Perbedaan AZ tidak memengaruhi konektivitas, karena rute `local` pada tabel rute VPC menghubungkan seluruh subnet. Konsekuensinya, lalu lintas antar-AZ dikenai biaya transfer data yang kecil dan latensi sedikit lebih tinggi daripada lalu lintas dalam satu AZ. Penempatan ini juga tidak memberikan ketersediaan tinggi, karena setiap komponen tetap berjalan sebagai satu instance.
 
@@ -567,49 +586,49 @@ Daftar pengecualian dan konfigurasi Nginx berada di `/etc/nginx` yang dipantau F
 
 #### d. Rancangan alur kerja n8n
 
-Alur kerja pertama ditunjukkan pada Gambar 3.3. Alur ini menerima alert dari Wazuh dan memilih tujuan berdasarkan nomor rule.
+Alur kerja pertama ditunjukkan pada Gambar 3.4. Alur ini menerima alert dari Wazuh dan memilih tujuan berdasarkan nomor rule.
 
 ![Alur notifikasi dan sinkronisasi](workflow-1-alert-dan-hasil.png)
 
-Gambar 3.3. Alur kerja penerima alert dan hasil tindakan.
+Gambar 3.4. Alur kerja penerima alert dan hasil tindakan.
 
 Node *Webhook* menerima alert dan memeriksa token pengirim. Node *Edit Fields* merapikan kolom yang dibutuhkan. Node *Switch* memilih cabang berdasarkan nomor rule dan level alert. Untuk rule 120000, cabang *Sync IP Response to Dashboard* mengirim hasil tindakan agent ke API aplikasi, sehingga dasbor dapat membedakan perintah yang masih menunggu dari blokir yang sudah berlaku. Untuk alert dengan level di bawah 10, yaitu pembatasan login S03 dan S04, cabang *Record Alert (tanpa Telegram)* hanya mencatat alert ke aplikasi. Untuk alert lainnya, cabang *Send to Telegram* mengirim pesan kepada administrator, lalu node *Record Alert to Dashboard* mencatat alert tersebut ke aplikasi beserta waktu alert dan status pengiriman Telegram. Catatan alert dari kedua cabang dipakai oleh laporan efektivitas.
 
-Alur kerja kedua ditunjukkan pada Gambar 3.4. Alur ini menjalankan perintah blokir dan buka blokir yang diminta administrator dari dasbor.
+Alur kerja kedua ditunjukkan pada Gambar 3.5. Alur ini menjalankan perintah blokir dan buka blokir yang diminta administrator dari dasbor.
 
 ![Alur pengendalian IP manual](workflow-2-kontrol-manual.png)
 
-Gambar 3.4. Alur kerja pengendalian IP manual.
+Gambar 3.5. Alur kerja pengendalian IP manual.
 
 Aplikasi memeriksa sesi administrator, lalu mengirim permintaan ke *webhook* n8n. n8n meminta token sesi dari Wazuh API, kemudian mengirim perintah Active Response ke agent tujuan. Agent menjalankan skrip blokir, dan hasilnya kembali ke dasbor melalui cabang rule 120000 pada alur kerja pertama.
 
 #### e. Rancangan antarmuka administrator
 
-Dasbor administrator memiliki empat halaman utama untuk pemantauan dan respons, yang rancangannya ditunjukkan pada Gambar 3.5 sampai Gambar 3.8. Selain itu terdapat dua halaman pendukung, yaitu Audit Logs yang mencatat setiap tindakan administrator beserta waktu dan alamat IP-nya, dan Keamanan Akun untuk mengganti kata sandi administrator. Kedua halaman pendukung tidak digambarkan karena hanya berisi satu tabel dan satu formulir. Halaman pengelolaan produk, pesanan, dan pembayaran merupakan fitur toko dan berada di luar lingkup rancangan keamanan.
+Dasbor administrator memiliki empat halaman utama untuk pemantauan dan respons, yang rancangannya ditunjukkan pada Gambar 3.6 sampai Gambar 3.9. Selain itu terdapat dua halaman pendukung, yaitu Audit Logs yang mencatat setiap tindakan administrator beserta waktu dan alamat IP-nya, dan Keamanan Akun untuk mengganti kata sandi administrator. Kedua halaman pendukung tidak digambarkan karena hanya berisi satu tabel dan satu formulir. Halaman pengelolaan produk, pesanan, dan pembayaran merupakan fitur toko dan berada di luar lingkup rancangan keamanan.
 
-Halaman Security Events menampilkan kejadian keamanan dari aplikasi beserta nomor rule Wazuh yang dipetakan, sehingga administrator dapat mencocokkan kejadian dengan alert tanpa membuka Wazuh Dashboard. Kejadian dapat dicari berdasarkan IP, *endpoint*, atau *payload* dan disaring menurut tingkat keparahan. Rancangannya ditunjukkan pada Gambar 3.5.
+Halaman Security Events menampilkan kejadian keamanan dari aplikasi beserta nomor rule Wazuh yang dipetakan, sehingga administrator dapat mencocokkan kejadian dengan alert tanpa membuka Wazuh Dashboard. Kejadian dapat dicari berdasarkan IP, *endpoint*, atau *payload* dan disaring menurut tingkat keparahan. Rancangannya ditunjukkan pada Gambar 3.6.
 
 ![Wireframe Security Events](wireframe-security-events.png)
 
-Gambar 3.5. Rancangan antarmuka Security Events.
+Gambar 3.6. Rancangan antarmuka Security Events.
 
-Halaman IP Response menampilkan daftar IP yang sedang diblokir beserta mode, masa berlaku, dan sumber tindakannya, formulir blokir manual, serta riwayat tindakan. Rancangannya ditunjukkan pada Gambar 3.6.
+Halaman IP Response menampilkan daftar IP yang sedang diblokir beserta mode, masa berlaku, dan sumber tindakannya, formulir blokir manual, serta riwayat tindakan. Rancangannya ditunjukkan pada Gambar 3.7.
 
 ![Wireframe IP Response](wireframe-ip-response.png)
 
-Gambar 3.6. Rancangan antarmuka IP Response.
+Gambar 3.7. Rancangan antarmuka IP Response.
 
-Halaman Device & Akun Ban menampilkan perangkat dan akun yang sedang dibatasi, pemicu pembatasan, IP awal, IP terakhir yang ditolak, dan sisa waktu, beserta tombol untuk membuka pembatasan dan riwayatnya. Kolom IP terakhir yang ditolak memberi tanda apabila perangkat kembali dari IP berbeda, yang menunjukkan kemungkinan pemakaian VPN. Rancangannya ditunjukkan pada Gambar 3.7.
+Halaman Device & Akun Ban menampilkan perangkat dan akun yang sedang dibatasi, pemicu pembatasan, IP awal, IP terakhir yang ditolak, dan sisa waktu, beserta tombol untuk membuka pembatasan dan riwayatnya. Kolom IP terakhir yang ditolak memberi tanda apabila perangkat kembali dari IP berbeda, yang menunjukkan kemungkinan pemakaian VPN. Rancangannya ditunjukkan pada Gambar 3.8.
 
 ![Wireframe Device & Akun Ban](wireframe-device-ban.png)
 
-Gambar 3.7. Rancangan antarmuka Device & Akun Ban.
+Gambar 3.8. Rancangan antarmuka Device & Akun Ban.
 
-Rancangan halaman Laporan Efektivitas ditunjukkan pada Gambar 3.8.
+Rancangan halaman Laporan Efektivitas ditunjukkan pada Gambar 3.9.
 
 ![Wireframe laporan efektivitas](wireframe-laporan-efektivitas.png)
 
-Gambar 3.8. Rancangan antarmuka laporan efektivitas.
+Gambar 3.9. Rancangan antarmuka laporan efektivitas.
 
 Pada laporan efektivitas, administrator mencatat setiap percobaan dengan memilih skenario, jenis percobaan (serangan atau kontrol normal), dan IP penguji, lalu menekan tombol *Mulai* sebelum percobaan. Percobaan serangan ditutup otomatis ketika alert sasaran tercatat, sedangkan kontrol normal dan serangan yang tidak terdeteksi ditutup dengan tombol *Selesai*. Sistem mencocokkan alert Wazuh, hasil pengiriman Telegram, dan riwayat blokir di antara kedua waktu tersebut, kemudian menghitung metrik pada Tabel 3.25 secara otomatis. Halaman ini memuat kartu ringkasan metrik, rekap per skenario, dan riwayat percobaan beserta klasifikasinya. Setiap persentase ditampilkan bersama pembilang dan penyebutnya agar dapat dihitung ulang, dan data percobaan dapat diekspor ke CSV.
 
@@ -1096,7 +1115,7 @@ Blok `<integration>` bernama custom-n8n dijalankan oleh modul *integrator* Wazuh
 
 ## 4.3 Hasil Implementasi Notifikasi dan Pengendalian IP
 
-Dua alur kerja n8n dibangun sesuai rancangan pada Gambar 3.3 dan Gambar 3.4. Workflow 1 menerima alert dari Wazuh, sedangkan workflow 2 menerima perintah blokir dan buka blokir dari dasbor. Kedua workflow berstatus *Published* sehingga *webhook* produksinya aktif.
+Dua alur kerja n8n dibangun sesuai rancangan pada Gambar 3.4 dan Gambar 3.5. Workflow 1 menerima alert dari Wazuh, sedangkan workflow 2 menerima perintah blokir dan buka blokir dari dasbor. Kedua workflow berstatus *Published* sehingga *webhook* produksinya aktif.
 
 ### 4.3.1 Workflow 1: Penerima Alert
 
@@ -1254,7 +1273,7 @@ Nilai setiap kunci disembunyikan oleh n8n dan tidak dapat dibaca kembali dari an
 
 ## 4.4 Hasil Implementasi Dasbor Administrator
 
-Dasbor administrator dibangun sesuai rancangan pada Gambar 3.5 sampai Gambar 3.8. Halaman Security Events pada Gambar 4.47 menampilkan kejadian keamanan beserta nomor rule yang dipetakan.
+Dasbor administrator dibangun sesuai rancangan pada Gambar 3.6 sampai Gambar 3.9. Halaman Security Events pada Gambar 4.47 menampilkan kejadian keamanan beserta nomor rule yang dipetakan.
 
 ![Security Events](gambar-bab4/dasbor-security-events.png)
 
@@ -1270,7 +1289,7 @@ Gambar 4.48. Halaman IP Response.
 
 IP 114.10.79.49 tampil pada daftar *IP Sedang Terblokir* dengan mode *Sementara*, sisa waktu 24 menit 20 detik, dan batas akhir pukul 19.23, yaitu 30 menit setelah blokir pukul 18.53. Kolom *Sumber/Aktor* bernilai `wazuh:auto`, yang berarti blokir dijalankan Active Response tanpa campur tangan administrator. Riwayat juga memuat siklus sebelumnya pada IP 114.10.78.41, termasuk pembukaan otomatis oleh `wazuh:auto-expire` setelah 30 menit dan pembukaan manual oleh admin. Angka 12 pada kartu *Menunggu Konfirmasi* dan 4 pada *Kegagalan Terbaru* berasal dari tahap pengembangan, ketika perintah buka blokir dari dasbor belum mendapat konfirmasi dari agent atau statusnya belum dikenali dasbor (Tabel 4.5 nomor 5 dan 14). Catatan tersebut sengaja tidak dihapus dari riwayat sebagai jejak audit, dan angkanya tidak bertambah setelah perbaikan diterapkan.
 
-Dibandingkan dengan rancangan pada Gambar 3.6, susunan halaman sama, yaitu tiga kartu ringkasan (*IP Terblokir*, *Menunggu Konfirmasi*, dan *Kegagalan Terbaru*), formulir *Blokir IP Manual*, daftar *IP Sedang Terblokir* dengan tombol *Unblock*, serta *Riwayat Respons*. Perbedaannya, kolom aktor dan alasan dipisah, kolom waktu ditambahkan, dan masa berlaku ditampilkan sebagai hitung mundur beserta jam berakhirnya. Baris blokir yang sudah dibuka juga diberi keterangan waktu pembukaannya. Menu samping lebih lengkap daripada rancangan karena portal admin sekaligus dipakai untuk mengelola produk, pesanan, dan pembayaran.
+Dibandingkan dengan rancangan pada Gambar 3.7, susunan halaman sama, yaitu tiga kartu ringkasan (*IP Terblokir*, *Menunggu Konfirmasi*, dan *Kegagalan Terbaru*), formulir *Blokir IP Manual*, daftar *IP Sedang Terblokir* dengan tombol *Unblock*, serta *Riwayat Respons*. Perbedaannya, kolom aktor dan alasan dipisah, kolom waktu ditambahkan, dan masa berlaku ditampilkan sebagai hitung mundur beserta jam berakhirnya. Baris blokir yang sudah dibuka juga diberi keterangan waktu pembukaannya. Menu samping lebih lengkap daripada rancangan karena portal admin sekaligus dipakai untuk mengelola produk, pesanan, dan pembayaran.
 
 Halaman Device & Akun Ban pada Gambar 4.49 menampilkan perangkat dan akun yang sedang dibatasi, referensi perangkat, masa berlaku, serta penanda apabila perangkat kembali dari IP yang berbeda.
 
@@ -1288,7 +1307,7 @@ Gambar 4.49. Halaman Device & Akun Ban dan dampaknya pada browser penguji.
 
 Pada panel (a), perangkat dengan referensi 4c3c55f2424a dibatasi karena `sql_injection_attempt` dari IP awal 114.10.79.49, dengan sisa waktu 21 menit 36 detik. Kolom *IP Terakhir Ditolak* masih kosong dan *Ditolak* bernilai 0 karena perangkat belum kembali dari IP lain. Riwayat memuat pembatasan sebelumnya, termasuk terhadap pemindai otomatis dari internet pada 29 November 2026. Panel (b) diambil pukul 19.06, setelah IP 114.10.79.49 dibuka pada Gambar 4.45 tetapi pembatasan perangkatnya belum dibuka. Browser penguji tetap ditolak dengan kode 403 dan pesan *Akses perangkat ini dibatasi sementara karena aktivitas mencurigakan*, kali ini oleh *middleware* aplikasi, bukan oleh Nginx. Dengan demikian, blokir IP dan pembatasan perangkat merupakan dua lapis yang terpisah, sehingga membuka salah satunya tidak membuka yang lain. Karena perangkat kembali dari IP yang sama dengan IP awal, penolakan ini tidak memicu rule 111102 dan IP tidak diblokir ulang, sesuai perbaikan pada Tabel 4.5 nomor 15.
 
-Halaman Laporan Efektivitas menyajikan hasil pengujian sesuai rancangan pada Gambar 3.8. Setiap percobaan dicatat dengan menekan tombol *Mulai* tepat sebelum serangan atau kontrol normal dijalankan. Percobaan serangan ditutup otomatis pada waktu alert sasaran tercatat, sedangkan kontrol normal dan serangan yang belum terdeteksi ditutup dengan tombol *Selesai* setelah langkah terakhir. Penutupan otomatis ini ditambahkan sebelum pengujian S03 sampai S10, sehingga S01 dan S02 masih ditutup secara manual. Untuk setiap percobaan, aplikasi mencari alert dengan rule sasaran skenario (Tabel 3.18) dari IP penguji di antara kedua waktu tersebut, ditambah 120 detik untuk alert dan blokir yang datang terlambat. Alert diambil dari catatan node *Record Alert to Dashboard*, sedangkan blokir diambil dari riwayat IP Response yang berstatus *blocked*. Percobaan serangan yang memiliki alert sasaran dinilai TP dan yang tidak memiliki alert dinilai FN, sedangkan kontrol normal dinilai FP apabila memunculkan alert sasaran dan TN apabila tidak.
+Halaman Laporan Efektivitas menyajikan hasil pengujian sesuai rancangan pada Gambar 3.9. Setiap percobaan dicatat dengan menekan tombol *Mulai* tepat sebelum serangan atau kontrol normal dijalankan. Percobaan serangan ditutup otomatis pada waktu alert sasaran tercatat, sedangkan kontrol normal dan serangan yang belum terdeteksi ditutup dengan tombol *Selesai* setelah langkah terakhir. Penutupan otomatis ini ditambahkan sebelum pengujian S03 sampai S10, sehingga S01 dan S02 masih ditutup secara manual. Untuk setiap percobaan, aplikasi mencari alert dengan rule sasaran skenario (Tabel 3.18) dari IP penguji di antara kedua waktu tersebut, ditambah 120 detik untuk alert dan blokir yang datang terlambat. Alert diambil dari catatan node *Record Alert to Dashboard*, sedangkan blokir diambil dari riwayat IP Response yang berstatus *blocked*. Percobaan serangan yang memiliki alert sasaran dinilai TP dan yang tidak memiliki alert dinilai FN, sedangkan kontrol normal dinilai FP apabila memunculkan alert sasaran dan TN apabila tidak.
 
 Waktu deteksi dihitung dari waktu kejadian pada log aplikasi sampai waktu alert Wazuh. Untuk S02, yang alertnya berasal dari FIM, waktu awalnya adalah saat tombol *Mulai* ditekan. Waktu respons dihitung dari waktu alert sampai blokir terkonfirmasi di dasbor, dan latensi notifikasi dihitung dari waktu alert sampai n8n melaporkan pesan Telegram terkirim. Kesesuaian dasbor diisi administrator dengan tombol *Ya* atau *Tidak* setelah mencocokkan dasbor dengan keadaan server. Setiap persentase ditampilkan bersama pembilang dan penyebutnya, dan seluruh percobaan dapat diekspor ke CSV sebagai lampiran. Halaman tersebut ditunjukkan pada Gambar 4.50.
 
