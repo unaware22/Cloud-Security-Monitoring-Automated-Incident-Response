@@ -363,8 +363,9 @@ model WazuhAlert {
 model EffectivenessRun {
   id             String    @id @default(uuid())
   version        String    @default("V1")
-  scenario       String // S01..S10
-  label          String // attack, normal
+  scenario       String // S01..S10, SN
+  label          String // attack (S01..S10), normal (SN)
+  wazuhState     String    @default("on") @map("wazuh_state") // on, off
   variant        String?
   testerIp       String?   @map("tester_ip")
   startedAt      DateTime  @default(now()) @map("started_at")

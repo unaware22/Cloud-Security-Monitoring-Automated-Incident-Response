@@ -5,6 +5,7 @@ import {
   type BlockInput,
   type RunInput,
   evaluateRun,
+  labelFor,
   parseWazuhTimestamp,
   summarize,
 } from '../src/lib/effectiveness';
@@ -77,6 +78,34 @@ test('normal control: no alert is TN, alert is FP', () => {
   assert.equal(e.classification, 'FP');
 });
 
+test('SN is the only normal scenario; S01-S10 are attacks', () => {
+  assert.equal(labelFor('SN'), 'normal');
+  assert.equal(labelFor('S01'), 'attack');
+  assert.equal(labelFor('S10'), 'attack');
+});
+
+test('SN: any alert from the tester is FP, whatever the rule', () => {
+  const sn = run({ scenario: 'SN', label: 'normal' });
+  assert.equal(evaluateRun(sn, [], [], NOW).classification, 'TN');
+  assert.equal(evaluateRun(sn, [alert({ ruleId: '110602' })], [], NOW).classification, 'FP');
+  assert.equal(evaluateRun(sn, [alert({ ruleId: '110800' })], [], NOW).classification, 'FP');
+  // An alert from another visitor during SN does not count against it.
+  assert.equal(evaluateRun(sn, [alert({ ruleId: '110100', sourceIp: '1.2.3.4' })], [], NOW).classification, 'TN');
+});
+
+test('SN: a webhook alert counts even from the Midtrans IP', () => {
+  const sn = run({ scenario: 'SN', label: 'normal' });
+  const webhook = alert({ ruleId: '110900', sourceIp: '203.0.113.10' });
+  assert.equal(evaluateRun(sn, [webhook], [], NOW).classification, 'FP');
+});
+
+test('Wazuh off: no alert reaches the report, so the attack ends as FN', () => {
+  const off = evaluateRun(run({ wazuhState: 'off' }), [], [], NOW);
+  assert.equal(off.classification, 'FN');
+  const s = summarize('S01', [off]);
+  assert.deepEqual([s.done, s.alerted, s.blocked, s.notified], [1, 0, 0, 0]);
+});
+
 test('running and recently finished runs stay out of the metrics', () => {
   assert.equal(evaluateRun(run({ endedAt: null }), [], [], NOW).classification, 'running');
   const justEnded = run({ endedAt: t('2026-11-30T12:59:30Z'), startedAt: t('2026-11-30T12:59:00Z') });
@@ -112,7 +141,7 @@ test('missing Telegram and block lower the success ratios', () => {
   assert.deepEqual([e.notifRequired, e.notifOk, e.blockRequired, e.blockOk], [true, false, true, false]);
 });
 
-test('summary computes the Tabel 3.25 ratios and time statistics', () => {
+test('summary computes the Tabel 3.26 ratios and time statistics', () => {
   const rows = [
     evaluateRun(run({ id: 'a' }), [alert()], [block()], NOW),
     evaluateRun(run({ id: 'b', dashboardMatch: true }), [alert()], [block()], NOW),
@@ -129,4 +158,5 @@ test('summary computes the Tabel 3.25 ratios and time statistics', () => {
   assert.deepEqual([s.blocking.num, s.blocking.den], [2, 3]);
   assert.deepEqual([s.dashboard.num, s.dashboard.den], [1, 2]);
   assert.deepEqual(s.mttd, { n: 2, mean: 1.2, median: 1.2 });
+  assert.deepEqual([s.done, s.alerted, s.blocked, s.notified], [5, 3, 2, 3]);
 });

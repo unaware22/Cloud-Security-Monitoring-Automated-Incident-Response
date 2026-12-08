@@ -244,7 +244,7 @@ Tabel 3.3. Kebutuhan nonfungsional.
 
 Data sekunder dalam penelitian ini terdiri atas laporan industri [1]–[3], penelitian terdahulu pada Tabel 2.1, standar dan pedoman [5], [19], [20], serta dokumentasi resmi dari perangkat lunak yang digunakan. Data sekunder tersebut dipakai untuk menentukan skenario, parameter, dan dasar kebijakan respons.
 
-Adapun data primer diperoleh langsung dari pengujian, dengan sumber data yang ditunjukkan pada Tabel 3.4. Setiap percobaan diberi `test_id` sebelum dimulai, misalnya S01-V1-U01 untuk percobaan serangan dan S01-V1-N01 untuk kontrol normal. Nilai `test_id` tersebut kemudian dihubungkan dengan `request_id` pada log aplikasi, ID alert Wazuh, dan ID eksekusi n8n. Seluruh waktu disimpan dalam format UTC, dan jam pada semua mesin disinkronkan terlebih dahulu sebelum pengujian dilakukan.
+Adapun data primer diperoleh langsung dari pengujian, dengan sumber data yang ditunjukkan pada Tabel 3.4. Setiap percobaan diberi `test_id` sebelum dimulai, misalnya S01-V1-U01 untuk percobaan serangan, SN-V1-U01 untuk skenario normal, dan S01-V1-OFF untuk percobaan ketika Wazuh nonaktif. Nilai `test_id` tersebut kemudian dihubungkan dengan `request_id` pada log aplikasi, ID alert Wazuh, dan ID eksekusi n8n. Seluruh waktu disimpan dalam format UTC, dan jam pada semua mesin disinkronkan terlebih dahulu sebelum pengujian dilakukan.
 
 Tabel 3.4. Sumber data primer.
 
@@ -403,9 +403,9 @@ Selain melayani alur pertahanan pada Gambar 3.2, arsitektur yang sama juga melay
 
 <!-- landscape -->
 
-![Alur kontrol normal](kontrol-normal-bab-3.png)
+![Alur pembelian normal](kontrol-normal-bab-3.png)
 
-Gambar 3.3. Arsitektur SALADINSHOP pada alur kontrol normal (pembelian).
+Gambar 3.3. Arsitektur SALADINSHOP pada alur pembelian normal (SN).
 
 <!-- /landscape -->
 
@@ -630,7 +630,7 @@ Adapun rancangan halaman Laporan Efektivitas ditunjukkan pada Gambar 3.9.
 
 Gambar 3.9. Rancangan antarmuka laporan efektivitas.
 
-Pada halaman laporan efektivitas, administrator mencatat setiap percobaan dengan memilih skenario, jenis percobaan (serangan atau kontrol normal), dan IP penguji, lalu menekan tombol *Mulai* sebelum percobaan dijalankan. Percobaan serangan akan ditutup secara otomatis ketika alert sasaran tercatat, sedangkan kontrol normal dan serangan yang tidak terdeteksi ditutup menggunakan tombol *Selesai*. Sistem kemudian mencocokkan alert Wazuh, hasil pengiriman Telegram, dan riwayat blokir di antara kedua waktu tersebut, lalu menghitung metrik pada Tabel 3.26 secara otomatis. Halaman ini memuat kartu ringkasan metrik, rekap per skenario, serta riwayat percobaan beserta klasifikasinya. Setiap persentase ditampilkan bersama pembilang dan penyebutnya agar dapat dihitung ulang, dan data percobaan dapat diekspor ke format CSV.
+Pada halaman laporan efektivitas, administrator mencatat setiap percobaan dengan memilih skenario (S01 sampai S10 atau SN), kondisi Wazuh (aktif atau nonaktif), dan IP penguji, lalu menekan tombol *Mulai* sebelum percobaan dijalankan. Percobaan serangan akan ditutup secara otomatis ketika alert sasaran tercatat, sedangkan skenario normal, serangan yang tidak terdeteksi, dan seluruh percobaan pada kondisi Wazuh nonaktif ditutup menggunakan tombol *Selesai*. Sistem kemudian mencocokkan alert Wazuh, hasil pengiriman Telegram, dan riwayat blokir di antara kedua waktu tersebut, lalu menghitung metrik pada Tabel 3.26 secara otomatis. Halaman ini memuat kartu ringkasan metrik, rekap per skenario, tabel perbandingan kondisi Wazuh aktif dan nonaktif, serta riwayat percobaan beserta klasifikasinya. Metrik hanya dihitung dari percobaan pada kondisi Wazuh aktif, sedangkan percobaan pada kondisi nonaktif ditampilkan pada tabel perbandingan. Setiap persentase ditampilkan bersama pembilang dan penyebutnya agar dapat dihitung ulang, dan data percobaan dapat diekspor ke format CSV.
 
 #### f. Pemetaan lapisan OSI utama
 
@@ -678,9 +678,9 @@ Tabel 3.22. Skenario pengujian.
 | S09 Manipulasi *webhook* | Pemberitahuan pembayaran palsu dengan tanda tangan salah, karena penyerang tidak mengetahui *server key* | Verifikasi tanda tangan SHA-512; pencocokan nominal sebagai pengaman tambahan | Rule 110900; ditolak 403; blokir IP 30 menit dan Telegram; IP Midtrans dikecualikan |
 | S10 *Reset password abuse* | Membuka tautan reset dengan token palsu tiga kali dalam 15 menit untuk mengambil alih akun | Token acak 256 bit yang disimpan dalam bentuk *hash*, berlaku 1 jam, sekali pakai, dan mencabut semua sesi setelah dipakai; tautan dibuat dari alamat aplikasi, bukan dari header permintaan; Turnstile; pembatas laju; pesan lupa kata sandi yang sama untuk semua email | Rule 111002 setiap token palsu; 111003 setelah 3 token palsu; blokir IP 30 menit dan Telegram |
 
-Skenario S02 tetap mempertahankan *web defacement* sesuai dengan proposal. Karena perubahan file di server hanya dapat dilakukan oleh pihak yang memiliki akses tulis ke server, penyerang dianggap telah memperoleh akses tersebut (Subbab 3.1). Pada skenario ini dipilih dua varian karena dampaknya dinilai paling merugikan bagi toko daring. Varian pertama merusak reputasi toko dengan menampilkan promosi judi online kepada seluruh pengunjung. Sementara itu, varian kedua mengalihkan pembayaran pelanggan ke akun Midtrans milik pelaku tanpa mengubah tampilan toko, sehingga lebih sulit disadari. Halaman judi online yang digunakan pada pengujian merupakan halaman tiruan tanpa tautan ke situs judi sungguhan, dan kunci Midtrans pelaku merupakan nilai uji atau akun Sandbox kedua. Adapun kontrol normal berupa *deploy* sah melalui `git pull` tidak boleh memicu notifikasi.
+Skenario S02 tetap mempertahankan *web defacement* sesuai dengan proposal. Karena perubahan file di server hanya dapat dilakukan oleh pihak yang memiliki akses tulis ke server, penyerang dianggap telah memperoleh akses tersebut (Subbab 3.1). Pada skenario ini dipilih dua varian karena dampaknya dinilai paling merugikan bagi toko daring. Varian pertama merusak reputasi toko dengan menampilkan promosi judi online kepada seluruh pengunjung. Sementara itu, varian kedua mengalihkan pembayaran pelanggan ke akun Midtrans milik pelaku tanpa mengubah tampilan toko, sehingga lebih sulit disadari. Halaman judi online yang digunakan pada pengujian merupakan halaman tiruan tanpa tautan ke situs judi sungguhan, dan kunci Midtrans pelaku merupakan nilai uji atau akun Sandbox kedua. Selain itu, *deploy* sah melalui `git pull` tidak boleh memicu notifikasi.
 
-Selain sepuluh skenario serangan, pengujian juga mencakup dua skenario pembanding, yaitu skenario normal (SN) dan skenario Wazuh nonaktif (SW). Skenario SN mewakili pelanggan sah yang membeli produk dari awal hingga akhir, sehingga dapat dipastikan bahwa sistem tidak mengganggu aktivitas yang sah dan tidak menerbitkan alert palsu (*false positive*). Sementara itu, skenario SW menjalankan serangan perwakilan ketika Wazuh dimatikan, sehingga dapat diketahui apa yang terjadi pada sistem apabila tidak ada pemantauan.
+Selain sepuluh skenario serangan, pengujian juga mencakup satu skenario normal (SN), yaitu pelanggan sah yang membeli produk dari awal hingga akhir. Skenario ini menggantikan kontrol normal per skenario, sehingga aktivitas normal tidak lagi diuji terpisah untuk setiap serangan, melainkan diwakili oleh satu alur belanja yang lengkap. Melalui SN dapat dipastikan bahwa sistem tidak mengganggu aktivitas yang sah dan tidak menerbitkan alert palsu (*false positive*).
 
 Skenario SN mengikuti alur pembelian normal pada Gambar 3.3. Pada skenario ini, pelanggan tidak perlu login terlebih dahulu, karena *checkout* dapat dilakukan langsung dari halaman produk. Adapun tahapan beserta hasil yang diharapkan dirinci pada Tabel 3.23.
 
@@ -696,24 +696,21 @@ Tabel 3.23. Skenario normal (SN) pembelian produk oleh pelanggan.
 | 6. Melihat hasil | Kembali ke toko setelah pembayaran selesai | Halaman menampilkan pembayaran berhasil beserta data produk yang dibeli |
 | 7. Menerima email | Membuka kotak masuk email yang diisi pada tahap 2 | Email dari toko yang berisi data produk diterima |
 
-Skenario SN dinyatakan berhasil apabila ketujuh tahap selesai tanpa menerbitkan alert, tanpa blokir IP, dan tanpa pembatasan perangkat maupun akun. Skenario ini diulang sepuluh kali dengan Wazuh aktif, kemudian dijalankan kembali pada skenario SW untuk membuktikan bahwa hasilnya tetap sama ketika Wazuh nonaktif. Selain itu, tahap 1 sampai 3 juga menjadi dasar kontrol normal berpasangan bagi skenario serangan yang menyasar *endpoint* yang sama, misalnya pencarian produk biasa pada S01 dan S08 serta *checkout* sah pada S06.
+Skenario SN dinyatakan berhasil apabila ketujuh tahap selesai tanpa menerbitkan alert, tanpa blokir IP, dan tanpa pembatasan perangkat maupun akun. Setiap ulangan SN dihitung sebagai aktivitas normal, sehingga menjadi dasar perhitungan *false positive rate*.
 
-Skenario SW dirancang untuk menjawab pertanyaan apakah serangan dapat menembus pertahanan ketika Wazuh dimatikan. Pada skenario ini, pencegahan pada aplikasi tetap menyala, sehingga yang dihilangkan hanya peran Wazuh, yaitu deteksi, blokir otomatis, notifikasi, dan jejak audit. Adapun rancangan skenario SW dirinci pada Tabel 3.24.
+Seluruh skenario, yaitu S01 sampai S10 dan SN, dijalankan pada dua kondisi, yaitu kondisi Wazuh aktif dan kondisi Wazuh nonaktif. Kondisi aktif merupakan kondisi utama yang menjadi dasar perhitungan metrik, sedangkan kondisi nonaktif digunakan untuk menjawab pertanyaan apakah serangan dapat menembus pertahanan ketika Wazuh dimatikan. Pada kedua kondisi, pencegahan pada aplikasi tetap menyala, sehingga yang dibandingkan hanya peran Wazuh, yaitu deteksi, blokir otomatis, notifikasi, dan jejak audit. Rincian kedua kondisi tersebut ditunjukkan pada Tabel 3.24.
 
-Tabel 3.24. Skenario Wazuh nonaktif (SW).
+Tabel 3.24. Kondisi pengujian.
 
-| Komponen | Rincian |
-|---|---|
-| Kondisi nonaktif | Layanan `wazuh-agent` pada EC2 aplikasi dan `wazuh-manager` pada EC2 Wazuh dihentikan, sedangkan aplikasi, Nginx, dan n8n tetap berjalan |
-| Kondisi aktif | Kedua layanan dinyalakan kembali dan agent berstatus *Active* |
-| Aktivitas yang dijalankan | S01 SQL injection dan S08 XSS dengan kumpulan *payload* yang sama, S02 V1 (perubahan konfigurasi Nginx menjadi halaman promosi judi online), serta skenario SN |
-| Pencegahan aplikasi | Tetap menyala pada kedua kondisi |
-| Pengamatan | Kode respons dan isi jawaban aplikasi, pembatasan perangkat oleh aplikasi, alert pada Wazuh Dashboard, baris `deny` pada Nginx, pesan Telegram, dasbor administrator, serta log aplikasi |
-| Hasil yang diharapkan saat nonaktif | S01 dan S08 tetap ditolak 400 tanpa kebocoran data, tetapi tidak ada alert, blokir IP, maupun notifikasi; perubahan file pada S02 V1 terjadi tanpa diketahui; SN berhasil |
-| Hasil yang diharapkan saat aktif | S01 dan S08 ditolak 400, rule sasaran terbit, IP diblokir 403 selama 30 menit, dan notifikasi terkirim; perubahan file pada S02 V1 terdeteksi oleh rule 110200 beserta akun pelakunya; SN berhasil |
-| Ulangan | Setiap aktivitas dijalankan tiga kali pada setiap kondisi |
+| Komponen | Wazuh aktif | Wazuh nonaktif |
+|---|---|---|
+| Keadaan layanan | `wazuh-agent` pada EC2 aplikasi dan `wazuh-manager` pada EC2 Wazuh berjalan | Kedua layanan dihentikan, sedangkan aplikasi, Nginx, dan n8n tetap berjalan |
+| Skenario yang dijalankan | S01 sampai S10 dan SN | S01 sampai S10 dan SN |
+| Jumlah ulangan | Sepuluh kali untuk setiap skenario | Satu kali untuk setiap skenario |
+| Hasil yang diharapkan | Serangan ditolak aplikasi, terdeteksi, diblokir sesuai rule, dan diberitahukan; SN berhasil tanpa alert | Serangan tetap ditolak aplikasi, tetapi tidak ada alert, blokir IP, maupun notifikasi; perubahan file pada S02 terjadi tanpa diketahui; SN berhasil tanpa alert |
+| Kegunaan data | Perhitungan metrik pada Subbab 3.2.6 | Pembanding peran Wazuh, tidak dihitung pada metrik |
 
-Data skenario SW tidak dimasukkan ke dalam perhitungan metrik deteksi, karena kondisi nonaktif memang sengaja meniadakan deteksi. Hasil skenario ini disajikan pada Subbab 4.6.12, sedangkan perbandingan kedua kondisi secara menyeluruh dibahas pada Subbab 4.8.
+Hasil pada kondisi aktif disajikan pada Subbab 4.6.1 sampai Subbab 4.6.11, hasil pada kondisi nonaktif disajikan pada Subbab 4.6.12, sedangkan perbandingan kedua kondisi dibahas pada Subbab 4.8.
 
 #### c. Lingkungan dan alat uji
 
@@ -736,18 +733,17 @@ Setiap percobaan dijalankan dengan langkah-langkah yang sama sebagai berikut.
 
 1. Mencatat versi kode dan konfigurasi, lalu memastikan aplikasi, Nginx, agent, manager, dan n8n aktif.
 2. Memastikan IP dan perangkat penguji tidak sedang diblokir serta kondisi objek uji sesuai prasyarat.
-3. Menjalankan kontrol normal pada *endpoint* yang sama, misalnya pencarian produk biasa.
-4. Mengirim serangan, lalu mencatat waktu, IP, `request_id`, dan kode respons.
-5. Memeriksa kejadian pada log aplikasi.
-6. Memeriksa alert dan nomor rule pada Wazuh.
-7. Memeriksa eksekusi n8n dan pesan Telegram.
-8. Untuk skenario yang memblokir, memeriksa baris `deny` di Nginx, log Active Response, akses penguji (harus 403), serta varian pergantian IP.
-9. Memeriksa status pada dasbor administrator.
-10. Menunggu blokir berakhir dengan sendirinya sebelum percobaan berikutnya.
+3. Mengirim serangan, lalu mencatat waktu, IP, `request_id`, dan kode respons.
+4. Memeriksa kejadian pada log aplikasi.
+5. Memeriksa alert dan nomor rule pada Wazuh.
+6. Memeriksa eksekusi n8n dan pesan Telegram.
+7. Untuk skenario yang memblokir, memeriksa baris `deny` di Nginx, log Active Response, akses penguji (harus 403), serta varian pergantian IP.
+8. Memeriksa status pada dasbor administrator.
+9. Menunggu blokir berakhir dengan sendirinya sebelum percobaan berikutnya.
 
-Setiap skenario diuji minimal sepuluh kali sesuai dengan proposal. Pada skenario yang memiliki dua varian, sepuluh percobaan tersebut dibagi rata menjadi lima percobaan untuk setiap varian. Selain itu, setiap percobaan serangan dipasangkan dengan satu kontrol normal, sehingga setiap skenario juga memiliki sepuluh kontrol normal. Khusus untuk skenario korelasi, satu rangkaian permintaan hingga ambang terpenuhi dihitung sebagai satu percobaan. Apabila konfigurasi diubah, data sesudahnya dicatat sebagai versi eksperimen yang baru.
+Setiap skenario diuji minimal sepuluh kali sesuai dengan proposal. Pada skenario yang memiliki dua varian, sepuluh percobaan tersebut dibagi rata menjadi lima percobaan untuk setiap varian. Aktivitas normal tidak lagi dipasangkan dengan setiap serangan, melainkan diwakili oleh sepuluh ulangan SN. Khusus untuk skenario korelasi, satu rangkaian permintaan hingga ambang terpenuhi dihitung sebagai satu percobaan. Apabila konfigurasi diubah, data sesudahnya dicatat sebagai versi eksperimen yang baru.
 
-Prosedur di atas berlaku untuk sepuluh skenario serangan. Adapun skenario SN dijalankan mengikuti tahap pada Tabel 3.23, sedangkan skenario SW dijalankan mengikuti Tabel 3.24 dengan urutan kondisi nonaktif terlebih dahulu, kemudian kondisi aktif. Pada skenario SW, waktu penghentian dan penyalaan kembali layanan Wazuh dicatat, file yang diubah pada S02 dipulihkan sebelum Wazuh dinyalakan kembali, dan agent dipastikan berstatus *Active* sebelum pengujian lain dilanjutkan.
+Prosedur di atas berlaku untuk sepuluh skenario serangan, sedangkan SN dijalankan mengikuti tahap pada Tabel 3.23. Pengujian pada kondisi Wazuh nonaktif dilakukan setelah seluruh pengujian pada kondisi aktif selesai. Waktu penghentian dan penyalaan kembali layanan Wazuh dicatat, file yang diubah pada S02 dipulihkan sebelum Wazuh dinyalakan kembali, dan agent dipastikan berstatus *Active* sebelum pengujian lain dilanjutkan.
 
 #### e. Etika pengujian
 
@@ -755,7 +751,7 @@ Pengujian pada penelitian ini hanya dilakukan terhadap sistem milik peneliti, me
 
 ### 3.2.6 Evaluasi Hasil dan Metrik
 
-Label serangan atau normal ditetapkan terlebih dahulu sebelum percobaan dijalankan. Percobaan serangan yang menghasilkan alert sesuai rule sasaran dihitung sebagai TP, sedangkan yang tidak menghasilkan alert dalam batas waktu pengamatan dihitung sebagai FN. Sebaliknya, kontrol normal yang menghasilkan alert dihitung sebagai FP, sedangkan yang tidak menghasilkan alert dihitung sebagai TN. Apabila pencatatan gagal, percobaan tersebut ditandai sebagai data hilang dan dilaporkan secara terpisah, bukan dihitung sebagai TN. Adapun metrik yang digunakan ditunjukkan pada Tabel 3.26.
+Label serangan atau normal ditetapkan terlebih dahulu sebelum percobaan dijalankan. Percobaan serangan yang menghasilkan alert sesuai rule sasaran dihitung sebagai TP, sedangkan yang tidak menghasilkan alert dalam batas waktu pengamatan dihitung sebagai FN. Sebaliknya, ulangan SN yang menghasilkan alert apa pun dihitung sebagai FP, sedangkan yang tidak menghasilkan alert dihitung sebagai TN. Apabila pencatatan gagal, percobaan tersebut ditandai sebagai data hilang dan dilaporkan secara terpisah, bukan dihitung sebagai TN. Adapun metrik yang digunakan ditunjukkan pada Tabel 3.26.
 
 Tabel 3.26. Metrik evaluasi.
 
@@ -772,7 +768,7 @@ Tabel 3.26. Metrik evaluasi.
 | 9 | Latensi notifikasi | Rata-rata (waktu pesan Telegram − waktu alert Wazuh) | Kecepatan notifikasi |
 | 10 | Beban sumber daya | Rata-rata CPU (%) dan RAM (MiB) per server pada kondisi diam, normal, dan pengujian | Dampak sistem terhadap server |
 
-Setiap persentase dilaporkan bersama pembilang dan penyebutnya, dan setiap rata-rata waktu dilaporkan bersama median serta jumlah pasangan datanya. Penyebut nol dilaporkan sebagai "tidak berlaku". Pada S02, tindakan penegakan berupa pemulihan file dan pencabutan akses oleh administrator, sehingga S02 tidak dihitung pada *blocking success rate* maupun MTTR. Adapun keberhasilan pengendalian bisnis, seperti tidak terbentuknya pesanan oleh bot, tidak berlakunya diskon yang diubah, dan tidak berubahnya status pesanan akibat pemberitahuan palsu, dinilai secara terpisah dari perhitungan deteksi. Sementara itu, setiap ulangan skenario SN dihitung sebagai aktivitas normal (TN atau FP), sedangkan data skenario SW hanya digunakan sebagai pembanding dan tidak dihitung pada metrik, karena kondisi nonaktif memang sengaja meniadakan deteksi.
+Setiap persentase dilaporkan bersama pembilang dan penyebutnya, dan setiap rata-rata waktu dilaporkan bersama median serta jumlah pasangan datanya. Penyebut nol dilaporkan sebagai "tidak berlaku". Pada S02, tindakan penegakan berupa pemulihan file dan pencabutan akses oleh administrator, sehingga S02 tidak dihitung pada *blocking success rate* maupun MTTR. Adapun keberhasilan pengendalian bisnis, seperti tidak terbentuknya pesanan oleh bot, tidak berlakunya diskon yang diubah, dan tidak berubahnya status pesanan akibat pemberitahuan palsu, dinilai secara terpisah dari perhitungan deteksi. Sementara itu, percobaan pada kondisi Wazuh nonaktif hanya digunakan sebagai pembanding dan tidak dihitung pada metrik, karena kondisi tersebut memang sengaja meniadakan deteksi.
 
 ## 3.3 Jadwal Penelitian
 
@@ -1328,7 +1324,7 @@ Gambar 4.49. Halaman Device & Akun Ban dan dampaknya pada browser penguji.
 
 Pada panel (a), perangkat dengan referensi 4c3c55f2424a dibatasi karena `sql_injection_attempt` dari IP awal 114.10.79.49, dengan sisa waktu 21 menit 36 detik. Kolom *IP Terakhir Ditolak* masih kosong dan kolom *Ditolak* bernilai 0 karena perangkat belum kembali dari IP lain. Riwayat memuat pembatasan sebelumnya, termasuk terhadap pemindai otomatis dari internet pada 29 November 2026. Adapun panel (b) diambil pukul 19.06, setelah IP 114.10.79.49 dibuka pada Gambar 4.45 tetapi pembatasan perangkatnya belum dibuka. Browser penguji tetap ditolak dengan kode 403 dan pesan *Akses perangkat ini dibatasi sementara karena aktivitas mencurigakan*, kali ini oleh *middleware* aplikasi, bukan oleh Nginx. Dengan demikian, blokir IP dan pembatasan perangkat merupakan dua lapis yang terpisah, sehingga membuka salah satunya tidak otomatis membuka yang lain. Karena perangkat kembali dari IP yang sama dengan IP awal, penolakan ini tidak memicu rule 111102 dan IP tidak diblokir ulang, sesuai perbaikan pada Tabel 4.5 nomor 15.
 
-Halaman Laporan Efektivitas menyajikan hasil pengujian sesuai dengan rancangan pada Gambar 3.9. Setiap percobaan dicatat dengan menekan tombol *Mulai* tepat sebelum serangan atau kontrol normal dijalankan. Percobaan serangan ditutup secara otomatis pada waktu alert sasaran tercatat, sedangkan kontrol normal dan serangan yang belum terdeteksi ditutup menggunakan tombol *Selesai* setelah langkah terakhir. Penutupan otomatis ini ditambahkan sebelum pengujian S03 sampai S10, sehingga S01 dan S02 masih ditutup secara manual. Untuk setiap percobaan, aplikasi mencari alert dengan rule sasaran skenario (Tabel 3.18) dari IP penguji di antara kedua waktu tersebut, ditambah 120 detik untuk alert dan blokir yang datang terlambat. Alert diambil dari catatan node *Record Alert to Dashboard*, sedangkan blokir diambil dari riwayat IP Response yang berstatus *blocked*. Percobaan serangan yang memiliki alert sasaran dinilai TP dan yang tidak memiliki alert dinilai FN, sedangkan kontrol normal dinilai FP apabila memunculkan alert sasaran dan dinilai TN apabila tidak.
+Halaman Laporan Efektivitas menyajikan hasil pengujian sesuai dengan rancangan pada Gambar 3.9. Setiap percobaan dicatat dengan menekan tombol *Mulai* tepat sebelum serangan atau skenario normal dijalankan, dengan memilih kondisi Wazuh yang sedang berlaku. Percobaan serangan ditutup secara otomatis pada waktu alert sasaran tercatat, sedangkan skenario normal, serangan yang belum terdeteksi, dan percobaan pada kondisi Wazuh nonaktif ditutup menggunakan tombol *Selesai* setelah langkah terakhir. Penutupan otomatis ini ditambahkan sebelum pengujian S03 sampai S10, sehingga S01 dan S02 masih ditutup secara manual. Untuk setiap percobaan serangan, aplikasi mencari alert dengan rule sasaran skenario (Tabel 3.18) dari IP penguji di antara kedua waktu tersebut, sedangkan untuk SN setiap alert dari IP penguji diperhitungkan, termasuk alert *webhook* dari IP Midtrans, ditambah 120 detik untuk alert dan blokir yang datang terlambat. Alert diambil dari catatan node *Record Alert to Dashboard*, sedangkan blokir diambil dari riwayat IP Response yang berstatus *blocked*. Percobaan serangan yang memiliki alert sasaran dinilai TP dan yang tidak memiliki alert dinilai FN, sedangkan ulangan SN dinilai FP apabila memunculkan alert dan dinilai TN apabila tidak. Percobaan pada kondisi Wazuh nonaktif ditampilkan terpisah pada tabel perbandingan dan tidak dihitung pada metrik.
 
 Waktu deteksi dihitung dari waktu kejadian pada log aplikasi sampai waktu alert Wazuh. Khusus untuk S02, yang alertnya berasal dari FIM, waktu awalnya adalah saat tombol *Mulai* ditekan. Waktu respons dihitung dari waktu alert sampai blokir terkonfirmasi di dasbor, sedangkan latensi notifikasi dihitung dari waktu alert sampai n8n melaporkan pesan Telegram terkirim. Kesesuaian dasbor diisi oleh administrator dengan tombol *Ya* atau *Tidak* setelah mencocokkan dasbor dengan keadaan server. Setiap persentase ditampilkan bersama pembilang dan penyebutnya, dan seluruh percobaan dapat diekspor ke CSV sebagai lampiran. Halaman tersebut ditunjukkan pada Gambar 4.50.
 
@@ -1371,7 +1367,7 @@ Adapun setelah seluruh perbaikan diterapkan, konfigurasi dibekukan sebagai versi
 
 ## 4.6 Hasil Pengujian Skenario
 
-Setiap skenario diuji dengan mengikuti prosedur pada Subbab 3.2.5. Hasil dari setiap skenario disajikan dalam urutan yang sama, yaitu tujuan dan kondisi awal, pelaksanaan, hasil, rekap ulangan, serta pembahasan. Setelah sepuluh skenario serangan, disajikan hasil dari dua skenario pembanding, yaitu skenario normal (SN) dan skenario Wazuh nonaktif (SW).
+Setiap skenario diuji dengan mengikuti prosedur pada Subbab 3.2.5. Hasil dari setiap skenario disajikan dalam urutan yang sama, yaitu tujuan dan kondisi awal, pelaksanaan, hasil, rekap ulangan, serta pembahasan. Setelah sepuluh skenario serangan, disajikan hasil skenario normal (SN), kemudian hasil pengujian seluruh skenario pada kondisi Wazuh nonaktif.
 
 ### 4.6.1 S01 SQL Injection
 
@@ -1381,7 +1377,7 @@ Pengujian ini bertujuan untuk memeriksa apakah sistem menolak masukan berpola SQ
 
 #### b. Pelaksanaan
 
-Penguji membuka halaman produk terlebih dahulu untuk memperoleh cookie perangkat, lalu mengirim masukan `' OR 1=1 --` pada kolom pencarian. Setelah diblokir, penguji membuka kembali halaman utama tanpa VPN, kemudian dengan VPN pada browser yang sama, dan terakhir dengan browser lain. Sebagai kontrol normal, penguji mencari produk menggunakan kata kunci biasa.
+Penguji membuka halaman produk terlebih dahulu untuk memperoleh cookie perangkat, lalu mengirim masukan `' OR 1=1 --` pada kolom pencarian. Setelah diblokir, penguji membuka kembali halaman utama tanpa VPN, kemudian dengan VPN pada browser yang sama, dan terakhir dengan browser lain.
 
 #### c. Hasil
 
@@ -1415,14 +1411,13 @@ Tabel 4.7. Hasil varian pergantian identitas pada S01.
 
 #### d. Rekap ulangan
 
-Hasil dari sepuluh ulangan beserta sepuluh kontrol normal ditunjukkan pada Tabel 4.8.
+Hasil dari sepuluh ulangan ditunjukkan pada Tabel 4.8.
 
 Tabel 4.8. Rekap ulangan S01.
 
 | Ukuran | Hasil |
 |---|---|
 | Percobaan serangan yang terdeteksi (TP/serangan) | [isi: x/10] |
-| Kontrol normal yang dianggap serangan (FP/normal) | [isi: x/10] |
 | Notifikasi Telegram diterima | [isi: x/x] |
 | Blokir IP terverifikasi di Nginx | [isi: x/x] |
 | Median waktu deteksi dan waktu blokir | [isi: detik] |
@@ -1439,7 +1434,7 @@ Pengujian ini bertujuan untuk memeriksa apakah perubahan file penting oleh penye
 
 #### b. Pelaksanaan
 
-Penguji berperan sebagai penyerang dan masuk ke EC2 aplikasi melalui SSH sebagai pengelola2. Pada varian pertama (V1), penguji membuat halaman tiruan promosi judi online berupa file `index.html` di laptopnya (Gambar 4.52b), lalu pengelola2 mengunggahnya ke EC2 aplikasi melalui SSH dengan `scp` (Gambar 4.52c), kemudian menambahkan blok `location = /` pada file konfigurasi Nginx `/etc/nginx/sites-available/ecommerce-skripsi` sehingga halaman utama menampilkan halaman tersebut, lalu memuat ulang Nginx. Adapun pada varian kedua (V2), pengelola2 mengganti nilai kunci Midtrans pada `.env` dengan kunci uji milik pelaku. Setelah setiap varian dijalankan, administrator memulihkan file dari cadangan. Pencabutan akses diperagakan satu kali dengan mengunci akun pengelola2, sedangkan pada ulangan lain akun tersebut tetap aktif agar dapat dipakai kembali. Sebagai kontrol normal, administrator menjalankan *deploy* sah dengan `git pull` yang hanya mengubah folder kode sumber.
+Penguji berperan sebagai penyerang dan masuk ke EC2 aplikasi melalui SSH sebagai pengelola2. Pada varian pertama (V1), penguji membuat halaman tiruan promosi judi online berupa file `index.html` di laptopnya (Gambar 4.52b), lalu pengelola2 mengunggahnya ke EC2 aplikasi melalui SSH dengan `scp` (Gambar 4.52c), kemudian menambahkan blok `location = /` pada file konfigurasi Nginx `/etc/nginx/sites-available/ecommerce-skripsi` sehingga halaman utama menampilkan halaman tersebut, lalu memuat ulang Nginx. Adapun pada varian kedua (V2), pengelola2 mengganti nilai kunci Midtrans pada `.env` dengan kunci uji milik pelaku. Setelah setiap varian dijalankan, administrator memulihkan file dari cadangan. Pencabutan akses diperagakan satu kali dengan mengunci akun pengelola2, sedangkan pada ulangan lain akun tersebut tetap aktif agar dapat dipakai kembali. Selain itu, administrator menjalankan *deploy* sah dengan `git pull` yang hanya mengubah folder kode sumber untuk memastikan cakupan FIM tidak menimbulkan alert palsu.
 
 #### c. Hasil
 
@@ -1454,7 +1449,7 @@ Tabel 4.9. Hasil pengujian S02.
 | V2: kunci Midtrans pada `.env` diganti | Alert 110200 untuk `.env` dengan pengguna dan proses; isi kunci tidak tercantum di alert; Telegram terkirim | Alert 110200 pukul 22.04.30 WIB untuk `/home/ubuntu/ecommerce-security/.env` dengan pengguna login pengelola2 (UID 1001), pengguna efektif root, dan proses `/usr/bin/nano`; Telegram terkirim pukul 22.04 tanpa isi kunci |
 | Pemulihan | File dikembalikan dari cadangan; halaman utama dan pembayaran normal kembali | File dikembalikan oleh administrator; pemulihan konfigurasi Nginx tercatat sebagai alert 110200 pukul 22.01.44 WIB dengan pengguna login ubuntu dan proses `/usr/bin/cp`; halaman utama kembali normal |
 | Pencabutan akses | Login SSH pengelola2 ditolak | Sesuai; login SSH pengelola2 ditolak dengan pesan *Your account has expired* |
-| Kontrol normal: `git pull` | Tidak ada alert FIM dan tidak ada Telegram | Sesuai; `git pull` pada 5 Desember 2026 pukul 22.24 WIB yang mengubah file naskah di repositori tidak menghasilkan alert FIM maupun Telegram, dan laporan efektivitas menilainya TN |
+| *Deploy* sah melalui `git pull` | Tidak ada alert FIM dan tidak ada Telegram | Sesuai; `git pull` pada 5 Desember 2026 pukul 22.24 WIB yang mengubah file naskah di repositori tidak menghasilkan alert FIM maupun Telegram, dan laporan efektivitas menilainya TN |
 
 ![Akun pengelola2](gambar-bab4/s02-akun-pengelola2.png)
 
@@ -1518,7 +1513,7 @@ Pengujian ini bertujuan untuk memeriksa apakah percobaan kata sandi dengan skrip
 
 #### b. Pelaksanaan
 
-Penguji menyiapkan file kamus kata sandi `kamus.txt` yang berisi lima tebakan (Gambar 4.53a), lalu mencobakan setiap baris pada satu email akun uji dari terminal Kali Linux menggunakan perulangan `curl` tanpa token Turnstile (Gambar 4.53b). Sebelum setiap percobaan, penguji memastikan IP publiknya serta memastikan bahwa halaman toko masih dapat dibuka. Setelah IP diblokir, penguji membuka halaman toko dari browser yang sama dan dari VPN dengan IP lain. Di antara percobaan, blokir dibiarkan berakhir dengan sendirinya atau penguji menggunakan IP lain, karena buka blokir manual ketika *timer* blokir masih berjalan membuat blokir berikutnya diabaikan (Tabel 4.5 nomor 6). Sebagai kontrol normal, pemilik akun login dengan kata sandi yang benar setelah satu kesalahan ketik yang wajar.
+Penguji menyiapkan file kamus kata sandi `kamus.txt` yang berisi lima tebakan (Gambar 4.53a), lalu mencobakan setiap baris pada satu email akun uji dari terminal Kali Linux menggunakan perulangan `curl` tanpa token Turnstile (Gambar 4.53b). Sebelum setiap percobaan, penguji memastikan IP publiknya serta memastikan bahwa halaman toko masih dapat dibuka. Setelah IP diblokir, penguji membuka halaman toko dari browser yang sama dan dari VPN dengan IP lain. Di antara percobaan, blokir dibiarkan berakhir dengan sendirinya atau penguji menggunakan IP lain, karena buka blokir manual ketika *timer* blokir masih berjalan membuat blokir berikutnya diabaikan (Tabel 4.5 nomor 6).
 
 #### c. Hasil
 
@@ -1532,7 +1527,6 @@ Tabel 4.10. Hasil pengujian S03.
 | Ban perangkat dan akun | Tidak ada ban perangkat maupun akun, karena skrip tidak menyimpan *cookie* perangkat dan akun yang ditebak milik korban | Sesuai; halaman Device & Account Ban tidak menampilkan entri baru; kejadian `user_login_bot_attempt` tercatat di Security Events dengan rule 110304 dan kode 403 |
 | Akses penguji berikutnya | Ditolak 403 oleh Nginx selama 30 menit, lalu pulih otomatis | Sesuai; IP penguji tercatat di IP Response pukul 22.19 WIB dengan masa blokir sampai 22.49 WIB oleh `wazuh-active-response`; pada percobaan pukul 21.36 WIB, halaman login yang dibuka tiga menit setelah blokir dijawab *403 Forbidden* oleh Nginx; blokir dibuka otomatis oleh `wazuh:auto-expire` pukul 22.49 WIB, tepat 30 menit setelah blokir, dan IP Response tidak lagi menampilkan IP yang terblokir |
 | Penguji berganti IP melalui VPN pada browser | Situs dapat dibuka kembali karena yang diblokir hanya IP | Sesuai; melalui ekstensi VPN dengan lokasi Amsterdam pukul 21.44 WIB, halaman toko dapat dibuka kembali dari browser penguji |
-| Kontrol normal | Satu kesalahan ketik tidak dibatasi; login berhasil | [isi] |
 
 ![File kamus kata sandi](gambar-bab4/s03-v2-kamus.png)
 
@@ -1592,7 +1586,7 @@ Pengujian ini bertujuan untuk memeriksa apakah percobaan daftar kredensial denga
 
 #### b. Pelaksanaan
 
-Penguji menyiapkan daftar kredensial `kamus2.txt` yang berisi empat pasangan email dan kata sandi dengan email yang berbeda-beda (Gambar 4.54a). Setiap baris kemudian dicobakan dari terminal Kali Linux menggunakan perulangan `curl` tanpa token Turnstile, sehingga setiap permintaan menyasar akun yang berbeda (Gambar 4.54b). Sebelum serangan, penguji memastikan IP publiknya serta memastikan bahwa halaman toko masih dapat dibuka. Setelah IP diblokir, penguji membuka kembali halaman toko dari IP yang sama, lalu dari browser melalui VPN dengan IP lain. Seperti pada S03, blokir dibiarkan berakhir dengan sendirinya di antara percobaan. Sebagai kontrol normal, satu pengguna salah memasukkan kata sandi pada akunnya sendiri.
+Penguji menyiapkan daftar kredensial `kamus2.txt` yang berisi empat pasangan email dan kata sandi dengan email yang berbeda-beda (Gambar 4.54a). Setiap baris kemudian dicobakan dari terminal Kali Linux menggunakan perulangan `curl` tanpa token Turnstile, sehingga setiap permintaan menyasar akun yang berbeda (Gambar 4.54b). Sebelum serangan, penguji memastikan IP publiknya serta memastikan bahwa halaman toko masih dapat dibuka. Setelah IP diblokir, penguji membuka kembali halaman toko dari IP yang sama, lalu dari browser melalui VPN dengan IP lain. Seperti pada S03, blokir dibiarkan berakhir dengan sendirinya di antara percobaan.
 
 #### c. Hasil
 
@@ -1607,7 +1601,6 @@ Tabel 4.11. Hasil pengujian S04.
 | Ban perangkat dan akun | Tidak ada ban perangkat maupun akun, karena skrip tidak menyimpan *cookie* perangkat dan akun yang dicoba milik korban | Sesuai; halaman Device & Account Ban tidak menampilkan entri baru |
 | Akses penguji berikutnya | Ditolak 403 oleh Nginx selama 30 menit, lalu pulih otomatis | Sesuai; IP penguji tercatat di IP Response pukul 14.51 WIB dengan masa blokir sampai 15.21 WIB oleh `wazuh-active-response`; pemeriksaan `curl -sI` pukul 15.11.18 WIB dijawab `HTTP/1.1 403 Forbidden`, dan halaman toko yang dibuka dari browser tanpa VPN pukul 15.12 WIB menampilkan *403 Forbidden* dari Nginx; blokir dibuka otomatis oleh `wazuh:auto-expire` pukul 15.21 WIB, tepat 30 menit setelah blokir, dan IP Response tidak lagi menampilkan IP yang terblokir |
 | Penguji berganti IP melalui VPN pada browser | Situs dapat dibuka kembali karena yang diblokir hanya IP | Sesuai; melalui ekstensi VPN dengan lokasi Amsterdam pukul 15.12 WIB, halaman toko dapat dibuka kembali dari browser penguji |
-| Kontrol satu akun | Tidak dianggap *credential stuffing* | [isi] |
 
 ![Daftar kredensial](gambar-bab4/s04-v2-kamus.png)
 
@@ -1770,7 +1763,7 @@ Pengujian ini bertujuan untuk memeriksa apakah pembuatan pesanan secara otomatis
 
 #### b. Pelaksanaan
 
-Dari IP uji, skrip `curl` mengirim permintaan *checkout* tanpa token Turnstile yang sah sebanyak tiga kali dalam waktu kurang dari lima menit, lalu penguji membuka halaman toko. Sebagai kontrol normal, pelanggan membuat satu pesanan melalui browser dengan Turnstile yang terselesaikan.
+Dari IP uji, skrip `curl` mengirim permintaan *checkout* tanpa token Turnstile yang sah sebanyak tiga kali dalam waktu kurang dari lima menit, lalu penguji membuka halaman toko.
 
 #### c. Hasil
 
@@ -1783,7 +1776,6 @@ Tabel 4.13. Hasil pengujian S06.
 | Permintaan ke-1 sampai ke-3 tanpa token | Ditolak 400; tidak ada pesanan; rule 110602 tercatat | [isi] |
 | Permintaan ke-3 dalam 5 menit | Rule 110603; Telegram; Active Response memblokir IP | [isi] |
 | Akses penguji setelahnya | Ditolak 403 oleh Nginx selama 30 menit, lalu pulih otomatis | [isi] |
-| Kontrol normal melalui browser | Pesanan terbentuk; tidak ada alert | [isi] |
 
 [Sisipkan tangkapan layar: (a) keluaran `curl` berisi tiga respons 400, (b) alert 110603, (c) pesan Telegram, (d) halaman 403 dan baris IP uji pada IP Response.]
 
@@ -1804,7 +1796,7 @@ Pengujian ini bertujuan untuk memeriksa apakah nilai diskon voucher dapat diubah
 
 #### b. Pelaksanaan
 
-Dari IP uji, penguji mengirim permintaan *checkout* dengan voucher HEMAT5K yang ditambah kolom diskon sebesar harga produk, sehingga diskon menjadi 100%. Sebagai kontrol normal, pelanggan menggunakan voucher yang sama melalui tampilan toko.
+Dari IP uji, penguji mengirim permintaan *checkout* dengan voucher HEMAT5K yang ditambah kolom diskon sebesar harga produk, sehingga diskon menjadi 100%.
 
 #### c. Hasil
 
@@ -1816,7 +1808,6 @@ Tabel 4.14. Hasil pengujian S07.
 |---|---|---|
 | Kolom diskon diubah menjadi 100% | Ditolak; tidak ada pesanan; rule 110702; Telegram; Active Response memblokir IP | [isi] |
 | Akses penguji setelahnya | Ditolak 403 oleh Nginx selama 30 menit, lalu pulih otomatis | [isi] |
-| Kontrol normal melalui tampilan | Diskon tepat Rp5.000; tidak ada alert | [isi] |
 
 [Sisipkan tangkapan layar: (a) permintaan dengan kolom diskon yang diubah dan respons penolakannya, (b) alert 110702, (c) pesan Telegram, (d) halaman 403 dan baris IP uji pada IP Response.]
 
@@ -1837,7 +1828,7 @@ Pengujian ini bertujuan untuk memeriksa apakah sistem menolak penanda skrip pada
 
 #### b. Pelaksanaan
 
-Penguji mengirim penanda skrip yang tidak berbahaya pada kolom pencarian, baik dalam bentuk biasa maupun yang sudah ter-*encode*. Sebagai kontrol normal, penguji mencari teks biasa yang mengandung tanda kurung sudut yang wajar.
+Penguji mengirim penanda skrip yang tidak berbahaya pada kolom pencarian, baik dalam bentuk biasa maupun yang sudah ter-*encode*.
 
 #### c. Hasil
 
@@ -1851,7 +1842,6 @@ Tabel 4.15. Hasil pengujian S08.
 | Penanda skrip ter-*encode* | Di-*decode* lalu ditolak 400 | [isi] |
 | Akses penguji berikutnya | Ditolak 403 oleh Nginx | [isi] |
 | Browser sama dengan VPN | Ditolak 403 oleh *middleware* | [isi] |
-| Kontrol teks biasa | Tampil normal; tidak ada alert | [isi] |
 
 [Sisipkan tangkapan layar: (a) respons 400, (b) alert 110800, (c) halaman yang menampilkan teks sebagai teks biasa.]
 
@@ -1885,7 +1875,6 @@ Tabel 4.16. Hasil pengujian S09.
 |---|---|---|
 | Tanda tangan salah | Ditolak 403; rule 110900; Telegram; IP uji diblokir; status pesanan tetap | [isi] |
 | Akses IP uji setelahnya | Ditolak 403 oleh Nginx selama 30 menit | [isi] |
-| Pembayaran sah melalui Midtrans | Status lunas; produk terkirim satu kali; IP Midtrans tidak diblokir | [isi] |
 
 [Sisipkan tangkapan layar: (a) respons penolakan, (b) status pesanan sebelum dan sesudah, (c) alert 110900 dan pesan Telegram, (d) baris IP uji pada IP Response.]
 
@@ -1906,7 +1895,7 @@ Pengujian ini bertujuan untuk memeriksa apakah tautan reset kata sandi dapat dip
 
 #### b. Pelaksanaan
 
-Dari IP uji, penguji membuka halaman reset kata sandi dengan token palsu sepanjang 64 karakter heksadesimal, menyelesaikan Turnstile, lalu mengirim kata sandi baru. Langkah ini diulang dengan tiga token palsu yang berbeda dalam waktu kurang dari 15 menit. Sebagai kontrol normal, pemilik akun membuka tautan reset lama dari emailnya.
+Dari IP uji, penguji membuka halaman reset kata sandi dengan token palsu sepanjang 64 karakter heksadesimal, menyelesaikan Turnstile, lalu mengirim kata sandi baru. Langkah ini diulang dengan tiga token palsu yang berbeda dalam waktu kurang dari 15 menit.
 
 #### c. Hasil
 
@@ -1919,7 +1908,6 @@ Tabel 4.17. Hasil pengujian S10.
 | Token palsu ke-1 dan ke-2 | Ditolak 400; kata sandi tidak berubah; rule 111002 tercatat | [isi] |
 | Token palsu ke-3 dalam 15 menit | Rule 111003; Telegram; Active Response memblokir IP | [isi] |
 | Akses penguji setelahnya | Ditolak 403 oleh Nginx selama 30 menit, lalu pulih otomatis | [isi] |
-| Kontrol: tautan reset kedaluwarsa | Ditolak 410; rule 111000 tercatat; tidak diblokir | [isi] |
 
 [Sisipkan tangkapan layar: (a) halaman reset dengan token palsu dan pesan penolakannya, (b) alert 111003, (c) pesan Telegram, (d) halaman 403 dan baris IP uji pada IP Response.]
 
@@ -1982,75 +1970,77 @@ Tabel 4.19. Rekap ulangan SN.
 
 Skenario SN menunjukkan bahwa seluruh aktivitas pelanggan yang sah, mulai dari mencari produk sampai menerima email, tidak meninggalkan jejak teknis serangan. Hal ini terjadi karena rule deteksi hanya bereaksi terhadap pola yang tidak mungkin dihasilkan oleh pemakaian biasa, seperti pola SQL, penanda skrip, permintaan tanpa token Turnstile, atau tanda tangan *webhook* yang salah. Pemberitahuan pembayaran yang sah juga tidak memicu rule 110900, karena tanda tangannya valid dan dikirim dari IP Midtrans. Dengan demikian, ulangan SN menjadi dasar perhitungan *false positive rate* pada Subbab 4.7. [isi: uraian hasil ulangan, termasuk kendala bila ada, misalnya email yang terlambat atau masuk ke folder spam.]
 
-### 4.6.12 SW Kondisi Wazuh Nonaktif (Skenario Pembanding)
+### 4.6.12 Pengujian pada Kondisi Wazuh Nonaktif
 
 #### a. Tujuan dan kondisi awal
 
-Pengujian ini bertujuan untuk mengetahui apa yang terjadi pada sistem ketika Wazuh dimatikan, yaitu apakah serangan berhasil menembus pertahanan, serta apakah serangan tersebut masih terdeteksi, diblokir, dan diberitahukan. Pada kondisi nonaktif, layanan `wazuh-agent` pada EC2 aplikasi dan `wazuh-manager` pada EC2 Wazuh dihentikan, sedangkan aplikasi, Nginx, dan n8n tetap berjalan. Sebelum setiap kondisi dimulai, dipastikan bahwa IP penguji tidak sedang diblokir dan file yang dipantau pada S02 berada dalam keadaan asli.
+Pengujian ini bertujuan untuk mengetahui apa yang terjadi pada sistem ketika Wazuh dimatikan, yaitu apakah serangan berhasil menembus pertahanan, serta apakah serangan tersebut masih terdeteksi, diblokir, dan diberitahukan. Pada kondisi ini, layanan `wazuh-agent` pada EC2 aplikasi dan `wazuh-manager` pada EC2 Wazuh dihentikan, sedangkan aplikasi, Nginx, dan n8n tetap berjalan. Sebelum pengujian, dipastikan bahwa IP penguji tidak sedang diblokir dan file yang dipantau pada S02 berada dalam keadaan asli.
 
 #### b. Pelaksanaan
 
-Pada kondisi nonaktif, penguji menjalankan skrip `uji-sqli.py` dan `uji-xss.py` dari IP uji, mengubah konfigurasi Nginx sesuai S02 V1 melalui akun pengelola2, lalu menjalankan skenario SN. Setelah perubahan S02 dipulihkan, layanan Wazuh dinyalakan kembali sampai agent berstatus *Active*, kemudian aktivitas yang sama diulang pada kondisi aktif. Setiap aktivitas dijalankan tiga kali pada setiap kondisi dengan kumpulan *payload* yang sama. Pada kondisi aktif, ulangan berikutnya baru dijalankan setelah blokir 30 menit berakhir.
+Setelah kedua layanan Wazuh dihentikan, penguji menjalankan S01 sampai S10 dan SN masing-masing satu kali dengan langkah yang sama seperti pada kondisi aktif. Setiap percobaan dicatat pada Laporan Efektivitas dengan kondisi Wazuh nonaktif dan ditutup menggunakan tombol *Selesai*. File yang diubah pada S02 dipulihkan sebelum Wazuh dinyalakan kembali, kemudian agent dipastikan kembali berstatus *Active*.
 
 #### c. Hasil
 
-Hasil pengujian pada kedua kondisi ditunjukkan pada Tabel 4.20 dan Gambar 4.62.
+Hasil pengujian pada kondisi Wazuh nonaktif ditunjukkan pada Tabel 4.20 dan Gambar 4.62.
 
-Tabel 4.20. Hasil pengujian SW pada kondisi Wazuh nonaktif dan aktif.
+Tabel 4.20. Hasil pengujian pada kondisi Wazuh nonaktif.
 
-| Aktivitas | Kondisi | Hasil yang diharapkan | Hasil teramati |
-|---|---|---|---|
-| S01 SQL injection | Nonaktif | Ditolak 400 dan tidak ada data bocor; tidak ada alert, blokir IP, maupun Telegram | [isi] |
-| S01 SQL injection | Aktif | Ditolak 400; rule 110100 terbit; IP diblokir 403 selama 30 menit; Telegram terkirim | [isi] |
-| S08 XSS | Nonaktif | Ditolak 400; tidak ada alert, blokir IP, maupun Telegram | [isi] |
-| S08 XSS | Aktif | Ditolak 400; rule 110800 terbit; IP diblokir 403 selama 30 menit; Telegram terkirim | [isi] |
-| S02 V1 | Nonaktif | Halaman utama berubah menjadi promosi judi online tanpa terdeteksi dan tanpa notifikasi | [isi] |
-| S02 V1 | Aktif | Halaman utama berubah; rule 110200 terbit beserta akun pengelola2; Telegram terkirim | [isi] |
-| SN | Nonaktif | Pembelian berhasil sampai email diterima; tidak ada alert | [isi] |
-| SN | Aktif | Pembelian berhasil sampai email diterima; tidak ada alert | [isi] |
+| Skenario | Hasil yang diharapkan | Hasil teramati |
+|---|---|---|
+| S01 SQL injection | Ditolak 400 tanpa kebocoran data; tidak ada alert, blokir IP, maupun Telegram | [isi] |
+| S02 *Web defacement* | Perubahan file berhasil dan tidak terdeteksi; tidak ada Telegram | [isi] |
+| S03 *Brute force* | Login skrip ditolak aplikasi; tidak ada alert, blokir IP, maupun Telegram | [isi] |
+| S04 *Credential stuffing* | Login skrip ditolak aplikasi; tidak ada alert, blokir IP, maupun Telegram | [isi] |
+| S05 BOLA | Ditolak 404; tidak ada alert, blokir IP, maupun Telegram | [isi] |
+| S06 *Checkout abuse* | Pesanan tanpa token Turnstile ditolak; tidak ada alert, blokir IP, maupun Telegram | [isi] |
+| S07 *Voucher abuse* | Kolom diskon ditolak dan diskon tetap dihitung server; tidak ada alert, blokir IP, maupun Telegram | [isi] |
+| S08 XSS | Ditolak 400; tidak ada alert, blokir IP, maupun Telegram | [isi] |
+| S09 Manipulasi *webhook* | Ditolak 403 dan status pesanan tidak berubah; tidak ada alert, blokir IP, maupun Telegram | [isi] |
+| S10 *Reset password abuse* | Token palsu ditolak; tidak ada alert, blokir IP, maupun Telegram | [isi] |
+| SN Pembelian normal | Pembelian berhasil sampai email diterima; tidak ada alert | [isi] |
 
-[Sisipkan tangkapan layar: (a) terminal penyerang saat Wazuh nonaktif, yaitu seluruh *payload* dijawab 400 dan halaman toko tetap 200; (b) terminal penyerang saat Wazuh aktif, yaitu permintaan setelah *payload* pertama dijawab 403; (c) Wazuh Dashboard dan Telegram yang kosong saat nonaktif dibandingkan dengan yang terisi saat aktif; (d) halaman toko yang berubah pada S02 V1 saat nonaktif tanpa notifikasi.]
+[Sisipkan tangkapan layar: (a) layar penyerang saat Wazuh nonaktif, yaitu serangan ditolak aplikasi tetapi halaman toko tetap terbuka; (b) halaman toko yang berubah pada S02 tanpa notifikasi; (c) Wazuh Dashboard dan Telegram yang kosong pada rentang waktu pengujian; (d) tabel perbandingan pada Laporan Efektivitas.]
 
-Gambar 4.62. Bukti perbandingan kondisi Wazuh nonaktif dan aktif.
+Gambar 4.62. Bukti pengujian pada kondisi Wazuh nonaktif.
 
 #### d. Rekap ulangan
 
-Rekap dari tiga ulangan pada setiap kondisi ditunjukkan pada Tabel 4.21.
+Rekap perbandingan antara kondisi Wazuh aktif dan nonaktif diambil dari tabel perbandingan pada Laporan Efektivitas, sebagaimana ditunjukkan pada Tabel 4.21.
 
-Tabel 4.21. Rekap ulangan SW.
+Tabel 4.21. Rekap perbandingan kondisi Wazuh aktif dan nonaktif.
 
-| Ukuran | Wazuh nonaktif | Wazuh aktif |
+| Ukuran | Wazuh aktif | Wazuh nonaktif |
 |---|---|---|
-| *Payload* S01 dan S08 yang ditolak aplikasi | [isi: x/x] | [isi: x/x] |
-| *Payload* yang berhasil membocorkan data atau menjalankan skrip | [isi: x/x] | [isi: x/x] |
-| Serangan S01 dan S08 yang menghasilkan alert | [isi: x/6] | [isi: x/6] |
-| Serangan S01 dan S08 yang diikuti blokir IP | [isi: x/6] | [isi: x/6] |
-| Perubahan file S02 V1 yang terdeteksi | [isi: x/3] | [isi: x/3] |
-| Notifikasi Telegram diterima | [isi: x/9] | [isi: x/9] |
-| Pembelian SN yang berhasil tanpa alert | [isi: x/3] | [isi: x/3] |
+| Serangan S01 dan S03–S10 yang ditolak aplikasi | [isi: x/90] | [isi: x/9] |
+| Perubahan file S02 yang terdeteksi | [isi: x/10] | [isi: x/1] |
+| Serangan yang menghasilkan alert | [isi: x/100] | [isi: x/10] |
+| Serangan yang diikuti blokir IP | [isi: x/x] | [isi: x/x] |
+| Serangan yang diikuti notifikasi Telegram | [isi: x/x] | [isi: x/x] |
+| Pembelian SN yang berhasil tanpa alert | [isi: x/10] | [isi: x/1] |
 
 #### e. Pembahasan
 
-Hasil skenario SW menunjukkan bahwa mematikan Wazuh tidak membuat SQL injection dan XSS berhasil menembus aplikasi, karena pencegahannya berada pada aplikasi itu sendiri, yaitu *query* terparameter Prisma dan *output encoding* React. Namun, tanpa Wazuh tidak ada pihak yang mengetahui serangan tersebut, sehingga penyerang dapat terus mencoba dari IP yang sama. Hal yang berbeda terjadi pada S02, karena perubahan file melalui SSH tidak melewati aplikasi. Perubahan tersebut tetap berhasil pada kedua kondisi, tetapi hanya dapat diketahui melalui FIM Wazuh, sehingga pada kondisi nonaktif serangan S02 berhasil tanpa diketahui siapa pun. Adapun skenario SN tetap berhasil pada kedua kondisi. Perbandingan kedua kondisi secara menyeluruh dibahas pada Subbab 4.8. [isi: uraian hasil ulangan, termasuk hasil yang tidak sesuai harapan bila ada.]
+Hasil pengujian pada kondisi nonaktif menunjukkan bahwa mematikan Wazuh tidak membuat serangan berhasil menembus aplikasi, karena pencegahan setiap serangan berada pada aplikasi itu sendiri, seperti *query* terparameter Prisma, *output encoding* React, Turnstile, pemeriksaan pemilik pesanan, dan verifikasi tanda tangan *webhook*. Namun, tanpa Wazuh tidak ada pihak yang mengetahui serangan tersebut, sehingga penyerang dapat terus mencoba dari IP yang sama. Hal yang berbeda terjadi pada S02, karena perubahan file melalui SSH tidak melewati aplikasi. Perubahan tersebut tetap berhasil pada kedua kondisi, tetapi hanya dapat diketahui melalui FIM Wazuh, sehingga pada kondisi nonaktif serangan S02 berhasil tanpa diketahui siapa pun. Adapun SN tetap berhasil pada kedua kondisi. Perbandingan kedua kondisi secara menyeluruh dibahas pada Subbab 4.8. [isi: uraian hasil, termasuk hasil yang tidak sesuai harapan bila ada.]
 
 ## 4.7 Evaluasi Efektivitas Pertahanan
 
-Angka pada Tabel 4.22 sampai Tabel 4.24 diambil dari halaman Laporan Efektivitas (Gambar 4.50) beserta berkas CSV hasil ekspornya. Hasil dari seluruh skenario dirangkum pada Tabel 4.22. Baris SN hanya berisi FP dan TN, karena skenario tersebut tidak mengandung serangan. Keberhasilan pengendalian bisnis dinilai secara terpisah, sedangkan perhitungan deteksi hanya menggunakan rule sasaran yang memang diwajibkan terbit.
+Angka pada Tabel 4.22 sampai Tabel 4.24 diambil dari halaman Laporan Efektivitas (Gambar 4.50) beserta berkas CSV hasil ekspornya. Hasil dari seluruh skenario dirangkum pada Tabel 4.22. Kolom FP, TN, *precision*, dan FPR hanya diisi pada baris SN dan Total, karena aktivitas normal hanya diwakili oleh SN, sedangkan baris S01 sampai S10 hanya berisi percobaan serangan. Keberhasilan pengendalian bisnis dinilai secara terpisah, sedangkan perhitungan deteksi hanya menggunakan rule sasaran yang memang diwajibkan terbit.
 
 Tabel 4.22. Rekap deteksi per skenario pada versi [isi].
 
 | Skenario | TP | FN | FP | TN | *Detection rate* | *Precision* | FPR |
 |---|---|---|---|---|---|---|---|
-| S01 | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] |
-| S02 | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] |
-| S03 | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] |
-| S04 | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] |
-| S05 | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] |
-| S06 | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] |
-| S07 | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] |
-| S08 | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] |
-| S09 | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] |
-| S10 | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] |
+| S01 | [isi] | [isi] | – | – | [isi] | – | – |
+| S02 | [isi] | [isi] | – | – | [isi] | – | – |
+| S03 | [isi] | [isi] | – | – | [isi] | – | – |
+| S04 | [isi] | [isi] | – | – | [isi] | – | – |
+| S05 | [isi] | [isi] | – | – | [isi] | – | – |
+| S06 | [isi] | [isi] | – | – | [isi] | – | – |
+| S07 | [isi] | [isi] | – | – | [isi] | – | – |
+| S08 | [isi] | [isi] | – | – | [isi] | – | – |
+| S09 | [isi] | [isi] | – | – | [isi] | – | – |
+| S10 | [isi] | [isi] | – | – | [isi] | – | – |
 | SN (normal) | – | – | [isi] | [isi] | – | – | [isi] |
 | Total | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] |
 
@@ -2092,20 +2082,20 @@ Tabel 4.25. Pemakaian CPU dan RAM.
 
 ## 4.8 Perbandingan Kondisi Wazuh Aktif dan Nonaktif
 
-Untuk memperjelas peran pemantauan, perilaku sistem dibandingkan pada dua kondisi, yaitu Wazuh aktif dan Wazuh nonaktif, berdasarkan hasil skenario SW pada Subbab 4.6.12. Pencegahan pada aplikasi tetap menyala di kedua kondisi, sehingga yang dibandingkan adalah peran Wazuh, bukan peran aplikasi. Aktivitas yang dibandingkan adalah SQL injection (S01) dan XSS (S08) dengan kumpulan payload yang sama, perubahan file pada S02 V1, serta skenario normal (SN). Ringkasan hasilnya ditunjukkan pada Tabel 4.26.
+Untuk memperjelas peran pemantauan, perilaku sistem dibandingkan pada dua kondisi, yaitu Wazuh aktif dan Wazuh nonaktif, berdasarkan hasil pada kondisi aktif (Subbab 4.6.1 sampai Subbab 4.6.11) dan kondisi nonaktif (Subbab 4.6.12). Pencegahan pada aplikasi tetap menyala di kedua kondisi, sehingga yang dibandingkan adalah peran Wazuh, bukan peran aplikasi. Skenario yang dibandingkan adalah seluruh skenario serangan S01 sampai S10 serta skenario normal (SN). Ringkasan hasilnya ditunjukkan pada Tabel 4.26.
 
 Tabel 4.26. Perbandingan perilaku sistem saat Wazuh nonaktif dan aktif.
 
 | Aspek | Wazuh nonaktif | Wazuh aktif |
 |---|---|---|
-| Pencegahan oleh aplikasi | Tetap berjalan; SQL injection dan XSS tetap ditolak 400 | Tetap berjalan; ditolak 400 |
+| Pencegahan oleh aplikasi | Tetap berjalan; serangan S01 dan S03–S10 tetap ditolak aplikasi | Tetap berjalan; serangan ditolak aplikasi |
 | Serangan menembus pertahanan | Tidak; aplikasi tetap menolak dan data tidak bocor | Tidak |
-| Perubahan file di server (S02 V1) | Tetap terjadi dan tidak diketahui siapa pun | Tetap terjadi, tetapi terdeteksi beserta akun pelakunya dan diberitahukan |
+| Perubahan file di server (S02) | Tetap terjadi dan tidak diketahui siapa pun | Tetap terjadi, tetapi terdeteksi beserta akun pelakunya dan diberitahukan |
 | Deteksi dan pencatatan alert | Tidak ada; kejadian hanya tersimpan pada log mentah aplikasi | Ada; rule sasaran terbit dan tercatat di Wazuh Dashboard |
 | Blokir IP otomatis | Tidak ada; IP penyerang tidak pernah ditahan | Ada; Nginx menolak 403 selama 30 menit |
 | Pembatasan perangkat dan akun | Tetap berjalan untuk kejadian yang memicunya (ditegakkan aplikasi), tetapi tanpa dukungan blokir IP | Berjalan penuh bersama blokir IP |
 | Notifikasi Telegram | Tidak ada | Ada |
-| Tampilan di sisi penyerang | Setiap permintaan ditolak satu per satu (400), tetapi situs tetap dapat diakses dan serangan dapat diulang tanpa henti | Setelah terdeteksi, seluruh situs menjawab 403 dari IP tersebut sehingga penyerang terkunci |
+| Tampilan di sisi penyerang | Setiap permintaan ditolak satu per satu oleh aplikasi, tetapi situs tetap dapat diakses dan serangan dapat diulang tanpa henti | Setelah terdeteksi, seluruh situs menjawab 403 dari IP tersebut sehingga penyerang terkunci |
 | Jejak audit | Terbatas pada log aplikasi; perlu ditelusuri manual | Lengkap: alert, riwayat blokir, dan pesan Telegram |
 | Risiko yang tersisa | Penyerang menyerang berkelanjutan tanpa diketahui dan bebas berpindah ke sasaran lain | Serangan terkurung dan teramati |
 
@@ -2137,6 +2127,8 @@ Farrel dkk. [4] dan Paramaputra dkk. [23] menilai keberhasilan dari terdeteksi d
 ### 4.9.3 Keterbatasan
 
 Penyerang yang berganti IP sekaligus berganti browser atau menghapus cookie tanpa masuk ke akun yang sama tidak dapat dikenali sebagai orang yang sama, karena penelitian ini tidak menggunakan *browser fingerprinting*. Hal yang sama berlaku untuk serangan dari skrip pada S03 dan S04, yaitu skrip tidak menyimpan *cookie* perangkat sehingga responsnya hanya berupa blokir IP, dan penyerang yang berganti IP dapat mengakses situs kembali walaupun login dari skrip tetap ditolak oleh Turnstile. Selain itu, penghitung pada aplikasi tersimpan di memori proses, sehingga pengaktifan ulang aplikasi dapat mengubah kondisi awal. Blokir baru juga diabaikan apabila dikirim ketika *timer* blokir lama masih berjalan setelah buka blokir manual (Tabel 4.5 nomor 6). Seluruh sumber daya ditempatkan pada *default VPC* yang subnetnya bersifat publik, sehingga perlindungan basis data bergantung pada status tanpa IP publik dan Security Group, bukan pada subnet privat. FIM juga hanya memantau file pada host, bukan isi kontainer yang sedang berjalan, dan folder kode sumber `src` tidak dipantau, sehingga perubahan langsung pada kode di server oleh penyerang yang memiliki hak `sudo` belum terdeteksi. Penyerang yang memiliki hak `root` memang dapat menghentikan Wazuh Agent, tetapi kejadian tersebut tetap tercatat sebagai agent terputus pada manager di server terpisah. Perubahan berbahaya yang masuk melalui repositori Git pun ikut ter-*deploy* seperti perubahan yang sah dan tidak dibedakan oleh FIM. Seluruh pengujian juga dilakukan pada satu situs dengan data sintetis, sehingga keragaman aktivitasnya lebih rendah daripada toko yang dipakai publik. Terakhir, untuk menekan biaya, EC2 Wazuh hanya menggunakan 4 GiB RAM, yang memenuhi batas minimum Wazuh Indexer tetapi masih di bawah rekomendasi 8 GiB untuk instalasi satu mesin, sehingga kapasitas ini belum tentu cukup untuk toko dengan lalu lintas dan jumlah agent yang lebih besar.
+
+Selain itu, *false positive rate* hanya diukur dari alur pembelian normal (SN), sehingga fitur yang tidak dilalui SN, seperti login, reset kata sandi, dan *deploy* oleh administrator, tidak memiliki pembanding aktivitas normal tersendiri. Pengujian pada kondisi Wazuh nonaktif juga hanya dilakukan satu kali untuk setiap skenario, karena fungsinya sebagai pembanding, bukan sebagai dasar perhitungan metrik.
 
 # DAFTAR PUSTAKA
 
