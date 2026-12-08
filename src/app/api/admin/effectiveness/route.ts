@@ -35,7 +35,6 @@ const ipv4 = z
 const CreateSchema = z.object({
   version: z.string().trim().min(1).max(20).default('V1'),
   scenario: z.enum(SCENARIO_IDS),
-  wazuhState: z.enum(['on', 'off']).default('on'),
   variant: z.string().trim().max(120).optional(),
   testerIp: z.union([ipv4, z.literal('')]).optional(),
 });
@@ -91,12 +90,12 @@ export async function GET(req: NextRequest) {
     evaluations[i] = evaluateRun(runs[i], alerts, blocks, now);
   }
 
-  // Metrics come from the runs made with Wazuh on. The runs made with Wazuh
-  // off are summarized separately, only to compare the two conditions.
-  const pick = (state: 'on' | 'off', scenario?: string) =>
-    evaluations.filter((_, i) => runs[i].wazuhState === state && (!scenario || runs[i].scenario === scenario));
-  const byScenario = SCENARIOS.map((s) => summarize(s.id, pick('on', s.id)));
-  const byScenarioOff = SCENARIOS.map((s) => summarize(s.id, pick('off', s.id)));
+  const byScenario = SCENARIOS.map((s) =>
+    summarize(
+      s.id,
+      evaluations.filter((_, i) => runs[i].scenario === s.id)
+    )
+  );
 
   return NextResponse.json({
     success: true,
@@ -105,7 +104,7 @@ export async function GET(req: NextRequest) {
       versions: versions.includes(version) ? versions : [...versions, version],
       scenarios: SCENARIOS,
       runs: runs.map((run, i) => ({ ...run, evaluation: evaluations[i] })),
-      summary: { byScenario, total: summarize('TOTAL', pick('on')), byScenarioOff },
+      summary: { byScenario, total: summarize('TOTAL', evaluations) },
       alertsLast24h: await prisma.wazuhAlert.count({
         where: { alertAt: { gte: new Date(now.getTime() - 24 * 3600 * 1000) } },
       }),
@@ -131,7 +130,6 @@ export async function POST(req: NextRequest) {
       version: parsed.data.version,
       scenario: parsed.data.scenario,
       label: labelFor(parsed.data.scenario),
-      wazuhState: parsed.data.wazuhState,
       variant: parsed.data.variant || null,
       testerIp: parsed.data.testerIp || null,
       createdBy: session.email,

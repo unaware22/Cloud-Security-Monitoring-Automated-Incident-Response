@@ -5,11 +5,9 @@
 //
 // S01-S10 are attacks. SN is the normal purchase (one customer buying a
 // product), the only normal run: any alert from the tester during SN is a
-// false positive. Every run is made with Wazuh on (the metrics) or Wazuh off
-// (the comparison only).
+// false positive.
 
 export type ScenarioId = 'S01' | 'S02' | 'S03' | 'S04' | 'S05' | 'S06' | 'S07' | 'S08' | 'S09' | 'S10' | 'SN';
-export type WazuhState = 'on' | 'off';
 
 export type ScenarioConfig = {
   id: ScenarioId;
@@ -77,7 +75,6 @@ export type RunInput = {
   id: string;
   scenario: string;
   label: string; // attack | normal
-  wazuhState?: string; // on | off (default on)
   testerIp: string | null;
   startedAt: Date;
   endedAt: Date | null;
@@ -210,10 +207,6 @@ export type TimeStat = { n: number; mean: number | null; median: number | null }
 
 export type ScenarioSummary = {
   scenario: string;
-  done: number; // finished runs
-  alerted: number; // finished runs with a matching alert
-  blocked: number; // finished runs whose tester IP was blocked
-  notified: number; // finished runs whose alert reached Telegram
   tp: number;
   fn: number;
   fp: number;
@@ -254,10 +247,6 @@ export function summarize(scenario: string, rows: RunEvaluation[]): ScenarioSumm
 
   return {
     scenario,
-    done: done.length,
-    alerted: done.filter((r) => r.alert !== null).length,
-    blocked: done.filter((r) => r.block !== null).length,
-    notified: done.filter((r) => Boolean(r.alert?.telegramOk)).length,
     tp,
     fn,
     fp,

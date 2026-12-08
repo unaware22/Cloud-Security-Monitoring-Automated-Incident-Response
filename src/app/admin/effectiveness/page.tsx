@@ -19,10 +19,6 @@ type Ratio = { num: number; den: number; pct: number | null };
 type TimeStat = { n: number; mean: number | null; median: number | null };
 type Summary = {
   scenario: string;
-  done: number;
-  alerted: number;
-  blocked: number;
-  notified: number;
   tp: number;
   fn: number;
   fp: number;
@@ -55,7 +51,6 @@ type Run = {
   version: string;
   scenario: string;
   label: 'attack' | 'normal';
-  wazuhState: 'on' | 'off';
   variant: string | null;
   testerIp: string | null;
   startedAt: string;
@@ -69,16 +64,14 @@ type Data = {
   versions: string[];
   scenarios: Scenario[];
   runs: Run[];
-  summary: { byScenario: Summary[]; total: Summary; byScenarioOff: Summary[] };
+  summary: { byScenario: Summary[]; total: Summary };
   alertsLast24h: number;
 };
 
 const pct = (r: Ratio) => (r.pct === null ? '-' : `${r.pct}%`);
 const frac = (r: Ratio) => (r.den === 0 ? '-' : `${r.num}/${r.den}`);
 const sec = (v: number | null) => (v === null ? '-' : `${v.toFixed(3)} dtk`);
-const outOf = (num: number, den: number) => (den === 0 ? '-' : `${num}/${den}`);
 const kindLabel = (r: Pick<Run, 'label'>) => (r.label === 'attack' ? 'Serangan' : 'Normal');
-const stateLabel = (state: 'on' | 'off') => (state === 'off' ? 'Wazuh mati' : 'Wazuh nyala');
 
 const CLASS_STYLE: Record<Evaluation['classification'], string> = {
   TP: 'bg-emerald-900/60 text-emerald-300 border-emerald-700',
@@ -103,7 +96,7 @@ export default function AdminEffectivenessPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const [form, setForm] = useState({ scenario: 'S01', wazuhState: 'on', variant: '', testerIp: '', version: 'V1' });
+  const [form, setForm] = useState({ scenario: 'S01', variant: '', testerIp: '', version: 'V1' });
 
   const load = useCallback(
     async (spinner = false) => {
@@ -165,14 +158,13 @@ export default function AdminEffectivenessPage() {
   const exportCsv = () => {
     if (!data) return;
     const head = [
-      'versi', 'skenario', 'jenis', 'kondisi_wazuh', 'varian', 'ip_penguji', 'mulai', 'selesai', 'rule_alert', 'waktu_event',
+      'versi', 'skenario', 'jenis', 'varian', 'ip_penguji', 'mulai', 'selesai', 'rule_alert', 'waktu_event',
       'waktu_alert', 'klasifikasi', 'telegram', 'blokir', 'dasbor_sesuai', 'deteksi_dtk', 'respons_dtk', 'notifikasi_dtk',
     ];
     const rows = data.runs.map((r) => {
       const e = r.evaluation;
       return [
-        r.version, r.scenario, r.label === 'attack' ? 'serangan' : 'normal', r.wazuhState === 'off' ? 'mati' : 'nyala',
-        r.variant ?? '', r.testerIp ?? '',
+        r.version, r.scenario, r.label === 'attack' ? 'serangan' : 'normal', r.variant ?? '', r.testerIp ?? '',
         r.startedAt, r.endedAt ?? '', e.alert?.ruleId ?? '', e.alert?.eventAt ?? '', e.alert?.alertAt ?? '',
         e.classification, e.notifRequired ? (e.notifOk ? 'ya' : 'tidak') : '-',
         e.blockRequired ? (e.blockOk ? 'ya' : 'tidak') : '-',
@@ -191,11 +183,6 @@ export default function AdminEffectivenessPage() {
   const total = data?.summary.total;
   const selectedScenario = data?.scenarios.find((s) => s.id === form.scenario);
   const active = data?.runs.filter((r) => !r.endedAt) ?? [];
-  const offByScenario = new Map((data?.summary.byScenarioOff ?? []).map((s) => [s.scenario, s]));
-  const comparison = (data?.summary.byScenario ?? []).flatMap((on) => {
-    const off = offByScenario.get(on.scenario);
-    return off && on.done + off.done > 0 ? [{ on, off }] : [];
-  });
 
   return (
     <div className="space-y-6">
@@ -207,8 +194,7 @@ export default function AdminEffectivenessPage() {
           </h1>
           <p className="text-xs text-neutral-400 mt-1 max-w-3xl">
             Setiap percobaan dicocokkan otomatis dengan alert Wazuh, hasil kirim Telegram, dan blokir IP yang
-            tercatat di antara tombol Mulai dan Selesai (ditambah 120 detik). Metrik mengikuti rumus pada Tabel 3.26 dan
-            hanya dihitung dari percobaan dengan Wazuh nyala; percobaan dengan Wazuh mati masuk ke tabel perbandingan.
+            tercatat di antara tombol Mulai dan Selesai (ditambah 120 detik). Metrik mengikuti rumus pada Tabel 3.26.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -282,15 +268,6 @@ export default function AdminEffectivenessPage() {
               </option>
             ))}
           </select>
-          <select
-            value={form.wazuhState}
-            onChange={(e) => setForm({ ...form, wazuhState: e.target.value })}
-            className="px-3 py-2.5 bg-[#111] border border-neutral-700 text-xs text-white"
-            title="Kondisi Wazuh saat percobaan dijalankan"
-          >
-            <option value="on">Wazuh nyala</option>
-            <option value="off">Wazuh mati</option>
-          </select>
           <input
             value={form.testerIp}
             onChange={(e) => setForm({ ...form, testerIp: e.target.value })}
@@ -322,9 +299,9 @@ export default function AdminEffectivenessPage() {
           </div>
         </div>
         <p className="text-[11px] text-neutral-500">
-          Tekan Mulai tepat sebelum serangan atau pembelian SN dijalankan, dan pilih kondisi Wazuh yang sedang berlaku.
-          Percobaan serangan selesai sendiri begitu alert sasaran tercatat; SN, serangan yang tidak terdeteksi, dan
-          seluruh percobaan saat Wazuh mati ditutup dengan tombol Selesai setelah langkah terakhir. Hasil terisi
+          Tekan Mulai tepat sebelum serangan atau pembelian SN dijalankan. Percobaan serangan selesai sendiri begitu
+          alert sasaran tercatat; SN dan serangan yang tidak terdeteksi ditutup dengan tombol Selesai setelah langkah
+          terakhir. Hasil terisi
           sendiri: alert, Telegram, blokir, dan waktu deteksi dari kolom waktu kejadian pada log.
         </p>
         {active.length > 0 && (
@@ -332,7 +309,7 @@ export default function AdminEffectivenessPage() {
             {active.map((r) => (
               <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 p-3 border border-amber-700 bg-amber-950/30 text-xs">
                 <span>
-                  <b className="text-amber-300">{r.scenario}</b> {kindLabel(r).toLowerCase()} · {stateLabel(r.wazuhState)}
+                  <b className="text-amber-300">{r.scenario}</b> {kindLabel(r).toLowerCase()}
                   {r.variant ? ` · ${r.variant}` : ''} · {r.testerIp ?? 'tanpa IP'} · mulai {formatDate(r.startedAt)}
                 </span>
                 <button
@@ -350,7 +327,7 @@ export default function AdminEffectivenessPage() {
       </section>
 
       <section className="p-5 sm:p-6 bg-[#181818] border border-neutral-700 space-y-4">
-        <h2 className="text-sm font-black uppercase tracking-wider">Rekap per Skenario (Wazuh Nyala)</h2>
+        <h2 className="text-sm font-black uppercase tracking-wider">Rekap per Skenario</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="text-neutral-400 border-b border-neutral-700">
@@ -404,49 +381,6 @@ export default function AdminEffectivenessPage() {
       </section>
 
       <section className="p-5 sm:p-6 bg-[#181818] border border-neutral-700 space-y-4">
-        <h2 className="text-sm font-black uppercase tracking-wider">Perbandingan Wazuh Nyala dan Mati</h2>
-        {comparison.length === 0 ? (
-          <div className="py-8 text-center text-xs text-neutral-500 border border-dashed border-neutral-700">
-            Belum ada percobaan yang selesai pada versi ini.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="text-neutral-400 border-b border-neutral-700">
-                <tr>
-                  <th className="pb-2" rowSpan={2}>Skenario</th>
-                  <th className="pb-2 text-emerald-300" colSpan={3}>Wazuh nyala</th>
-                  <th className="pb-2 text-rose-300" colSpan={3}>Wazuh mati</th>
-                </tr>
-                <tr>
-                  {['Alert', 'Blokir IP', 'Telegram', 'Alert', 'Blokir IP', 'Telegram'].map((h, i) => (
-                    <th key={i} className="pb-3">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-800 font-mono text-neutral-300">
-                {comparison.map(({ on, off }) => (
-                  <tr key={on.scenario}>
-                    <td className="py-2.5 font-sans font-bold">{on.scenario}</td>
-                    <td className="py-2.5">{outOf(on.alerted, on.done)}</td>
-                    <td className="py-2.5">{outOf(on.blocked, on.done)}</td>
-                    <td className="py-2.5">{outOf(on.notified, on.done)}</td>
-                    <td className="py-2.5">{outOf(off.alerted, off.done)}</td>
-                    <td className="py-2.5">{outOf(off.blocked, off.done)}</td>
-                    <td className="py-2.5">{outOf(off.notified, off.done)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <p className="text-[11px] text-neutral-500">
-          Angka berarti jumlah percobaan yang menghasilkan alert, blokir IP, atau pesan Telegram dibanding jumlah
-          percobaan yang selesai. Pada SN, angka yang diharapkan adalah 0 pada kedua kondisi.
-        </p>
-      </section>
-
-      <section className="p-5 sm:p-6 bg-[#181818] border border-neutral-700 space-y-4">
         <h2 className="text-sm font-black uppercase tracking-wider">Riwayat Percobaan</h2>
         {loading && !data ? (
           <div className="py-12 flex justify-center">
@@ -485,12 +419,7 @@ export default function AdminEffectivenessPage() {
                         {r.scenario}
                         {r.variant && <span className="block text-[10px] font-normal text-neutral-500">{r.variant}</span>}
                       </td>
-                      <td className="py-3">
-                        {kindLabel(r)}
-                        <span className={`block text-[10px] ${r.wazuhState === 'off' ? 'text-rose-400' : 'text-neutral-500'}`}>
-                          {stateLabel(r.wazuhState)}
-                        </span>
-                      </td>
+                      <td className="py-3">{kindLabel(r)}</td>
                       <td className="py-3 font-mono">{r.testerIp ?? '-'}</td>
                       <td className="py-3 font-mono">
                         {e.alert ? (

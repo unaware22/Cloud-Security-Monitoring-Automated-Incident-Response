@@ -99,13 +99,6 @@ test('SN: a webhook alert counts even from the Midtrans IP', () => {
   assert.equal(evaluateRun(sn, [webhook], [], NOW).classification, 'FP');
 });
 
-test('Wazuh off: no alert reaches the report, so the attack ends as FN', () => {
-  const off = evaluateRun(run({ wazuhState: 'off' }), [], [], NOW);
-  assert.equal(off.classification, 'FN');
-  const s = summarize('S01', [off]);
-  assert.deepEqual([s.done, s.alerted, s.blocked, s.notified], [1, 0, 0, 0]);
-});
-
 test('running and recently finished runs stay out of the metrics', () => {
   assert.equal(evaluateRun(run({ endedAt: null }), [], [], NOW).classification, 'running');
   const justEnded = run({ endedAt: t('2026-11-30T12:59:30Z'), startedAt: t('2026-11-30T12:59:00Z') });
@@ -158,5 +151,4 @@ test('summary computes the Tabel 3.26 ratios and time statistics', () => {
   assert.deepEqual([s.blocking.num, s.blocking.den], [2, 3]);
   assert.deepEqual([s.dashboard.num, s.dashboard.den], [1, 2]);
   assert.deepEqual(s.mttd, { n: 2, mean: 1.2, median: 1.2 });
-  assert.deepEqual([s.done, s.alerted, s.blocked, s.notified], [5, 3, 2, 3]);
 });
