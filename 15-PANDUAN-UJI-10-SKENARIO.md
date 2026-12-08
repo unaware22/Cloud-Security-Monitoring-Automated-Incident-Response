@@ -1,4 +1,4 @@
-# Panduan Uji 10 Skenario (satu file)
+# Panduan Uji 10 Skenario + 2 Skenario Pembanding (satu file)
 
 Semua panduan skenario dan konfigurasinya digabung di sini. File lama dipindahkan ke folder `arsip-panduan-uji/` (isinya tidak dihapus).
 
@@ -15,6 +15,8 @@ Konsep besar yang dipakai semua skenario (siapa yang memblokir, identitas penyer
 Jika baru pertama kali membuka DevTools, mulai dari [Lampiran C](#lampiran-c--memeriksa-cookie-di-browser-untuk-demo-dan-penjelasan). Untuk menghubungkan bukti browser ke log EC2 dan dashboard, lanjut ke [Lampiran D](#lampiran-d--prosedur-bukti-identitas-ip-cookie-dan-log-server). Cara menjelaskan lapisan OSI ada di [awal Bagian 4](#peta-lapisan-osi-untuk-10-skenario).
 
 > **Catatan S02:** S02 adalah **web defacement** sesuai proposal. Penyerang dianggap **sudah memperoleh akses tulis** ke EC2 App (misalnya kunci SSH bocor); cara masuknya di luar cakupan. Akses itu disimulasikan dengan akun uji pengelola2, dengan dua varian: tampilan toko diganti halaman judi online (V1) dan kunci Midtrans di `.env` diganti milik pelaku (V2). Skenario pemindaian jalur sensitif sudah **dihapus**.
+
+> **Skenario pembanding:** selain 10 skenario serangan, ada dua skenario pembanding di akhir Bagian 4, yaitu [SN — pembelian normal oleh pelanggan](#sn--pembelian-normal-oleh-pelanggan-skenario-pembanding) dan [SW — Wazuh dimatikan](#sw--wazuh-dimatikan-skenario-pembanding). Hasilnya masuk ke Subbab 4.6.11, 4.6.12, dan 4.8 naskah.
 
 ---
 
@@ -269,9 +271,9 @@ Klasifikasi otomatis: serangan + alert sasaran = **TP**, serangan tanpa alert = 
 |---|---|
 | **Peran** | **PENGUJI**: Kali atau perangkat lain dengan IP publik. **ADMIN**: Anda, dengan dashboard dan SSH ke EC2 App dan EC2 Wazuh |
 | **Jam** | Sinkronkan jam laptop. Selisih jam membuat waktu di lembar uji tidak cocok dengan log server |
-| **Pengulangan** | Setiap skenario diuji **10 kali**; skenario dengan dua varian dibagi **5 + 5**. Setiap serangan dipasangkan dengan satu **kontrol normal** (10 per skenario) untuk menghitung false positive |
+| **Pengulangan** | Setiap skenario diuji **10 kali**; skenario dengan dua varian dibagi **5 + 5**. Setiap serangan dipasangkan dengan satu **kontrol normal** (10 per skenario) untuk menghitung false positive. **SN** diulang 10 kali (Wazuh aktif); **SW** menjalankan tiap aktivitas 3 kali per kondisi |
 | **Skenario yang memblokir** (semua kecuali S02) | **Jangan membuka blokir manual** di antara percobaan. Script respons mengabaikan blokir baru (`duplicate_ignored`) bila timer lama masih berjalan. Tunggu `unblocked` oleh `wazuh:auto-expire` (30 menit) atau pakai IP lain. Lalu buka ban perangkat di dashboard (**Device & Akun Ban**) |
-| **Pencatatan** | Pakai halaman **Laporan Efektivitas** (bagian 2.6): tekan Mulai untuk setiap percobaan; serangan selesai sendiri saat terdeteksi, kontrol normal ditutup dengan Selesai. Alert, Telegram, blokir, dan waktunya terisi sendiri. Catat manual hanya HTTP dan akses setelahnya untuk tabel hasil per skenario |
+| **Pencatatan** | Pakai halaman **Laporan Efektivitas** (bagian 2.6): tekan Mulai untuk setiap percobaan; serangan selesai sendiri saat terdeteksi, kontrol normal ditutup dengan Selesai. Alert, Telegram, blokir, dan waktunya terisi sendiri. Catat manual hanya HTTP dan akses setelahnya untuk tabel hasil per skenario. Halaman ini hanya berisi S01–S10, jadi **SN dan SW dicatat manual** di lembar masing-masing |
 | **Kode pesanan** | Tulis **tanpa tanda `#`**, misalnya `ORD-G4MHN2Z5` |
 
 Metrik yang dihitung: detection rate, false positive, waktu deteksi (serangan → alert), waktu notifikasi (alert → Telegram), waktu respons (alert → blokir).
@@ -1165,9 +1167,132 @@ p.order.findUnique({ where: { orderCode: process.argv[1] }, select: { paymentSta
 
 **Penjelasan untuk dosen.** "Reset password abuse adalah upaya mengambil alih akun lewat fitur lupa password. Tautan reset yang sah selalu berisi token yang diterbitkan server, jadi token yang tidak dikenal hanya muncul kalau seseorang mengetik atau menebak token sendiri. Tiga token palsu dalam 15 menit dari IP yang sama diblokir 30 menit dan dilaporkan lewat Telegram. Pelanggan yang membuka tautan lama hanya dicatat. Tokennya sendiri 256 bit, sekali pakai, dan berlaku 1 jam, jadi tidak bisa ditebak; tautannya juga tidak bisa dibelokkan karena dibuat dari alamat aplikasi."
 
+### SN — Pembelian Normal oleh Pelanggan (skenario pembanding)
+
+**Apa dan kenapa perlu.** SN bukan serangan. Penguji berperan sebagai **pelanggan biasa** yang membeli satu produk dari awal sampai menerima email. Gunanya dua: (1) membuktikan sistem keamanan **tidak mengganggu pelanggan sah**, dan (2) menjadi dasar hitungan *false positive*. Kalau SN sampai memicu alert atau blokir, berarti rule terlalu sensitif.
+
+**Hasil yang diharapkan secara keseluruhan:** pembelian selesai sampai email diterima, **tanpa** alert Wazuh, **tanpa** Telegram, **tanpa** blokir IP, dan **tanpa** ban perangkat atau akun.
+
+**Persiapan (sekali sebelum ulangan pertama).**
+
+1. **ADMIN:** pastikan produk uji punya stok (**Kelola Produk**) dan Midtrans masih mode **Sandbox** (kunci berawalan `SB-`; jangan tampilkan nilainya).
+2. Siapkan **email uji** milik sendiri yang bisa dibuka di HP atau browser lain. Email inilah yang menerima data produk.
+3. **PENGUJI:** pakai Chrome biasa, **tanpa VPN**, dari IP yang tidak sedang diblokir. Cek di dashboard **IP Response** dan **Device & Akun Ban**: IP dan perangkat penguji tidak ada di daftar aktif.
+4. Halaman **Laporan Efektivitas** hanya berisi S01–S10, jadi SN dicatat **manual** pada lembar di bawah.
+
+**Langkah uji (satu ulangan).**
+
+1. Catat jam mulai (UTC): `date -u` di terminal atau lihat jam laptop yang sudah disinkronkan.
+2. **Pilih produk.** Buka `https://saladinshop.duckdns.org/` → **Katalog** → cari produk dengan kata kunci biasa (misalnya nama game) → buka halaman produk. **Hasil:** halaman tampil normal.
+3. **Isi data checkout.** Tekan tombol **Beli**. Di halaman checkout, isi **Nama lengkap**, **Email** (email uji), dan **Nomor telepon**. Kolom voucher dikosongkan. Selesaikan centang **Turnstile**.
+4. **Buat pesanan.** Tekan tombol bayar. **Hasil:** browser pindah ke halaman pembayaran **Midtrans Snap (Sandbox)**. Catat **kode pesanan** (tanpa `#`).
+5. **Bayar.** Pilih metode, misalnya **Virtual Account**. Salin nomor VA, buka **simulator pembayaran Sandbox Midtrans** (`https://simulator.sandbox.midtrans.com`), pilih bank yang sama, tempel nomor VA, lalu bayar. Tidak ada uang sungguhan yang berpindah.
+6. **Pemberitahuan pembayaran.** Tunggu beberapa detik. **ADMIN:** buka **Semua Pesanan** → pesanan tadi berstatus **lunas** dan produk **terkirim**; stok produk berkurang satu.
+7. **Lihat hasil.** Browser kembali ke toko (otomatis atau lewat tombol kembali ke merchant) di halaman `/order/success/<kode>`. **Hasil:** tertulis **Pembayaran Berhasil** beserta data produk yang dibeli. Screenshot, lalu **sensor data akun produk**.
+8. **Buka email.** Di kotak masuk email uji muncul email **"[SALADINSHOP] Pengiriman Akun Digital - Pesanan #<kode>"** berisi data produk. Cek juga folder **Spam**. Screenshot, sensor alamat email dan data akun.
+9. **ADMIN: cek tidak ada efek samping** pada rentang waktu langkah 1–8:
+   - **Security Events (Wazuh)** atau Wazuh Dashboard: tidak ada alert 110xxx dari IP penguji (khususnya **110900** webhook dan **110602** checkout).
+   - Telegram: tidak ada pesan baru.
+   - **IP Response** dan **Device & Akun Ban**: IP dan perangkat penguji tetap tidak ada.
+10. Catat hasilnya di lembar.
+
+**Ulangan.** **10 kali** dengan Wazuh aktif, setiap ulangan pesanan baru. Selain itu, SN juga dijalankan **3 kali pada setiap kondisi** di skenario SW.
+
+**Lembar catat (untuk Tabel 4.18 dan 4.19 naskah).**
+
+| Ulangan | Kode pesanan | Jam bayar (UTC) | Halaman Pembayaran Berhasil | Email diterima (jam) | Alert? | Blokir/ban? |
+|---|---|---|---|---|---|---|
+| 1 | | | Ya/Tidak | | Tidak/Ya (rule) | Tidak/Ya |
+| … | | | | | | |
+| 10 | | | | | | |
+
+Hitung: pembelian berhasil x/10, email diterima x/10, FP (ulangan yang ada alert) x/10, terkena blokir x/10, dan median selisih jam bayar → email diterima.
+
+**Penjelasan untuk dosen.** "SN adalah pelanggan biasa yang membeli produk sampai menerima email. Saya ulang 10 kali. Hasilnya tidak ada alert, tidak ada blokir, dan pembeliannya selesai semua. Ini membuktikan rule saya hanya bereaksi pada jejak teknis serangan, misalnya pola SQL, skrip, atau tanda tangan webhook yang salah, dan tidak mengganggu pembeli sungguhan. Data SN juga saya pakai untuk menghitung *false positive rate*."
+
 ---
 
-## Bagian 5 — Ringkasan 10 skenario
+### SW — Wazuh Dimatikan (skenario pembanding)
+
+**Apa dan kenapa perlu.** SW menjawab pertanyaan dosen: *kalau Wazuh mati, apakah serangannya berhasil?* Aktivitas yang sama dijalankan pada dua kondisi, **Wazuh nonaktif** lalu **Wazuh aktif**. Pencegahan di aplikasi **tetap menyala** di kedua kondisi, jadi yang dibandingkan murni **peran Wazuh**: deteksi, blokir otomatis, notifikasi, dan jejak audit.
+
+**Yang diharapkan (jujur, sesuai cara kerja sistem).**
+
+| Aktivitas | Wazuh nonaktif | Wazuh aktif |
+|---|---|---|
+| S01 SQLi dan S08 XSS | Tetap **ditolak 400** oleh aplikasi, data tidak bocor. Tapi **tidak ada** alert, blokir IP, maupun Telegram, jadi penyerang bebas mengulang | Ditolak 400, alert terbit (110100 / 110800), IP **diblokir 403** 30 menit, Telegram masuk |
+| S02 V1 defacement | Halaman toko **berubah dan tidak ada yang tahu** (serangan berhasil tanpa terdeteksi) | Halaman tetap berubah, tapi alert **110200** menyebut **pengelola2** dan Telegram masuk |
+| SN pembelian normal | Berhasil, tanpa alert | Berhasil, tanpa alert |
+
+**Penting.** Mematikan Wazuh berarti pemantauan mati sementara. Lakukan hanya dalam jendela uji yang terkendali, dan **nyalakan kembali segera** setelah kondisi nonaktif selesai.
+
+**Ulangan.** Setiap aktivitas **3 kali per kondisi**. Pada kondisi aktif, ulangan berikutnya baru dijalankan setelah blokir 30 menit berakhir sendiri (jangan buka blokir manual, lihat Bagian 3), atau pakai IP uji lain.
+
+#### SW.1 Kondisi NONAKTIF
+
+1. **ADMIN: matikan Wazuh.** Catat jamnya (`date -u`).
+
+   ```bash
+   # di EC2 App
+   sudo systemctl stop wazuh-agent
+   # di EC2 Wazuh
+   sudo systemctl stop wazuh-manager
+   ```
+
+   Cek keduanya berstatus `inactive (dead)` dengan `sudo systemctl status wazuh-agent` dan `sudo systemctl status wazuh-manager`. Aplikasi, Nginx, dan n8n **tetap jalan**.
+2. Pastikan IP uji **tidak** sedang diblokir dan file S02 dalam keadaan asli (backup sudah ada di `/root/s02-backup/`, lihat S02).
+3. **S01 dan S08 (PENGUJI, terminal Kali):** jalankan skrip yang sama dengan S01 dan S08.
+
+   ```bash
+   python3 uji-sqli.py
+   python3 uji-xss.py
+   ```
+
+   Lalu buka halaman toko dari IP yang sama: `curl -s -o /dev/null -w "%{http_code}\n" https://saladinshop.duckdns.org/`. **Hasil:** semua payload **400**, halaman toko tetap **200** (tidak terkunci). Screenshot terminal.
+4. **S02 V1 (sebagai pengelola2):** ubah konfigurasi Nginx persis seperti langkah V1 di S02, lalu `sudo nginx -t && sudo systemctl reload nginx`. **Hasil:** halaman utama berubah jadi halaman tiruan judi online. Screenshot halaman toko.
+5. **ADMIN: amati.** Wazuh Dashboard / **Security Events (Wazuh)**: **tidak ada** alert baru. Telegram: **kosong**. **IP Response**: IP uji **tidak** diblokir. Screenshot ketiganya.
+6. **Pulihkan S02 sebelum Wazuh dinyalakan** (sebagai `ubuntu`), pakai perintah pemulihan di S02. Ini wajib: kalau file masih berubah saat agent dinyalakan, FIM bisa melaporkannya belakangan dan datanya tercampur dengan kondisi aktif.
+7. **SN:** jalankan langkah uji SN dari Chrome biasa. Skrip pada langkah 3 tidak membawa cookie perangkat, jadi browser tidak ikut terkena ban. **Hasil:** pembelian berhasil sampai email diterima.
+8. Ulangi langkah 3–7 sampai **3 ulangan**, lalu lanjut ke kondisi aktif.
+
+**Catatan jujur untuk pembahasan.** Ban **perangkat** dan **akun** dilakukan aplikasi, bukan Wazuh, jadi tetap bisa terjadi saat Wazuh mati, misalnya kalau payload dikirim dari browser yang membawa cookie `sv_did`. Skrip Python tidak membawa cookie itu, sehingga ban perangkat tidak berlaku padanya. Yang benar-benar hilang saat Wazuh mati adalah **alert, blokir IP, Telegram, dan deteksi perubahan file**.
+
+#### SW.2 Kondisi AKTIF
+
+1. **ADMIN: nyalakan kembali.** Catat jamnya.
+
+   ```bash
+   # di EC2 Wazuh (manager dulu)
+   sudo systemctl start wazuh-manager
+   # di EC2 App
+   sudo systemctl start wazuh-agent
+   ```
+
+   Tunggu 1–2 menit, lalu pastikan agent **Active** di Wazuh Dashboard atau dengan `sudo /var/ossec/bin/agent_control -l` di EC2 Wazuh.
+2. Pastikan IP uji belum diblokir, lalu ulangi aktivitas yang sama:
+   - **S01 dan S08:** `python3 uji-sqli.py` → payload pertama **400**, lalu permintaan berikutnya **403** (Nginx). Cek halaman toko dari IP itu: **403**. Telegram masuk, alert **110100** tampil. Tunggu blokir habis (30 menit) atau pakai IP lain, lalu `python3 uji-xss.py` → alert **110800**.
+   - **S02 V1:** ubah konfigurasi Nginx seperti tadi → alert **110200** dengan `login_user` = **pengelola2**, Telegram masuk. **Pulihkan** setelah alert tercatat.
+   - **SN:** pembelian berhasil, tanpa alert.
+3. Ulangi sampai **3 ulangan**.
+
+#### SW.3 Lembar catat (untuk Tabel 4.20 dan 4.21 naskah)
+
+| Ulangan | Kondisi | Aktivitas | HTTP payload | Data bocor? | Alert (rule) | Blokir IP (403)? | Telegram? | Catatan |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Nonaktif | S01 | 400 | Tidak | Tidak ada | Tidak | Tidak | |
+| 1 | Nonaktif | S08 | | | | | | |
+| 1 | Nonaktif | S02 V1 | – | – | | – | | Halaman berubah? |
+| 1 | Nonaktif | SN | – | – | | | | Email diterima? |
+| 1 | Aktif | S01 | | | | | | |
+| … | | | | | | | | |
+
+Hitung per kondisi: payload ditolak, payload yang bocor, serangan dengan alert (x/6), serangan diikuti blokir (x/6), perubahan S02 terdeteksi (x/3), Telegram diterima (x/9), dan SN berhasil tanpa alert (x/3).
+
+**Penjelasan untuk dosen.** "Waktu Wazuh saya matikan, SQL injection dan XSS tetap gagal, karena yang menahan memang aplikasi: Prisma memakai query terparameter dan React menyandikan output. Bedanya, tidak ada yang tahu ada serangan. Tidak ada alert, IP penyerang tidak diblokir, dan tidak ada Telegram, jadi penyerang bisa mencoba terus. Untuk defacement, perubahan file lewat SSH tetap berhasil di kedua kondisi, tapi hanya Wazuh yang bisa mendeteksinya. Jadi saat Wazuh mati, defacement berhasil tanpa diketahui. Pembeli normal tetap lancar di kedua kondisi. Kesimpulannya, Wazuh berperan mendeteksi, mengurung, dan memberi tahu, bukan menggantikan pertahanan aplikasi. Ini sama dengan cara SIEM dipakai di perusahaan."
+
+---
+
+## Bagian 5 — Ringkasan 10 skenario + 2 pembanding
 
 | ID | Skenario | Varian inti (10×) | Rule | Respons |
 |---|---|---|---|---|
@@ -1181,6 +1306,8 @@ p.order.findUnique({ where: { orderCode: process.argv[1] }, select: { paymentSta
 | S08 | XSS | `<script>` di URL halaman | 110800 | **Blokir** IP + ban perangkat |
 | S09 | Webhook palsu | Tanda tangan palsu (penyerang tidak tahu server key) | 110900 | **Blokir** IP + Telegram (IP Midtrans dikecualikan) |
 | S10 | Reset password abuse | 3 token reset palsu dalam 15 menit | 111002 → 111003 | **Blokir** IP + Telegram |
+| SN | Pembelian normal (pembanding) | Checkout → bayar Midtrans Sandbox → halaman Pembayaran Berhasil → email data produk (10×) | Tidak boleh ada | Tidak ada alert, blokir, maupun ban |
+| SW | Wazuh dimatikan (pembanding) | S01, S08, S02 V1, dan SN saat Wazuh nonaktif lalu aktif (3× per kondisi) | Nonaktif: tidak ada; aktif: 110100 / 110800 / 110200 | Nonaktif: serangan tetap ditolak aplikasi tapi tanpa deteksi, blokir, dan Telegram |
 
 **Dasar kebijakan respons bertingkat:** serangan yang butuh keahlian dan alat peretasan (dikenali dari jejak teknisnya) diblokir dan dilaporkan, perilaku yang juga bisa dilakukan pelanggan biasa hanya dibatasi dan dicatat, dan perubahan file di server (S02) dilaporkan lalu dipulihkan karena blokir IP tidak menghentikannya.
 
@@ -1397,55 +1524,4 @@ Rujukan di bawah sudah dibaca dari dokumen aslinya (PDF PCI DSS v4.0.1 pada 22 N
 
 ## Lampiran F — Perbandingan Wazuh aktif dan nonaktif
 
-**Tujuan.** Menunjukkan apa yang berubah ketika Wazuh dimatikan. Yang dibandingkan adalah peran Wazuh (deteksi, blokir otomatis, notifikasi, jejak audit), **bukan** pencegahan — pencegahan tetap dilakukan aplikasi di kedua kondisi. Serangan perwakilan: SQL injection (S01) dan XSS (S08) memakai `uji-sqli.py` dan `uji-xss.py`, ditambah alur belanja normal.
-
-**Penting.** Mematikan Wazuh menonaktifkan pemantauan untuk sementara. Lakukan hanya dalam jendela uji yang terkontrol di lab, lalu **nyalakan kembali segera setelah selesai** (langkah terakhir).
-
-### F.1 Kondisi NONAKTIF (Wazuh mati)
-
-1. Di **EC2 App**, hentikan agent supaya tidak ada kejadian yang dikirim ke manager:
-
-   ```bash
-   sudo systemctl stop wazuh-agent
-   ```
-
-   (Opsional, untuk benar-benar mati total, di **EC2 Wazuh**: `sudo systemctl stop wazuh-manager`.)
-2. Pastikan IP uji **tidak** sedang diblokir dari percobaan sebelumnya (tunggu timeout atau buka blokir dari dasbor).
-3. Dari **IP uji**, jalankan `python3 uji-sqli.py` lalu `python3 uji-xss.py`.
-4. Jalankan **alur belanja normal**: katalog → login → checkout dengan voucher sah → bayar Sandbox → terima produk.
-5. Amati dan catat:
-   - Respons aplikasi tetap **400** untuk semua payload (aplikasi tetap menolak; data tidak bocor; uji *time-based* tanpa jeda).
-   - Blokir **tidak ada**: muat ulang halaman toko dari IP uji → tetap **200** (situs tetap terbuka, penyerang bebas mengulang).
-   - **Tidak ada** pesan Telegram.
-   - **Tidak ada** alert baru di Wazuh Dashboard maupun dasbor administrator.
-   - Alur normal berhasil penuh tanpa alert maupun blokir.
-
-### F.2 Kondisi AKTIF (Wazuh nyala)
-
-1. Nyalakan kembali:
-
-   ```bash
-   sudo systemctl start wazuh-agent     # di EC2 App
-   # jika tadi dihentikan: sudo systemctl start wazuh-manager   (di EC2 Wazuh)
-   ```
-
-   Pastikan agent kembali **Active** (Wazuh Dashboard atau `sudo /var/ossec/bin/agent_control -l` di manager).
-2. Pastikan IP uji belum diblokir, lalu ulangi langkah 3–4 di atas.
-3. Amati dan catat:
-   - Payload pertama tetap **400**, lalu rule sasaran terbit dalam hitungan detik (110100 untuk SQLi, 110800 untuk XSS).
-   - Active Response menulis `deny <IP>` → permintaan berikutnya dari IP uji dijawab **403** oleh Nginx (situs terkunci).
-   - **Telegram terkirim**; alert tampil di dasbor; riwayat blokir terisi.
-   - Alur normal tetap berhasil penuh tanpa alert maupun blokir (tidak ada *false positive*).
-
-### F.3 Ringkasan
-
-| Aspek | Wazuh nonaktif | Wazuh aktif |
-|---|---|---|
-| Serangan ditolak aplikasi | Ya (400) | Ya (400) |
-| Data bocor / serangan tembus | Tidak | Tidak |
-| Terdeteksi dan tercatat | Tidak | Ya |
-| IP diblokir otomatis | Tidak (situs tetap terbuka) | Ya (403, 30 menit) |
-| Telegram | Tidak | Ya |
-| Alur belanja normal | Berhasil, tanpa alert | Berhasil, tanpa alert |
-
-Tangkapan layar tiap kondisi dipakai sebagai bukti pada Subbab 4.8 naskah.
+Isi lampiran ini sudah dipindahkan dan dilengkapi menjadi skenario pembanding **[SW — Wazuh Dimatikan](#sw--wazuh-dimatikan-skenario-pembanding)** di Bagian 4, termasuk S02 V1 dan lembar catatnya.

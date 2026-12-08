@@ -83,25 +83,25 @@ Namun, tidak ada satu kontrol keamanan pun yang mampu menghadapi semua jenis ser
 
 Pada penelitian ini, terdapat sepuluh kelompok serangan yang diuji. Adapun pengertian dari setiap serangan tersebut diuraikan sebagai berikut.
 
-1. ***SQL injection*** adalah serangan berupa penyisipan perintah SQL melalui masukan pengguna, sehingga *query* basis data berjalan di luar kehendak pengembang. Serangan ini berbahaya karena dapat membocorkan maupun mengubah data yang tersimpan di dalam basis data [7].
-2. ***Web defacement*** adalah perubahan tampilan atau konfigurasi situs yang dilakukan oleh pihak yang tidak berwenang, sehingga halaman yang diterima oleh seluruh pengunjung ikut berubah. Perubahan ini berbeda dengan mengubah tampilan melalui *inspect element*, karena *inspect element* hanya mengubah salinan halaman di browser pelakunya sendiri dan akan hilang ketika halaman dimuat ulang. Untuk dapat mengubah halaman yang dikirim oleh server, pelaku harus memiliki akses untuk menulis ke server. Oleh karena itu, pada penelitian ini pelaku dimodelkan sebagai penyerang yang telah memperoleh akses tulis ke server, misalnya melalui kredensial SSH yang bocor, lalu mengganti halaman toko menjadi promosi judi online atau mengganti kunci pembayaran agar dana pelanggan masuk ke akun milik pelaku. Adapun cara penyerang memperoleh akses tersebut tidak menjadi bagian dari pengujian. Perubahan file tersebut dideteksi menggunakan *File Integrity Monitoring* (FIM) [8].
-3. ***Brute force*** adalah serangan yang dilakukan dengan mencoba banyak kata sandi terhadap satu akun secara terus-menerus sampai salah satunya benar.
-4. ***Credential stuffing*** adalah serangan yang mencoba pasangan email dan kata sandi hasil kebocoran dari layanan lain terhadap banyak akun. Pola serangan ini berbeda dengan *brute force*, karena sasarannya adalah banyak akun dengan jumlah percobaan yang sedikit pada setiap akun [9].
-5. ***Broken Object Level Authorization*** (BOLA) adalah celah yang terjadi ketika server tidak memeriksa apakah pengguna memiliki hak atas objek yang diminta. Contohnya, akun B dapat membuka pesanan milik akun A hanya dengan mengganti kode pesanan pada permintaan [10].
-6. ***Checkout abuse*** adalah penyalahgunaan proses pemesanan, misalnya dengan membuat banyak pesanan palsu secara otomatis menggunakan skrip atau bot, sehingga stok menjadi tertahan dan pesanan pelanggan sah ikut terganggu. Untuk mengatasi hal ini, CAPTCHA digunakan untuk membedakan permintaan yang berasal dari manusia dan yang berasal dari bot.
-7. ***Voucher abuse*** adalah penyalahgunaan kode promosi, misalnya dengan mengubah nilai diskon yang dikirim oleh browser sehingga potongan harga yang diperoleh melebihi ketentuan voucher, bahkan hingga mencapai 100%.
-8. ***Cross-site scripting*** (XSS) adalah serangan berupa penyisipan skrip ke dalam halaman web, dengan tujuan agar skrip tersebut dijalankan di browser pengguna lain [11].
-9. **Manipulasi *webhook* pembayaran** adalah tindakan mengirim pemberitahuan pembayaran palsu ke server toko, dengan tujuan agar pesanan yang belum dibayar dianggap sudah lunas. Untuk mencegah hal tersebut, Midtrans melindungi setiap pemberitahuannya dengan `signature_key`, yaitu nilai *hash* SHA-512 dari nomor pesanan, kode status, nominal, dan *server key* [12].
-10. **Penyalahgunaan reset kata sandi** (*reset password abuse*) adalah penyalahgunaan fitur lupa kata sandi untuk mengambil alih akun milik orang lain, misalnya dengan memalsukan atau menebak token pada tautan reset, ataupun membanjiri korban dengan email reset. Selain itu, fitur ini juga dapat membocorkan keberadaan sebuah akun apabila pesan, kode status, atau waktu responsnya berbeda antara email yang terdaftar dan yang tidak terdaftar.
+1. *SQL injection* adalah serangan berupa penyisipan perintah SQL melalui masukan pengguna, sehingga *query* basis data berjalan di luar kehendak pengembang. Serangan ini berbahaya karena dapat membocorkan maupun mengubah data yang tersimpan di dalam basis data [7].
+2. *Web defacement* adalah perubahan tampilan atau konfigurasi situs yang dilakukan oleh pihak yang tidak berwenang, sehingga halaman yang diterima oleh seluruh pengunjung ikut berubah. Perubahan ini berbeda dengan mengubah tampilan melalui *inspect element*, karena *inspect element* hanya mengubah salinan halaman di browser pelakunya sendiri dan akan hilang ketika halaman dimuat ulang. Untuk dapat mengubah halaman yang dikirim oleh server, pelaku harus memiliki akses untuk menulis ke server. Oleh karena itu, pada penelitian ini pelaku dimodelkan sebagai penyerang yang telah memperoleh akses tulis ke server, misalnya melalui kredensial SSH yang bocor, lalu mengganti halaman toko menjadi promosi judi online atau mengganti kunci pembayaran agar dana pelanggan masuk ke akun milik pelaku. Adapun cara penyerang memperoleh akses tersebut tidak menjadi bagian dari pengujian. Perubahan file tersebut dideteksi menggunakan *File Integrity Monitoring* (FIM) [8].
+3. *Brute force* adalah serangan yang dilakukan dengan mencoba banyak kata sandi terhadap satu akun secara terus-menerus sampai salah satunya benar.
+4. *Credential stuffing* adalah serangan yang mencoba pasangan email dan kata sandi hasil kebocoran dari layanan lain terhadap banyak akun. Pola serangan ini berbeda dengan *brute force*, karena sasarannya adalah banyak akun dengan jumlah percobaan yang sedikit pada setiap akun [9].
+5. *Broken Object Level Authorization* (BOLA) adalah celah yang terjadi ketika server tidak memeriksa apakah pengguna memiliki hak atas objek yang diminta. Contohnya, akun B dapat membuka pesanan milik akun A hanya dengan mengganti kode pesanan pada permintaan [10].
+6. *Checkout abuse* adalah penyalahgunaan proses pemesanan, misalnya dengan membuat banyak pesanan palsu secara otomatis menggunakan skrip atau bot, sehingga stok menjadi tertahan dan pesanan pelanggan sah ikut terganggu. Untuk mengatasi hal ini, CAPTCHA digunakan untuk membedakan permintaan yang berasal dari manusia dan yang berasal dari bot.
+7. *Voucher abuse* adalah penyalahgunaan kode promosi, misalnya dengan mengubah nilai diskon yang dikirim oleh browser sehingga potongan harga yang diperoleh melebihi ketentuan voucher, bahkan hingga mencapai 100%.
+8. *Cross-site scripting* (XSS) adalah serangan berupa penyisipan skrip ke dalam halaman web, dengan tujuan agar skrip tersebut dijalankan di browser pengguna lain [11].
+9. Manipulasi *webhook* pembayaran adalah tindakan mengirim pemberitahuan pembayaran palsu ke server toko, dengan tujuan agar pesanan yang belum dibayar dianggap sudah lunas. Untuk mencegah hal tersebut, Midtrans melindungi setiap pemberitahuannya dengan `signature_key`, yaitu nilai *hash* SHA-512 dari nomor pesanan, kode status, nominal, dan *server key* [12].
+10. Penyalahgunaan reset kata sandi (*reset password abuse*) adalah penyalahgunaan fitur lupa kata sandi untuk mengambil alih akun milik orang lain, misalnya dengan memalsukan atau menebak token pada tautan reset, ataupun membanjiri korban dengan email reset. Selain itu, fitur ini juga dapat membocorkan keberadaan sebuah akun apabila pesan, kode status, atau waktu responsnya berbeda antara email yang terdaftar dan yang tidak terdaftar.
 
 ### 2.1.3 SIEM dan Wazuh
 
 *Security Information and Event Management* (SIEM) adalah sistem yang memiliki fungsi untuk mengumpulkan log dari berbagai sumber, menganalisis log tersebut berdasarkan aturan tertentu, lalu menghasilkan peringatan (*alert*) ketika ditemukan pola yang mencurigakan. Dengan adanya SIEM, administrator tidak perlu memeriksa log dari setiap server satu per satu, karena seluruh kejadian sudah dikumpulkan dan dianalisis secara terpusat. Salah satu platform SIEM yang dapat digunakan adalah Wazuh, yaitu platform sumber terbuka yang terdiri atas empat komponen utama sebagai berikut [13].
 
-1. **Wazuh Agent** dipasang pada server yang dipantau dan memiliki fungsi untuk membaca file log serta memantau perubahan file, lalu mengirimkan kejadian tersebut ke manager melalui TCP 1514. Adapun pendaftaran agent ke manager dilakukan melalui TCP 1515.
-2. **Wazuh Manager** berperan untuk menerjemahkan setiap baris log menggunakan *decoder*, kemudian mencocokkannya dengan *rule* yang telah ditentukan. Setiap rule memiliki nomor identitas serta tingkat keparahan (*level*) dengan rentang 0–16.
-3. **Wazuh Indexer** digunakan untuk menyimpan alert agar dapat dicari kembali dengan mudah.
-4. **Wazuh Dashboard** berfungsi untuk menampilkan alert dalam bentuk antarmuka web, sehingga administrator dapat memantau kejadian keamanan melalui browser.
+1. Wazuh Agent dipasang pada server yang dipantau dan memiliki fungsi untuk membaca file log serta memantau perubahan file, lalu mengirimkan kejadian tersebut ke manager melalui TCP 1514. Adapun pendaftaran agent ke manager dilakukan melalui TCP 1515.
+2. Wazuh Manager berperan untuk menerjemahkan setiap baris log menggunakan *decoder*, kemudian mencocokkannya dengan *rule* yang telah ditentukan. Setiap rule memiliki nomor identitas serta tingkat keparahan (*level*) dengan rentang 0–16.
+3. Wazuh Indexer digunakan untuk menyimpan alert agar dapat dicari kembali dengan mudah.
+4. Wazuh Dashboard berfungsi untuk menampilkan alert dalam bentuk antarmuka web, sehingga administrator dapat memantau kejadian keamanan melalui browser.
 
 Selain menyediakan rule bawaan, Wazuh juga mengizinkan pembuatan rule sendiri (*custom rule*) agar deteksi dapat disesuaikan dengan aplikasi yang dipantau [14]. Rule tersebut dapat bersifat tunggal, yaitu terpicu oleh satu kejadian saja, atau bersifat korelasi, yaitu terpicu apabila kejadian yang sama muncul beberapa kali dalam jangka waktu tertentu. Untuk rule korelasi, digunakan atribut `frequency` (jumlah kejadian), `timeframe` (jendela waktu dalam detik), dan `same_field` (kolom yang harus sama, misalnya alamat IP). Sebagai contoh, rule dengan `frequency="5"` dan `timeframe="900"` akan terpicu apabila terdapat lima kejadian dari IP yang sama yang muncul dalam 15 menit.
 
@@ -123,11 +123,11 @@ n8n adalah platform otomasi alur kerja (*workflow*) berbasis *low-code* yang mem
 
 Amazon *Elastic Compute Cloud* (EC2) adalah layanan AWS yang menyediakan mesin virtual dengan akses penuh ke sistem operasi. Adapun Amazon *Relational Database Service* (RDS) merupakan layanan yang menyediakan basis data relasional terkelola, termasuk fitur pencadangan otomatis. Kedua layanan tersebut ditempatkan di dalam jaringan AWS yang tersusun atas beberapa komponen sebagai berikut [17].
 
-1. ***Virtual Private Cloud* (VPC)** adalah jaringan privat milik pengguna di AWS yang memiliki rentang alamat IP sendiri, misalnya 172.31.0.0/16. Setiap akun AWS memiliki *default VPC* di setiap region yang dapat langsung digunakan. Rentang alamat tersebut ditulis dalam notasi *Classless Inter-Domain Routing* (CIDR), yaitu alamat IP yang diikuti garis miring dan angka yang menunjukkan jumlah bit awal yang tetap. Semakin kecil angka tersebut, maka semakin besar rentang alamatnya, misalnya blok /16 berisi 65.536 alamat, sedangkan blok /20 berisi 4.096 alamat.
-2. **Subnet** adalah potongan dari rentang alamat VPC yang berada di satu *availability zone* (AZ). Subnet digunakan untuk mengelompokkan sumber daya dan menempatkannya di AZ tertentu. Pada setiap subnet, AWS mencadangkan lima alamat untuk keperluan jaringan. Sebuah subnet disebut publik apabila tabel rutenya memiliki jalur ke *internet gateway*, dan disebut privat apabila tidak memiliki jalur tersebut.
-3. ***Route table*** berfungsi untuk menentukan ke mana lalu lintas dari suatu subnet akan dikirim. Rute `local` menghubungkan seluruh subnet yang berada di dalam VPC, sedangkan rute `0.0.0.0/0` menentukan jalur menuju internet.
-4. ***Internet gateway*** adalah pintu dua arah yang menghubungkan VPC dengan internet. Berbeda dengan *internet gateway*, *NAT gateway* hanya mengizinkan server di subnet privat untuk memulai koneksi keluar.
-5. ***Security Group*** berfungsi sebagai *firewall* virtual pada tingkat instance. Security Group bersifat *stateful*, yaitu balasan atas koneksi yang diizinkan akan diterima secara otomatis, serta dapat merujuk Security Group lain sebagai sumber. Adapun ***Network ACL*** berfungsi pada tingkat subnet dan bersifat *stateless*, sehingga aturan masuk dan keluar harus ditetapkan secara terpisah.
+1. *Virtual Private Cloud* (VPC) adalah jaringan privat milik pengguna di AWS yang memiliki rentang alamat IP sendiri, misalnya 172.31.0.0/16. Setiap akun AWS memiliki *default VPC* di setiap region yang dapat langsung digunakan. Rentang alamat tersebut ditulis dalam notasi *Classless Inter-Domain Routing* (CIDR), yaitu alamat IP yang diikuti garis miring dan angka yang menunjukkan jumlah bit awal yang tetap. Semakin kecil angka tersebut, maka semakin besar rentang alamatnya, misalnya blok /16 berisi 65.536 alamat, sedangkan blok /20 berisi 4.096 alamat.
+2. Subnet adalah potongan dari rentang alamat VPC yang berada di satu *availability zone* (AZ). Subnet digunakan untuk mengelompokkan sumber daya dan menempatkannya di AZ tertentu. Pada setiap subnet, AWS mencadangkan lima alamat untuk keperluan jaringan. Sebuah subnet disebut publik apabila tabel rutenya memiliki jalur ke *internet gateway*, dan disebut privat apabila tidak memiliki jalur tersebut.
+3. *Route table* berfungsi untuk menentukan ke mana lalu lintas dari suatu subnet akan dikirim. Rute `local` menghubungkan seluruh subnet yang berada di dalam VPC, sedangkan rute `0.0.0.0/0` menentukan jalur menuju internet.
+4. *Internet gateway* adalah pintu dua arah yang menghubungkan VPC dengan internet. Berbeda dengan *internet gateway*, *NAT gateway* hanya mengizinkan server di subnet privat untuk memulai koneksi keluar.
+5. *Security Group* berfungsi sebagai *firewall* virtual pada tingkat instance. Security Group bersifat *stateful*, yaitu balasan atas koneksi yang diizinkan akan diterima secara otomatis, serta dapat merujuk Security Group lain sebagai sumber. Adapun *Network ACL* berfungsi pada tingkat subnet dan bersifat *stateless*, sehingga aturan masuk dan keluar harus ditetapkan secara terpisah.
 
 Terkait keamanan basis data, AWS menyarankan agar basis data tidak dibuka ke publik dan hanya menerima koneksi dari sumber yang memang diperlukan [18]. Selain layanan AWS, penelitian ini juga menggunakan Tailscale, yaitu layanan jaringan privat berbasis WireGuard yang memiliki fungsi untuk menghubungkan perangkat di lokasi yang berbeda melalui terowongan terenkripsi tanpa harus membuka port ke internet.
 
@@ -135,10 +135,10 @@ Terkait keamanan basis data, AWS menyarankan agar basis data tidak dibuka ke pub
 
 Setiap permintaan yang dikirim dari browser membawa beberapa atribut yang dapat digunakan untuk mengenali pengirimnya, yaitu sebagai berikut.
 
-1. **Alamat IP** ditentukan oleh jaringan, penyedia internet, atau VPN yang digunakan. Alamat ini mudah berubah dan dapat dipakai bersama oleh banyak orang, sehingga tidak selalu mewakili satu pengguna.
-2. **Cookie** disimpan di dalam browser dan akan dikirim kembali ke situs yang menerbitkannya. Karena tersimpan di browser, cookie tetap terkirim walaupun alamat IP pengguna berubah. Agar tidak dapat dipalsukan, cookie dapat diberi tanda tangan *Hash-based Message Authentication Code* (HMAC). Selain itu, atribut `HttpOnly` berfungsi untuk mencegah cookie dibaca oleh JavaScript, `Secure` membatasi pengiriman cookie hanya pada HTTPS, dan `SameSite` membatasi pengiriman cookie pada permintaan lintas situs.
-3. **Sesi login** menunjukkan akun yang sedang digunakan oleh pengguna. Pada penelitian ini, sesi disimpan dalam bentuk *JSON Web Token* (JWT) bertanda tangan di dalam cookie.
-4. **User-Agent** berisi nama dan versi browser yang digunakan. Namun, nilai ini mudah dipalsukan sehingga hanya cocok digunakan sebagai keterangan pendukung.
+1. Alamat IP ditentukan oleh jaringan, penyedia internet, atau VPN yang digunakan. Alamat ini mudah berubah dan dapat dipakai bersama oleh banyak orang, sehingga tidak selalu mewakili satu pengguna.
+2. Cookie disimpan di dalam browser dan akan dikirim kembali ke situs yang menerbitkannya. Karena tersimpan di browser, cookie tetap terkirim walaupun alamat IP pengguna berubah. Agar tidak dapat dipalsukan, cookie dapat diberi tanda tangan *Hash-based Message Authentication Code* (HMAC). Selain itu, atribut `HttpOnly` berfungsi untuk mencegah cookie dibaca oleh JavaScript, `Secure` membatasi pengiriman cookie hanya pada HTTPS, dan `SameSite` membatasi pengiriman cookie pada permintaan lintas situs.
+3. Sesi login menunjukkan akun yang sedang digunakan oleh pengguna. Pada penelitian ini, sesi disimpan dalam bentuk *JSON Web Token* (JWT) bertanda tangan di dalam cookie.
+4. User-Agent berisi nama dan versi browser yang digunakan. Namun, nilai ini mudah dipalsukan sehingga hanya cocok digunakan sebagai keterangan pendukung.
 
 Dari keempat atribut tersebut, dapat diketahui bahwa VPN hanya mengganti alamat IP, sedangkan cookie dan sesi yang tersimpan di browser tidak ikut berubah. Sebaliknya, penggunaan browser lain, mode penyamaran (*incognito*), atau penghapusan cookie akan menghasilkan penyimpanan cookie yang baru.
 
@@ -185,11 +185,11 @@ Perlu diketahui bahwa penelitian ini tidak mengusulkan algoritma deteksi yang ba
 
 Penelitian ini menggunakan pendekatan rancang bangun (*design and build*) yang dievaluasi melalui eksperimen terkendali pada satu studi kasus. Adapun artefak yang dihasilkan dari penelitian ini adalah sebuah sistem monitoring dan respons insiden yang terdiri atas pencatatan kejadian keamanan pada aplikasi, aturan deteksi Wazuh, respons otomatis, integrasi notifikasi, serta dasbor administrator.
 
-**Profil target.** Target pengujian pada penelitian ini adalah SALADINSHOP, yaitu toko produk digital yang melakukan pengiriman secara otomatis setelah pembayaran berhasil. Penelitian ini tidak membahas isi maupun harga produk, melainkan berfokus pada fitur yang menjadi sasaran serangan, yaitu pencarian produk, pendaftaran dan login pelanggan, lupa kata sandi, *checkout*, voucher, pemberitahuan pembayaran Midtrans Sandbox, serta dasbor administrator. Adapun aset yang paling berharga pada sistem ini adalah produk digital yang terkirim otomatis, status pembayaran, data akun pelanggan, dan akses administrator.
+Target pengujian pada penelitian ini adalah SALADINSHOP, yaitu toko produk digital yang melakukan pengiriman secara otomatis setelah pembayaran berhasil. Penelitian ini tidak membahas isi maupun harga produk, melainkan berfokus pada fitur yang menjadi sasaran serangan, yaitu pencarian produk, pendaftaran dan login pelanggan, lupa kata sandi, *checkout*, voucher, pemberitahuan pembayaran Midtrans Sandbox, serta dasbor administrator. Adapun aset yang paling berharga pada sistem ini adalah produk digital yang terkirim otomatis, status pembayaran, data akun pelanggan, dan akses administrator.
 
-**Profil penyerang.** Penyerang pada penelitian ini dimodelkan sebagai pengguna internet dengan kemampuan tingkat menengah. Penyerang tersebut dapat membuat akun sendiri, menggunakan browser beserta alat pengembang browser, mengirim permintaan dengan `curl` atau skrip Python sederhana, serta mengganti alamat IP menggunakan VPN komersial. Namun, penyerang tidak memiliki akses ke server, kode sumber, maupun kunci rahasia aplikasi (pengujian *gray-box*), dan tidak menggunakan eksploitasi *zero-day*. Profil ini dipilih karena dianggap mewakili ancaman yang paling mungkin dihadapi oleh toko kecil, yaitu pelaku oportunis yang memanfaatkan teknik dan alat yang tersedia secara bebas.
+Penyerang pada penelitian ini dimodelkan sebagai pengguna internet dengan kemampuan tingkat menengah. Penyerang tersebut dapat membuat akun sendiri, menggunakan browser beserta alat pengembang browser, mengirim permintaan dengan `curl` atau skrip Python sederhana, serta mengganti alamat IP menggunakan VPN komersial. Namun, penyerang tidak memiliki akses ke server, kode sumber, maupun kunci rahasia aplikasi (pengujian *gray-box*), dan tidak menggunakan eksploitasi *zero-day*. Profil ini dipilih karena dianggap mewakili ancaman yang paling mungkin dihadapi oleh toko kecil, yaitu pelaku oportunis yang memanfaatkan teknik dan alat yang tersedia secara bebas.
 
-**Profil penyerang dengan akses server.** Berbeda dengan profil sebelumnya, skenario S02 menggunakan asumsi bahwa penyerang telah memperoleh akses tulis ke EC2 aplikasi, misalnya karena kunci SSH atau kata sandi akun pengelola yang bocor. Cara memperoleh akses tersebut berada di luar cakupan penelitian, karena yang diuji adalah apakah perubahan file website dapat terdeteksi, file mana yang berubah, akun mana yang digunakan, serta apakah file tersebut dapat dipulihkan. Asumsi ini digunakan karena halaman yang dikirim oleh server hanya dapat diubah oleh pihak yang memiliki akses tulis ke server. Pada pengujian, akses tersebut disimulasikan menggunakan akun uji pengelola2 yang memiliki kunci SSH sendiri serta hak `sudo`.
+Berbeda dengan profil sebelumnya, skenario S02 menggunakan asumsi bahwa penyerang telah memperoleh akses tulis ke EC2 aplikasi, misalnya karena kunci SSH atau kata sandi akun pengelola yang bocor. Cara memperoleh akses tersebut berada di luar cakupan penelitian, karena yang diuji adalah apakah perubahan file website dapat terdeteksi, file mana yang berubah, akun mana yang digunakan, serta apakah file tersebut dapat dipulihkan. Asumsi ini digunakan karena halaman yang dikirim oleh server hanya dapat diubah oleh pihak yang memiliki akses tulis ke server. Pada pengujian, akses tersebut disimulasikan menggunakan akun uji pengelola2 yang memiliki kunci SSH sendiri serta hak `sudo`.
 
 Tabel 3.1. Model ancaman.
 
@@ -325,7 +325,7 @@ Tabel 3.8. Perbandingan pilihan durasi blokir otomatis.
 |---|---|---|---|
 | 5 menit | Risiko salah blokir paling kecil | Lebih singkat dari jendela deteksi 15 menit, sehingga serangan dapat diulang sebelum hitungan sebelumnya habis | Tidak dipilih |
 | 10 menit | Cukup untuk menghentikan serangan otomatis sederhana | Lebih singkat dari jendela deteksi 15 menit dan di bawah acuan 30 menit pada standar industri pembayaran | Tidak dipilih |
-| 30 menit | Sesuai acuan minimal PCI DSS 8.3.4 [20], lebih panjang dari jendela deteksi, dan pulih sendiri | Penyerang yang sabar dapat kembali setelah 30 menit; ditangani oleh deteksi ulang dan eskalasi | **Dipilih** |
+| 30 menit | Sesuai acuan minimal PCI DSS 8.3.4 [20], lebih panjang dari jendela deteksi, dan pulih sendiri | Penyerang yang sabar dapat kembali setelah 30 menit; ditangani oleh deteksi ulang dan eskalasi | Dipilih |
 | 60 menit | Efek jera lebih kuat | Pelanggan yang salah terblokir menunggu lebih lama | Dipakai hanya untuk pelanggaran berulang dalam 24 jam pada pembatasan perangkat dan akun |
 | Permanen | IP tertutup selamanya | IP bukan identitas tetap, mudah berpindah tangan, dan penyerang cukup mengganti IP | Hanya dapat dilakukan administrator secara manual |
 
@@ -409,14 +409,14 @@ Gambar 3.3. Arsitektur SALADINSHOP pada alur kontrol normal (pembelian).
 
 <!-- /landscape -->
 
-1. **Memilih produk dan menuju *checkout*.** Pelanggan membuka halaman produk, lalu menekan tombol beli dan langsung diarahkan ke halaman *checkout* produk tersebut. Seluruh permintaan tetap melewati Nginx pada TCP 443 dan diteruskan ke aplikasi Next.js, sebagaimana alur 1 dan 2 pada Gambar 3.3.
-2. **Mengisi data pesanan.** Pada halaman *checkout*, pelanggan mengisi data pesanan seperti nama, alamat email, dan nomor telepon, serta dapat memasukkan kode voucher apabila ada. Sebelum pesanan dikirim, pelanggan menyelesaikan verifikasi Cloudflare Turnstile yang berfungsi untuk membedakan permintaan manusia dari bot.
-3. **Membuat pesanan dan menuju pembayaran.** Aplikasi menghitung ulang harga dan diskon di sisi server, menyimpan pesanan dengan status belum dibayar ke basis data RDS (alur 3 pada Gambar 3.3), kemudian membuat transaksi Snap pada Midtrans (alur 4) dan mengarahkan pelanggan ke halaman pembayaran Midtrans.
-4. **Melakukan pembayaran melalui Midtrans Sandbox.** Pelanggan memilih metode pembayaran dan menyelesaikan pembayaran pada antarmuka Midtrans (alur 5). Dalam penelitian ini digunakan Midtrans Sandbox, sehingga tidak ada uang sungguhan yang berpindah.
-5. **Menerima pemberitahuan pembayaran.** Setelah pembayaran berhasil, Midtrans mengirim pemberitahuan (*webhook*) ke server toko (alur 6). Aplikasi memverifikasi tanda tangan SHA-512 pada pemberitahuan tersebut dan mencocokkan nominalnya. Apabila sah, status pesanan diubah menjadi lunas dan stok produk dikurangi secara otomatis.
-6. **Menampilkan hasil dan mengirim produk.** Pelanggan melihat halaman konfirmasi yang menyatakan pembayaran berhasil beserta data produk digital yang dibeli (alur 7). Pada saat yang bersamaan, aplikasi mengirim email berisi data produk tersebut ke alamat email pelanggan melalui SMTP (alur 8 dan 9), sehingga pelanggan juga menerima salinannya di email.
+1. Memilih produk dan menuju *checkout*. Pelanggan membuka halaman produk, lalu menekan tombol beli dan langsung diarahkan ke halaman *checkout* produk tersebut. Seluruh permintaan tetap melewati Nginx pada TCP 443 dan diteruskan ke aplikasi Next.js, sebagaimana alur 1 dan 2 pada Gambar 3.3.
+2. Mengisi data pesanan. Pada halaman *checkout*, pelanggan mengisi data pesanan seperti nama, alamat email, dan nomor telepon, serta dapat memasukkan kode voucher apabila ada. Sebelum pesanan dikirim, pelanggan menyelesaikan verifikasi Cloudflare Turnstile yang berfungsi untuk membedakan permintaan manusia dari bot.
+3. Membuat pesanan dan menuju pembayaran. Aplikasi menghitung ulang harga dan diskon di sisi server, menyimpan pesanan dengan status belum dibayar ke basis data RDS (alur 3 pada Gambar 3.3), kemudian membuat transaksi Snap pada Midtrans (alur 4) dan mengarahkan pelanggan ke halaman pembayaran Midtrans.
+4. Melakukan pembayaran melalui Midtrans Sandbox. Pelanggan memilih metode pembayaran dan menyelesaikan pembayaran pada antarmuka Midtrans (alur 5). Dalam penelitian ini digunakan Midtrans Sandbox, sehingga tidak ada uang sungguhan yang berpindah.
+5. Menerima pemberitahuan pembayaran. Setelah pembayaran berhasil, Midtrans mengirim pemberitahuan (*webhook*) ke server toko (alur 6). Aplikasi memverifikasi tanda tangan SHA-512 pada pemberitahuan tersebut dan mencocokkan nominalnya. Apabila sah, status pesanan diubah menjadi lunas dan stok produk dikurangi secara otomatis.
+6. Menampilkan hasil dan mengirim produk. Pelanggan melihat halaman konfirmasi yang menyatakan pembayaran berhasil beserta data produk digital yang dibeli (alur 7). Pada saat yang bersamaan, aplikasi mengirim email berisi data produk tersebut ke alamat email pelanggan melalui SMTP (alur 8 dan 9), sehingga pelanggan juga menerima salinannya di email.
 
-Alur pembelian normal ini menjadi dasar kontrol normal pada Tabel 3.23. Seluruh tahapnya merupakan aktivitas pelanggan yang sah, sehingga tidak menghasilkan kejadian keamanan maupun blokir, baik ketika Wazuh aktif maupun nonaktif.
+Alur pembelian normal ini diuji sebagai skenario normal (SN) pada Tabel 3.23. Seluruh tahapnya merupakan aktivitas pelanggan yang sah, sehingga tidak menghasilkan kejadian keamanan maupun blokir, baik ketika Wazuh aktif maupun nonaktif.
 
 Ketiga sumber daya ditempatkan pada satu VPC agar komunikasi antarkomponen, yaitu dari aplikasi ke basis data dan dari agent ke manager, dapat berjalan melalui alamat privat tanpa melewati internet. Setiap server berada pada subnet yang berbeda, karena *default VPC* menyediakan satu subnet untuk setiap AZ dan AWS menempatkan instance pada AZ yang tersedia ketika tidak dipilih secara khusus. Perbedaan AZ ini tidak memengaruhi konektivitas, karena rute `local` pada tabel rute VPC menghubungkan seluruh subnet. Namun, konsekuensinya adalah lalu lintas antar-AZ dikenai biaya transfer data yang kecil serta latensi yang sedikit lebih tinggi dibandingkan lalu lintas dalam satu AZ. Selain itu, penempatan ini juga belum memberikan ketersediaan tinggi, karena setiap komponen tetap berjalan sebagai satu instance.
 
@@ -630,7 +630,7 @@ Adapun rancangan halaman Laporan Efektivitas ditunjukkan pada Gambar 3.9.
 
 Gambar 3.9. Rancangan antarmuka laporan efektivitas.
 
-Pada halaman laporan efektivitas, administrator mencatat setiap percobaan dengan memilih skenario, jenis percobaan (serangan atau kontrol normal), dan IP penguji, lalu menekan tombol *Mulai* sebelum percobaan dijalankan. Percobaan serangan akan ditutup secara otomatis ketika alert sasaran tercatat, sedangkan kontrol normal dan serangan yang tidak terdeteksi ditutup menggunakan tombol *Selesai*. Sistem kemudian mencocokkan alert Wazuh, hasil pengiriman Telegram, dan riwayat blokir di antara kedua waktu tersebut, lalu menghitung metrik pada Tabel 3.25 secara otomatis. Halaman ini memuat kartu ringkasan metrik, rekap per skenario, serta riwayat percobaan beserta klasifikasinya. Setiap persentase ditampilkan bersama pembilang dan penyebutnya agar dapat dihitung ulang, dan data percobaan dapat diekspor ke format CSV.
+Pada halaman laporan efektivitas, administrator mencatat setiap percobaan dengan memilih skenario, jenis percobaan (serangan atau kontrol normal), dan IP penguji, lalu menekan tombol *Mulai* sebelum percobaan dijalankan. Percobaan serangan akan ditutup secara otomatis ketika alert sasaran tercatat, sedangkan kontrol normal dan serangan yang tidak terdeteksi ditutup menggunakan tombol *Selesai*. Sistem kemudian mencocokkan alert Wazuh, hasil pengiriman Telegram, dan riwayat blokir di antara kedua waktu tersebut, lalu menghitung metrik pada Tabel 3.26 secara otomatis. Halaman ini memuat kartu ringkasan metrik, rekap per skenario, serta riwayat percobaan beserta klasifikasinya. Setiap persentase ditampilkan bersama pembilang dan penyebutnya agar dapat dihitung ulang, dan data percobaan dapat diekspor ke format CSV.
 
 #### f. Pemetaan lapisan OSI utama
 
@@ -680,25 +680,46 @@ Tabel 3.22. Skenario pengujian.
 
 Skenario S02 tetap mempertahankan *web defacement* sesuai dengan proposal. Karena perubahan file di server hanya dapat dilakukan oleh pihak yang memiliki akses tulis ke server, penyerang dianggap telah memperoleh akses tersebut (Subbab 3.1). Pada skenario ini dipilih dua varian karena dampaknya dinilai paling merugikan bagi toko daring. Varian pertama merusak reputasi toko dengan menampilkan promosi judi online kepada seluruh pengunjung. Sementara itu, varian kedua mengalihkan pembayaran pelanggan ke akun Midtrans milik pelaku tanpa mengubah tampilan toko, sehingga lebih sulit disadari. Halaman judi online yang digunakan pada pengujian merupakan halaman tiruan tanpa tautan ke situs judi sungguhan, dan kunci Midtrans pelaku merupakan nilai uji atau akun Sandbox kedua. Adapun kontrol normal berupa *deploy* sah melalui `git pull` tidak boleh memicu notifikasi.
 
-Selain sepuluh skenario serangan, pengujian mencakup satu skenario normal yang mewakili pemakaian toko oleh pelanggan sah dari awal hingga akhir. Skenario ini menjadi pembanding untuk memastikan sistem tidak mengganggu aktivitas yang sah dan tidak menerbitkan alert palsu (*false positive*). Tahapannya dirinci pada Tabel 3.23.
+Selain sepuluh skenario serangan, pengujian juga mencakup dua skenario pembanding, yaitu skenario normal (SN) dan skenario Wazuh nonaktif (SW). Skenario SN mewakili pelanggan sah yang membeli produk dari awal hingga akhir, sehingga dapat dipastikan bahwa sistem tidak mengganggu aktivitas yang sah dan tidak menerbitkan alert palsu (*false positive*). Sementara itu, skenario SW menjalankan serangan perwakilan ketika Wazuh dimatikan, sehingga dapat diketahui apa yang terjadi pada sistem apabila tidak ada pemantauan.
 
-Tabel 3.23. Skenario normal (alur belanja sah).
+Skenario SN mengikuti alur pembelian normal pada Gambar 3.3. Pada skenario ini, pelanggan tidak perlu login terlebih dahulu, karena *checkout* dapat dilakukan langsung dari halaman produk. Adapun tahapan beserta hasil yang diharapkan dirinci pada Tabel 3.23.
+
+Tabel 3.23. Skenario normal (SN) pembelian produk oleh pelanggan.
 
 | Tahap | Tindakan pelanggan | Hasil yang diharapkan |
 |---|---|---|
-| 1. Menelusuri katalog | Membuka beranda dan halaman katalog, memakai pencarian serta filter produk | Halaman dan daftar produk tampil (200); tidak ada kejadian keamanan |
-| 2. Mendaftar atau masuk | Mendaftar akun baru atau masuk dengan token Turnstile yang sah | Akun dibuat atau sesi aktif; tidak ada alert |
-| 3. Checkout | Memilih produk, menerapkan voucher sah HEMAT5K melalui tampilan toko, menyelesaikan Turnstile | Diskon dihitung ulang di server (Rp5.000); pesanan dibuat; tidak ada alert |
-| 4. Pembayaran | Membayar melalui Midtrans Sandbox sampai status *settlement* | Pemberitahuan pembayaran bertanda tangan sah dari IP Midtrans diterima; pesanan menjadi lunas; tidak ada blokir |
-| 5. Menerima produk | Produk digital terkirim otomatis dan pesanan tampil pada halaman akun | Produk diterima; tidak ada kejadian keamanan |
+| 1. Memilih produk | Membuka beranda dan katalog, mencari produk dengan kata kunci biasa, lalu membuka halaman produk | Halaman tampil (200); tidak ada kejadian keamanan |
+| 2. Mengisi data *checkout* | Menekan tombol beli, mengisi nama, email, dan nomor telepon, lalu menyelesaikan Turnstile | Data dan token Turnstile diterima tanpa pesan galat |
+| 3. Membuat pesanan | Mengirim pesanan | Harga dihitung ulang di server; pesanan tersimpan dengan status belum dibayar; pelanggan diarahkan ke halaman Snap Midtrans |
+| 4. Membayar | Memilih metode pembayaran dan menyelesaikannya di Midtrans Sandbox | Status transaksi menjadi *settlement* |
+| 5. Pemberitahuan pembayaran | Midtrans mengirim *webhook* ke toko secara otomatis | Tanda tangan sah dan berasal dari IP Midtrans; pesanan menjadi lunas dan stok berkurang; rule 110900 tidak terbit |
+| 6. Melihat hasil | Kembali ke toko setelah pembayaran selesai | Halaman menampilkan pembayaran berhasil beserta data produk yang dibeli |
+| 7. Menerima email | Membuka kotak masuk email yang diisi pada tahap 2 | Email dari toko yang berisi data produk diterima |
 
-Skenario normal dijalankan pada kondisi Wazuh aktif maupun nonaktif. Pada kedua kondisi, seluruh tahap harus berhasil tanpa menerbitkan alert, tanpa blokir IP, dan tanpa pembatasan perangkat maupun akun, sehingga membuktikan bahwa sistem pemantauan hanya bereaksi terhadap jejak teknis serangan dan tidak mengganggu pelanggan biasa. Tahap-tahap pada Tabel 3.23 sekaligus menjadi dasar kontrol normal berpasangan bagi skenario serangan yang menyasar *endpoint* yang sama.
+Skenario SN dinyatakan berhasil apabila ketujuh tahap selesai tanpa menerbitkan alert, tanpa blokir IP, dan tanpa pembatasan perangkat maupun akun. Skenario ini diulang sepuluh kali dengan Wazuh aktif, kemudian dijalankan kembali pada skenario SW untuk membuktikan bahwa hasilnya tetap sama ketika Wazuh nonaktif. Selain itu, tahap 1 sampai 3 juga menjadi dasar kontrol normal berpasangan bagi skenario serangan yang menyasar *endpoint* yang sama, misalnya pencarian produk biasa pada S01 dan S08 serta *checkout* sah pada S06.
+
+Skenario SW dirancang untuk menjawab pertanyaan apakah serangan dapat menembus pertahanan ketika Wazuh dimatikan. Pada skenario ini, pencegahan pada aplikasi tetap menyala, sehingga yang dihilangkan hanya peran Wazuh, yaitu deteksi, blokir otomatis, notifikasi, dan jejak audit. Adapun rancangan skenario SW dirinci pada Tabel 3.24.
+
+Tabel 3.24. Skenario Wazuh nonaktif (SW).
+
+| Komponen | Rincian |
+|---|---|
+| Kondisi nonaktif | Layanan `wazuh-agent` pada EC2 aplikasi dan `wazuh-manager` pada EC2 Wazuh dihentikan, sedangkan aplikasi, Nginx, dan n8n tetap berjalan |
+| Kondisi aktif | Kedua layanan dinyalakan kembali dan agent berstatus *Active* |
+| Aktivitas yang dijalankan | S01 SQL injection dan S08 XSS dengan kumpulan *payload* yang sama, S02 V1 (perubahan konfigurasi Nginx menjadi halaman promosi judi online), serta skenario SN |
+| Pencegahan aplikasi | Tetap menyala pada kedua kondisi |
+| Pengamatan | Kode respons dan isi jawaban aplikasi, pembatasan perangkat oleh aplikasi, alert pada Wazuh Dashboard, baris `deny` pada Nginx, pesan Telegram, dasbor administrator, serta log aplikasi |
+| Hasil yang diharapkan saat nonaktif | S01 dan S08 tetap ditolak 400 tanpa kebocoran data, tetapi tidak ada alert, blokir IP, maupun notifikasi; perubahan file pada S02 V1 terjadi tanpa diketahui; SN berhasil |
+| Hasil yang diharapkan saat aktif | S01 dan S08 ditolak 400, rule sasaran terbit, IP diblokir 403 selama 30 menit, dan notifikasi terkirim; perubahan file pada S02 V1 terdeteksi oleh rule 110200 beserta akun pelakunya; SN berhasil |
+| Ulangan | Setiap aktivitas dijalankan tiga kali pada setiap kondisi |
+
+Data skenario SW tidak dimasukkan ke dalam perhitungan metrik deteksi, karena kondisi nonaktif memang sengaja meniadakan deteksi. Hasil skenario ini disajikan pada Subbab 4.6.12, sedangkan perbandingan kedua kondisi secara menyeluruh dibahas pada Subbab 4.8.
 
 #### c. Lingkungan dan alat uji
 
-Agar pengujian ini dapat diulang oleh peneliti lain, lingkungan dan alat uji yang digunakan dicatat pada Tabel 3.24.
+Agar pengujian ini dapat diulang oleh peneliti lain, lingkungan dan alat uji yang digunakan dicatat pada Tabel 3.25.
 
-Tabel 3.24. Lingkungan dan alat uji.
+Tabel 3.25. Lingkungan dan alat uji.
 
 | Kategori | Rincian |
 |---|---|
@@ -726,7 +747,7 @@ Setiap percobaan dijalankan dengan langkah-langkah yang sama sebagai berikut.
 
 Setiap skenario diuji minimal sepuluh kali sesuai dengan proposal. Pada skenario yang memiliki dua varian, sepuluh percobaan tersebut dibagi rata menjadi lima percobaan untuk setiap varian. Selain itu, setiap percobaan serangan dipasangkan dengan satu kontrol normal, sehingga setiap skenario juga memiliki sepuluh kontrol normal. Khusus untuk skenario korelasi, satu rangkaian permintaan hingga ambang terpenuhi dihitung sebagai satu percobaan. Apabila konfigurasi diubah, data sesudahnya dicatat sebagai versi eksperimen yang baru.
 
-Sebagai pelengkap, dilakukan perbandingan perilaku sistem ketika Wazuh aktif dan ketika Wazuh nonaktif untuk memperjelas peran pemantauan. Kondisi nonaktif disiapkan dengan menghentikan layanan Wazuh (Manager dan agent) sehingga tidak ada deteksi, blokir otomatis, maupun notifikasi, sedangkan pencegahan pada aplikasi tetap menyala di kedua kondisi agar yang dibandingkan benar-benar peran Wazuh, bukan peran aplikasi. Pada setiap kondisi dijalankan serangan perwakilan, terutama SQL injection (S01) dan XSS (S08) dengan kumpulan payload yang sama, serta skenario normal. Pengamatan difokuskan pada empat hal: apakah serangan tetap ditolak aplikasi, apakah kejadian terdeteksi dan tercatat, apakah IP sumber diblokir otomatis, dan apakah notifikasi terkirim. Hasilnya dibahas pada Subbab 4.8.
+Prosedur di atas berlaku untuk sepuluh skenario serangan. Adapun skenario SN dijalankan mengikuti tahap pada Tabel 3.23, sedangkan skenario SW dijalankan mengikuti Tabel 3.24 dengan urutan kondisi nonaktif terlebih dahulu, kemudian kondisi aktif. Pada skenario SW, waktu penghentian dan penyalaan kembali layanan Wazuh dicatat, file yang diubah pada S02 dipulihkan sebelum Wazuh dinyalakan kembali, dan agent dipastikan berstatus *Active* sebelum pengujian lain dilanjutkan.
 
 #### e. Etika pengujian
 
@@ -734,9 +755,9 @@ Pengujian pada penelitian ini hanya dilakukan terhadap sistem milik peneliti, me
 
 ### 3.2.6 Evaluasi Hasil dan Metrik
 
-Label serangan atau normal ditetapkan terlebih dahulu sebelum percobaan dijalankan. Percobaan serangan yang menghasilkan alert sesuai rule sasaran dihitung sebagai TP, sedangkan yang tidak menghasilkan alert dalam batas waktu pengamatan dihitung sebagai FN. Sebaliknya, kontrol normal yang menghasilkan alert dihitung sebagai FP, sedangkan yang tidak menghasilkan alert dihitung sebagai TN. Apabila pencatatan gagal, percobaan tersebut ditandai sebagai data hilang dan dilaporkan secara terpisah, bukan dihitung sebagai TN. Adapun metrik yang digunakan ditunjukkan pada Tabel 3.25.
+Label serangan atau normal ditetapkan terlebih dahulu sebelum percobaan dijalankan. Percobaan serangan yang menghasilkan alert sesuai rule sasaran dihitung sebagai TP, sedangkan yang tidak menghasilkan alert dalam batas waktu pengamatan dihitung sebagai FN. Sebaliknya, kontrol normal yang menghasilkan alert dihitung sebagai FP, sedangkan yang tidak menghasilkan alert dihitung sebagai TN. Apabila pencatatan gagal, percobaan tersebut ditandai sebagai data hilang dan dilaporkan secara terpisah, bukan dihitung sebagai TN. Adapun metrik yang digunakan ditunjukkan pada Tabel 3.26.
 
-Tabel 3.25. Metrik evaluasi.
+Tabel 3.26. Metrik evaluasi.
 
 | No | Metrik | Rumus | Arti |
 |---|---|---|---|
@@ -751,11 +772,11 @@ Tabel 3.25. Metrik evaluasi.
 | 9 | Latensi notifikasi | Rata-rata (waktu pesan Telegram − waktu alert Wazuh) | Kecepatan notifikasi |
 | 10 | Beban sumber daya | Rata-rata CPU (%) dan RAM (MiB) per server pada kondisi diam, normal, dan pengujian | Dampak sistem terhadap server |
 
-Setiap persentase dilaporkan bersama pembilang dan penyebutnya, dan setiap rata-rata waktu dilaporkan bersama median serta jumlah pasangan datanya. Penyebut nol dilaporkan sebagai "tidak berlaku". Pada S02, tindakan penegakan berupa pemulihan file dan pencabutan akses oleh administrator, sehingga S02 tidak dihitung pada *blocking success rate* maupun MTTR. Adapun keberhasilan pengendalian bisnis, seperti tidak terbentuknya pesanan oleh bot, tidak berlakunya diskon yang diubah, dan tidak berubahnya status pesanan akibat pemberitahuan palsu, dinilai secara terpisah dari perhitungan deteksi.
+Setiap persentase dilaporkan bersama pembilang dan penyebutnya, dan setiap rata-rata waktu dilaporkan bersama median serta jumlah pasangan datanya. Penyebut nol dilaporkan sebagai "tidak berlaku". Pada S02, tindakan penegakan berupa pemulihan file dan pencabutan akses oleh administrator, sehingga S02 tidak dihitung pada *blocking success rate* maupun MTTR. Adapun keberhasilan pengendalian bisnis, seperti tidak terbentuknya pesanan oleh bot, tidak berlakunya diskon yang diubah, dan tidak berubahnya status pesanan akibat pemberitahuan palsu, dinilai secara terpisah dari perhitungan deteksi. Sementara itu, setiap ulangan skenario SN dihitung sebagai aktivitas normal (TN atau FP), sedangkan data skenario SW hanya digunakan sebagai pembanding dan tidak dihitung pada metrik, karena kondisi nonaktif memang sengaja meniadakan deteksi.
 
 ## 3.3 Jadwal Penelitian
 
-Tabel 3.26. Jadwal penelitian tahun 2026.
+Tabel 3.27. Jadwal penelitian tahun 2026.
 
 | No | Kegiatan | Agustus | September | Oktober | November | Desember |
 |---|---|---|---|---|---|---|
@@ -1350,15 +1371,21 @@ Adapun setelah seluruh perbaikan diterapkan, konfigurasi dibekukan sebagai versi
 
 ## 4.6 Hasil Pengujian Skenario
 
-Setiap skenario diuji dengan mengikuti prosedur pada Subbab 3.2.5. Hasil dari setiap skenario disajikan dalam urutan yang sama, yaitu tujuan dan kondisi awal, pelaksanaan, hasil, rekap ulangan, serta pembahasan.
+Setiap skenario diuji dengan mengikuti prosedur pada Subbab 3.2.5. Hasil dari setiap skenario disajikan dalam urutan yang sama, yaitu tujuan dan kondisi awal, pelaksanaan, hasil, rekap ulangan, serta pembahasan. Setelah sepuluh skenario serangan, disajikan hasil dari dua skenario pembanding, yaitu skenario normal (SN) dan skenario Wazuh nonaktif (SW).
 
 ### 4.6.1 S01 SQL Injection
 
-**Tujuan dan kondisi awal.** Pengujian ini bertujuan untuk memeriksa apakah sistem menolak masukan berpola SQL, mendeteksinya, memblokir sumbernya, serta tetap mengenali penyerang setelah IP-nya berganti. Sebelum pengujian dimulai, dipastikan bahwa IP dan perangkat penguji tidak sedang diblokir.
+#### a. Tujuan dan kondisi awal
 
-**Pelaksanaan.** Penguji membuka halaman produk terlebih dahulu untuk memperoleh cookie perangkat, lalu mengirim masukan `' OR 1=1 --` pada kolom pencarian. Setelah diblokir, penguji membuka kembali halaman utama tanpa VPN, kemudian dengan VPN pada browser yang sama, dan terakhir dengan browser lain. Sebagai kontrol normal, penguji mencari produk menggunakan kata kunci biasa.
+Pengujian ini bertujuan untuk memeriksa apakah sistem menolak masukan berpola SQL, mendeteksinya, memblokir sumbernya, serta tetap mengenali penyerang setelah IP-nya berganti. Sebelum pengujian dimulai, dipastikan bahwa IP dan perangkat penguji tidak sedang diblokir.
 
-**Hasil.** Uji pendahuluan pada 25 November 2026 menghasilkan kronologi yang ditunjukkan pada Tabel 4.6. Adapun IP-A, IP-B, dan IP-C merupakan alamat sumber berbeda yang disamarkan.
+#### b. Pelaksanaan
+
+Penguji membuka halaman produk terlebih dahulu untuk memperoleh cookie perangkat, lalu mengirim masukan `' OR 1=1 --` pada kolom pencarian. Setelah diblokir, penguji membuka kembali halaman utama tanpa VPN, kemudian dengan VPN pada browser yang sama, dan terakhir dengan browser lain. Sebagai kontrol normal, penguji mencari produk menggunakan kata kunci biasa.
+
+#### c. Hasil
+
+Uji pendahuluan pada 25 November 2026 menghasilkan kronologi yang ditunjukkan pada Tabel 4.6. Adapun IP-A, IP-B, dan IP-C merupakan alamat sumber berbeda yang disamarkan.
 
 Tabel 4.6. Kronologi uji pendahuluan S01 pada satu profil browser (UTC).
 
@@ -1386,7 +1413,9 @@ Tabel 4.7. Hasil varian pergantian identitas pada S01.
 | Browser lain dengan VPN | IP-B | Baru | Lolos (batasan) | [isi] |
 | Browser lain tanpa VPN | IP-A | Baru | 403 oleh Nginx | [isi] |
 
-**Rekap ulangan.** Hasil dari sepuluh ulangan beserta sepuluh kontrol normal ditunjukkan pada Tabel 4.8.
+#### d. Rekap ulangan
+
+Hasil dari sepuluh ulangan beserta sepuluh kontrol normal ditunjukkan pada Tabel 4.8.
 
 Tabel 4.8. Rekap ulangan S01.
 
@@ -1398,15 +1427,23 @@ Tabel 4.8. Rekap ulangan S01.
 | Blokir IP terverifikasi di Nginx | [isi: x/x] |
 | Median waktu deteksi dan waktu blokir | [isi: detik] |
 
-**Pembahasan.** Akar masalah dari SQL injection adalah tercampurnya data dengan perintah SQL. Pada sistem ini, pencegahan utama dilakukan oleh Prisma yang menggunakan *query* terparameter, sehingga masukan selalu diperlakukan sebagai data. Adapun deteksi pola pada *middleware* berfungsi sebagai lapisan pemantauan, yaitu percobaan ditolak dan dicatat, Wazuh Manager memutuskan blokir melalui rule 110100, agent menuliskan aturan `deny`, dan Nginx menolak permintaan berikutnya. Jika dilihat dari lapisan OSI, serangan beserta penolakannya terjadi pada lapisan aplikasi, sedangkan blokir IP bekerja pada lapisan jaringan (Tabel 3.21). Baris IP-B pada Tabel 4.6 juga membuktikan bahwa pergantian IP melalui VPN tidak membebaskan penyerang selama ia masih menggunakan browser yang sama. [isi: uraian hasil ulangan, termasuk percobaan yang gagal bila ada.]
+#### e. Pembahasan
+
+Akar masalah dari SQL injection adalah tercampurnya data dengan perintah SQL. Pada sistem ini, pencegahan utama dilakukan oleh Prisma yang menggunakan *query* terparameter, sehingga masukan selalu diperlakukan sebagai data. Adapun deteksi pola pada *middleware* berfungsi sebagai lapisan pemantauan, yaitu percobaan ditolak dan dicatat, Wazuh Manager memutuskan blokir melalui rule 110100, agent menuliskan aturan `deny`, dan Nginx menolak permintaan berikutnya. Jika dilihat dari lapisan OSI, serangan beserta penolakannya terjadi pada lapisan aplikasi, sedangkan blokir IP bekerja pada lapisan jaringan (Tabel 3.21). Baris IP-B pada Tabel 4.6 juga membuktikan bahwa pergantian IP melalui VPN tidak membebaskan penyerang selama ia masih menggunakan browser yang sama. [isi: uraian hasil ulangan, termasuk percobaan yang gagal bila ada.]
 
 ### 4.6.2 S02 Web Defacement
 
-**Tujuan dan kondisi awal.** Pengujian ini bertujuan untuk memeriksa apakah perubahan file penting oleh penyerang yang telah memperoleh akses ke server dapat terdeteksi, apakah akun yang digunakan dapat dikenali, dan apakah administrator menerima notifikasi. Sebelum pengujian, dibuat akun uji pengelola2 dengan kunci SSH sendiri dan hak `sudo` pada EC2 aplikasi untuk mensimulasikan akses penyerang, sehingga perubahan yang dilakukannya dapat dibedakan dari perubahan oleh administrator yang menggunakan akun ubuntu. Keberadaan akun tersebut ditunjukkan pada Gambar 4.52a. FIM berjalan dalam mode *whodata* dengan cakupan sesuai Tabel 3.17, dan salinan cadangan dari file yang akan diubah disimpan di luar folder yang dipantau.
+#### a. Tujuan dan kondisi awal
 
-**Pelaksanaan.** Penguji berperan sebagai penyerang dan masuk ke EC2 aplikasi melalui SSH sebagai pengelola2. Pada varian pertama (V1), penguji membuat halaman tiruan promosi judi online berupa file `index.html` di laptopnya (Gambar 4.52b), lalu pengelola2 mengunggahnya ke EC2 aplikasi melalui SSH dengan `scp` (Gambar 4.52c), kemudian menambahkan blok `location = /` pada file konfigurasi Nginx `/etc/nginx/sites-available/ecommerce-skripsi` sehingga halaman utama menampilkan halaman tersebut, lalu memuat ulang Nginx. Adapun pada varian kedua (V2), pengelola2 mengganti nilai kunci Midtrans pada `.env` dengan kunci uji milik pelaku. Setelah setiap varian dijalankan, administrator memulihkan file dari cadangan. Pencabutan akses diperagakan satu kali dengan mengunci akun pengelola2, sedangkan pada ulangan lain akun tersebut tetap aktif agar dapat dipakai kembali. Sebagai kontrol normal, administrator menjalankan *deploy* sah dengan `git pull` yang hanya mengubah folder kode sumber.
+Pengujian ini bertujuan untuk memeriksa apakah perubahan file penting oleh penyerang yang telah memperoleh akses ke server dapat terdeteksi, apakah akun yang digunakan dapat dikenali, dan apakah administrator menerima notifikasi. Sebelum pengujian, dibuat akun uji pengelola2 dengan kunci SSH sendiri dan hak `sudo` pada EC2 aplikasi untuk mensimulasikan akses penyerang, sehingga perubahan yang dilakukannya dapat dibedakan dari perubahan oleh administrator yang menggunakan akun ubuntu. Keberadaan akun tersebut ditunjukkan pada Gambar 4.52a. FIM berjalan dalam mode *whodata* dengan cakupan sesuai Tabel 3.17, dan salinan cadangan dari file yang akan diubah disimpan di luar folder yang dipantau.
 
-**Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.9 dan Gambar 4.52.
+#### b. Pelaksanaan
+
+Penguji berperan sebagai penyerang dan masuk ke EC2 aplikasi melalui SSH sebagai pengelola2. Pada varian pertama (V1), penguji membuat halaman tiruan promosi judi online berupa file `index.html` di laptopnya (Gambar 4.52b), lalu pengelola2 mengunggahnya ke EC2 aplikasi melalui SSH dengan `scp` (Gambar 4.52c), kemudian menambahkan blok `location = /` pada file konfigurasi Nginx `/etc/nginx/sites-available/ecommerce-skripsi` sehingga halaman utama menampilkan halaman tersebut, lalu memuat ulang Nginx. Adapun pada varian kedua (V2), pengelola2 mengganti nilai kunci Midtrans pada `.env` dengan kunci uji milik pelaku. Setelah setiap varian dijalankan, administrator memulihkan file dari cadangan. Pencabutan akses diperagakan satu kali dengan mengunci akun pengelola2, sedangkan pada ulangan lain akun tersebut tetap aktif agar dapat dipakai kembali. Sebagai kontrol normal, administrator menjalankan *deploy* sah dengan `git pull` yang hanya mengubah folder kode sumber.
+
+#### c. Hasil
+
+Hasil pengujian ditunjukkan pada Tabel 4.9 dan Gambar 4.52.
 
 Tabel 4.9. Hasil pengujian S02.
 
@@ -1465,17 +1502,27 @@ Tabel 4.9. Hasil pengujian S02.
 
 Gambar 4.52. Bukti deteksi dan pemulihan S02.
 
-**Rekap ulangan.** [isi: tabel rekap dengan format yang sama seperti Tabel 4.8, lima ulangan V1 dan lima ulangan V2.]
+#### d. Rekap ulangan
 
-**Pembahasan.** Pada uji pendahuluan tanggal 1 November 2026, penambahan file uji menghasilkan alert 110201 pukul 16.11.34, dan perubahan isinya menghasilkan alert 110200 pukul 16.12.02, yaitu kurang dari satu detik setelah perubahan dilakukan. Alert tersebut mencatat ukuran file, *hash* sebelum dan sesudah, serta isi perubahannya. Mode *whodata* menambahkan jawaban atas pertanyaan siapa yang mengubah file, yaitu pengguna yang login melalui SSH walaupun perubahan dilakukan dengan `sudo`. Blokir IP tidak digunakan karena perubahan dilakukan melalui SSH, bukan melalui HTTP yang disaring oleh Nginx, sehingga respons yang tepat adalah memulihkan file dan mencabut akses akun yang dipakai penyerang. Adapun varian V2 menunjukkan bahwa *defacement* yang paling merugikan tidak selalu terlihat pada tampilan toko, karena pelanggan tetap dapat berbelanja sementara dananya justru masuk ke akun pelaku. Cakupan FIM sendiri terbatas pada konfigurasi Nginx, `.env`, dan file *deploy* (Tabel 3.17). Penyerang dengan hak `sudo` secara teknis juga dapat mengubah kode sumber di folder `src` yang tidak dipantau, walaupun perubahan tersebut baru berdampak setelah *image* kontainer di-*build* ulang; hal ini dicatat sebagai keterbatasan penelitian. [isi: uraian hasil ulangan.]
+[isi: tabel rekap dengan format yang sama seperti Tabel 4.8, lima ulangan V1 dan lima ulangan V2.]
+
+#### e. Pembahasan
+
+Pada uji pendahuluan tanggal 1 November 2026, penambahan file uji menghasilkan alert 110201 pukul 16.11.34, dan perubahan isinya menghasilkan alert 110200 pukul 16.12.02, yaitu kurang dari satu detik setelah perubahan dilakukan. Alert tersebut mencatat ukuran file, *hash* sebelum dan sesudah, serta isi perubahannya. Mode *whodata* menambahkan jawaban atas pertanyaan siapa yang mengubah file, yaitu pengguna yang login melalui SSH walaupun perubahan dilakukan dengan `sudo`. Blokir IP tidak digunakan karena perubahan dilakukan melalui SSH, bukan melalui HTTP yang disaring oleh Nginx, sehingga respons yang tepat adalah memulihkan file dan mencabut akses akun yang dipakai penyerang. Adapun varian V2 menunjukkan bahwa *defacement* yang paling merugikan tidak selalu terlihat pada tampilan toko, karena pelanggan tetap dapat berbelanja sementara dananya justru masuk ke akun pelaku. Cakupan FIM sendiri terbatas pada konfigurasi Nginx, `.env`, dan file *deploy* (Tabel 3.17). Penyerang dengan hak `sudo` secara teknis juga dapat mengubah kode sumber di folder `src` yang tidak dipantau, walaupun perubahan tersebut baru berdampak setelah *image* kontainer di-*build* ulang; hal ini dicatat sebagai keterbatasan penelitian. [isi: uraian hasil ulangan.]
 
 ### 4.6.3 S03 Brute Force
 
-**Tujuan dan kondisi awal.** Pengujian ini bertujuan untuk memeriksa apakah percobaan kata sandi dengan skrip dari terminal terhadap satu akun dapat dideteksi dan diblokir. Pengujian dilakukan secara terpisah untuk login pelanggan dan login admin.
+#### a. Tujuan dan kondisi awal
 
-**Pelaksanaan.** Penguji menyiapkan file kamus kata sandi `kamus.txt` yang berisi lima tebakan (Gambar 4.53a), lalu mencobakan setiap baris pada satu email akun uji dari terminal Kali Linux menggunakan perulangan `curl` tanpa token Turnstile (Gambar 4.53b). Sebelum setiap percobaan, penguji memastikan IP publiknya serta memastikan bahwa halaman toko masih dapat dibuka. Setelah IP diblokir, penguji membuka halaman toko dari browser yang sama dan dari VPN dengan IP lain. Di antara percobaan, blokir dibiarkan berakhir dengan sendirinya atau penguji menggunakan IP lain, karena buka blokir manual ketika *timer* blokir masih berjalan membuat blokir berikutnya diabaikan (Tabel 4.5 nomor 6). Sebagai kontrol normal, pemilik akun login dengan kata sandi yang benar setelah satu kesalahan ketik yang wajar.
+Pengujian ini bertujuan untuk memeriksa apakah percobaan kata sandi dengan skrip dari terminal terhadap satu akun dapat dideteksi dan diblokir. Pengujian dilakukan secara terpisah untuk login pelanggan dan login admin.
 
-**Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.10 dan Gambar 4.53.
+#### b. Pelaksanaan
+
+Penguji menyiapkan file kamus kata sandi `kamus.txt` yang berisi lima tebakan (Gambar 4.53a), lalu mencobakan setiap baris pada satu email akun uji dari terminal Kali Linux menggunakan perulangan `curl` tanpa token Turnstile (Gambar 4.53b). Sebelum setiap percobaan, penguji memastikan IP publiknya serta memastikan bahwa halaman toko masih dapat dibuka. Setelah IP diblokir, penguji membuka halaman toko dari browser yang sama dan dari VPN dengan IP lain. Di antara percobaan, blokir dibiarkan berakhir dengan sendirinya atau penguji menggunakan IP lain, karena buka blokir manual ketika *timer* blokir masih berjalan membuat blokir berikutnya diabaikan (Tabel 4.5 nomor 6). Sebagai kontrol normal, pemilik akun login dengan kata sandi yang benar setelah satu kesalahan ketik yang wajar.
+
+#### c. Hasil
+
+Hasil pengujian ditunjukkan pada Tabel 4.10 dan Gambar 4.53.
 
 Tabel 4.10. Hasil pengujian S03.
 
@@ -1529,17 +1576,27 @@ Tabel 4.10. Hasil pengujian S03.
 
 Gambar 4.53. Bukti deteksi dan respons S03.
 
-**Rekap ulangan.** [isi: tabel rekap ulangan, pelanggan dan admin secara terpisah.]
+#### d. Rekap ulangan
 
-**Pembahasan.** Skenario ini hanya menguji percobaan kata sandi dengan skrip, karena *brute force* nyata umumnya dijalankan dengan alat otomatis. Login gagal berulang dari browser tetap ditahan oleh aplikasi dengan penguncian login selama 15 menit setelah lima kegagalan sesuai CIS Benchmark [27], tetapi hal ini tidak dijadikan varian uji karena perilaku tersebut juga dapat dilakukan oleh pelanggan yang lupa kata sandi dan tidak memicu respons otomatis (Tabel 3.7). Blokir dijatuhkan karena permintaan login tanpa token Turnstile tidak mungkin dikirim dari browser biasa. Bahkan, skrip tidak pernah sampai ke tahap pemeriksaan kata sandi, karena permintaannya sudah ditolak pada tahap Turnstile, sehingga responsnya hanya berupa blokir IP. Ban perangkat tidak dijatuhkan karena skrip seperti `curl` tidak menyimpan *cookie* perangkat, sehingga setiap permintaannya tampak berasal dari perangkat baru, dan akun pun tidak di-*ban* karena akun yang ditebak adalah milik korban. Akibatnya, penyerang yang berganti IP, misalnya melalui VPN, dapat membuka situs kembali. Namun, pergantian IP tersebut tidak membuat tebakan kata sandi menjadi berhasil, karena setiap login dari skrip tetap ditolak pada pemeriksaan Turnstile, dan tiga percobaan dari IP baru kembali memicu rule 110306 beserta blokir. Hal ini terlihat pada percobaan pukul 22.19 WIB, yaitu ketika IP publik penguji telah berganti dari IP pada percobaan pukul 21.36 WIB, dan IP baru tersebut kembali diblokir 3,298 detik setelah serangan. Hal ini berbeda dari S01, yang ban perangkatnya tetap berlaku walaupun IP berganti karena serangan dilakukan dari browser (Tabel 4.6 baris IP-B). Selama pengujian, satu percobaan dilakukan setelah IP penguji dibuka secara manual dari dasbor ketika *timer* blokir sebelumnya masih berjalan. Pada kondisi itu, alert 110306 dan Telegram tetap terbit, tetapi blokir baru diabaikan oleh skrip respons, sesuai temuan pada Tabel 4.5 nomor 6. Percobaan tersebut tidak dihitung karena kondisi awalnya tidak terpenuhi, dan prosedur uji kemudian diperbaiki dengan menunggu blokir berakhir sendiri atau menggunakan IP lain. [isi: uraian hasil ulangan dan perbandingan pelanggan dengan admin.]
+[isi: tabel rekap ulangan, pelanggan dan admin secara terpisah.]
+
+#### e. Pembahasan
+
+Skenario ini hanya menguji percobaan kata sandi dengan skrip, karena *brute force* nyata umumnya dijalankan dengan alat otomatis. Login gagal berulang dari browser tetap ditahan oleh aplikasi dengan penguncian login selama 15 menit setelah lima kegagalan sesuai CIS Benchmark [27], tetapi hal ini tidak dijadikan varian uji karena perilaku tersebut juga dapat dilakukan oleh pelanggan yang lupa kata sandi dan tidak memicu respons otomatis (Tabel 3.7). Blokir dijatuhkan karena permintaan login tanpa token Turnstile tidak mungkin dikirim dari browser biasa. Bahkan, skrip tidak pernah sampai ke tahap pemeriksaan kata sandi, karena permintaannya sudah ditolak pada tahap Turnstile, sehingga responsnya hanya berupa blokir IP. Ban perangkat tidak dijatuhkan karena skrip seperti `curl` tidak menyimpan *cookie* perangkat, sehingga setiap permintaannya tampak berasal dari perangkat baru, dan akun pun tidak di-*ban* karena akun yang ditebak adalah milik korban. Akibatnya, penyerang yang berganti IP, misalnya melalui VPN, dapat membuka situs kembali. Namun, pergantian IP tersebut tidak membuat tebakan kata sandi menjadi berhasil, karena setiap login dari skrip tetap ditolak pada pemeriksaan Turnstile, dan tiga percobaan dari IP baru kembali memicu rule 110306 beserta blokir. Hal ini terlihat pada percobaan pukul 22.19 WIB, yaitu ketika IP publik penguji telah berganti dari IP pada percobaan pukul 21.36 WIB, dan IP baru tersebut kembali diblokir 3,298 detik setelah serangan. Hal ini berbeda dari S01, yang ban perangkatnya tetap berlaku walaupun IP berganti karena serangan dilakukan dari browser (Tabel 4.6 baris IP-B). Selama pengujian, satu percobaan dilakukan setelah IP penguji dibuka secara manual dari dasbor ketika *timer* blokir sebelumnya masih berjalan. Pada kondisi itu, alert 110306 dan Telegram tetap terbit, tetapi blokir baru diabaikan oleh skrip respons, sesuai temuan pada Tabel 4.5 nomor 6. Percobaan tersebut tidak dihitung karena kondisi awalnya tidak terpenuhi, dan prosedur uji kemudian diperbaiki dengan menunggu blokir berakhir sendiri atau menggunakan IP lain. [isi: uraian hasil ulangan dan perbandingan pelanggan dengan admin.]
 
 ### 4.6.4 S04 Credential Stuffing
 
-**Tujuan dan kondisi awal.** Pengujian ini bertujuan untuk memeriksa apakah percobaan daftar kredensial dengan skrip terhadap banyak akun dapat dideteksi sebagai *credential stuffing*, dapat dibedakan dari *brute force*, dan diblokir.
+#### a. Tujuan dan kondisi awal
 
-**Pelaksanaan.** Penguji menyiapkan daftar kredensial `kamus2.txt` yang berisi empat pasangan email dan kata sandi dengan email yang berbeda-beda (Gambar 4.54a). Setiap baris kemudian dicobakan dari terminal Kali Linux menggunakan perulangan `curl` tanpa token Turnstile, sehingga setiap permintaan menyasar akun yang berbeda (Gambar 4.54b). Sebelum serangan, penguji memastikan IP publiknya serta memastikan bahwa halaman toko masih dapat dibuka. Setelah IP diblokir, penguji membuka kembali halaman toko dari IP yang sama, lalu dari browser melalui VPN dengan IP lain. Seperti pada S03, blokir dibiarkan berakhir dengan sendirinya di antara percobaan. Sebagai kontrol normal, satu pengguna salah memasukkan kata sandi pada akunnya sendiri.
+Pengujian ini bertujuan untuk memeriksa apakah percobaan daftar kredensial dengan skrip terhadap banyak akun dapat dideteksi sebagai *credential stuffing*, dapat dibedakan dari *brute force*, dan diblokir.
 
-**Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.11 dan Gambar 4.54.
+#### b. Pelaksanaan
+
+Penguji menyiapkan daftar kredensial `kamus2.txt` yang berisi empat pasangan email dan kata sandi dengan email yang berbeda-beda (Gambar 4.54a). Setiap baris kemudian dicobakan dari terminal Kali Linux menggunakan perulangan `curl` tanpa token Turnstile, sehingga setiap permintaan menyasar akun yang berbeda (Gambar 4.54b). Sebelum serangan, penguji memastikan IP publiknya serta memastikan bahwa halaman toko masih dapat dibuka. Setelah IP diblokir, penguji membuka kembali halaman toko dari IP yang sama, lalu dari browser melalui VPN dengan IP lain. Seperti pada S03, blokir dibiarkan berakhir dengan sendirinya di antara percobaan. Sebagai kontrol normal, satu pengguna salah memasukkan kata sandi pada akunnya sendiri.
+
+#### c. Hasil
+
+Hasil pengujian ditunjukkan pada Tabel 4.11 dan Gambar 4.54.
 
 Tabel 4.11. Hasil pengujian S04.
 
@@ -1594,17 +1651,27 @@ Tabel 4.11. Hasil pengujian S04.
 
 Gambar 4.54. Bukti deteksi dan respons S04.
 
-**Rekap ulangan.** [isi: tabel rekap ulangan.]
+#### d. Rekap ulangan
 
-**Pembahasan.** *Credential stuffing* berbeda dari *brute force* karena setiap akun hanya dicoba sedikit, sehingga pembatas per akun tidak dapat mendeteksinya. Serangan nyata umumnya menggunakan daftar kredensial berukuran besar yang dijalankan dengan skrip, sehingga skenario ini hanya menguji varian skrip. Login gagal ke banyak akun dari browser tetap ditahan oleh aplikasi dengan penguncian login selama 15 menit, tetapi tidak dijadikan varian uji. Percobaan dengan skrip diblokir melalui rule 110402. Rule ini dipisahkan dari rule *brute force* 110306 berdasarkan penanda akun (`account_ref`, yaitu nilai *hash* dari email): tiga login skrip ke akun yang sama dari satu IP memicu 110306, sedangkan tiga login skrip ke akun yang berbeda memicu 110402, sehingga kedua serangan dapat dibedakan walaupun keduanya sama-sama ditolak pada pemeriksaan Turnstile sebelum kata sandi diperiksa. Pemisahan ini terlihat pada percobaan 7 Desember 2026, yaitu ketika empat login skrip ke empat email berbeda menghasilkan alert 110402, bukan 110306 seperti pada S03, dan IP penguji diblokir 2,398 detik setelah serangan. Karena permintaan ditolak pada tahap Turnstile, keberadaan akun maupun benar-tidaknya kata sandi pada daftar tidak memengaruhi hasil, sehingga penyerang juga tidak memperoleh informasi akun mana yang valid. Sama seperti S03, responsnya hanya berupa blokir IP tanpa ban perangkat maupun akun, sehingga halaman toko dapat dibuka kembali melalui VPN, sementara dari IP asal tetap dijawab 403. Pergantian IP tersebut tetap tidak membuat daftar kredensial dapat dicoba, karena setiap login dari skrip tetap ditolak pada pemeriksaan Turnstile, dan tiga percobaan dari IP baru akan kembali memicu rule 110402 beserta blokir, sebagaimana IP baru pada S03 juga kembali diblokir. [isi: uraian hasil ulangan.]
+[isi: tabel rekap ulangan.]
+
+#### e. Pembahasan
+
+*Credential stuffing* berbeda dari *brute force* karena setiap akun hanya dicoba sedikit, sehingga pembatas per akun tidak dapat mendeteksinya. Serangan nyata umumnya menggunakan daftar kredensial berukuran besar yang dijalankan dengan skrip, sehingga skenario ini hanya menguji varian skrip. Login gagal ke banyak akun dari browser tetap ditahan oleh aplikasi dengan penguncian login selama 15 menit, tetapi tidak dijadikan varian uji. Percobaan dengan skrip diblokir melalui rule 110402. Rule ini dipisahkan dari rule *brute force* 110306 berdasarkan penanda akun (`account_ref`, yaitu nilai *hash* dari email): tiga login skrip ke akun yang sama dari satu IP memicu 110306, sedangkan tiga login skrip ke akun yang berbeda memicu 110402, sehingga kedua serangan dapat dibedakan walaupun keduanya sama-sama ditolak pada pemeriksaan Turnstile sebelum kata sandi diperiksa. Pemisahan ini terlihat pada percobaan 7 Desember 2026, yaitu ketika empat login skrip ke empat email berbeda menghasilkan alert 110402, bukan 110306 seperti pada S03, dan IP penguji diblokir 2,398 detik setelah serangan. Karena permintaan ditolak pada tahap Turnstile, keberadaan akun maupun benar-tidaknya kata sandi pada daftar tidak memengaruhi hasil, sehingga penyerang juga tidak memperoleh informasi akun mana yang valid. Sama seperti S03, responsnya hanya berupa blokir IP tanpa ban perangkat maupun akun, sehingga halaman toko dapat dibuka kembali melalui VPN, sementara dari IP asal tetap dijawab 403. Pergantian IP tersebut tetap tidak membuat daftar kredensial dapat dicoba, karena setiap login dari skrip tetap ditolak pada pemeriksaan Turnstile, dan tiga percobaan dari IP baru akan kembali memicu rule 110402 beserta blokir, sebagaimana IP baru pada S03 juga kembali diblokir. [isi: uraian hasil ulangan.]
 
 ### 4.6.5 S05 Akses Pesanan Milik Akun Lain (BOLA)
 
-**Tujuan dan kondisi awal.** Pengujian ini bertujuan untuk memeriksa apakah akun B dapat melihat detail pesanan milik akun A. Akun A memiliki satu pesanan sintetis yang kodenya telah diketahui oleh penguji.
+#### a. Tujuan dan kondisi awal
 
-**Pelaksanaan.** Akun A login di browser Chromium dan membuka riwayat pesanannya untuk memperoleh kode pesanan `ORD-9CT7LMC4` (Gambar 4.55a). Akun B kemudian login di browser Firefox, lalu menjalankan skrip pada *console* browser yang meminta detail pesanan tersebut melalui `/api/user/orders/<kode>` paling banyak lima kali dengan jeda 1,5 detik. Skrip berhenti ketika jawaban bukan lagi 404 (Gambar 4.55b). Sebelum serangan, penguji memastikan IP publiknya serta memastikan bahwa halaman toko masih dapat dibuka. Setelah respons otomatis terjadi, penguji mencoba membuka toko dari IP yang sama menggunakan Firefox, `curl`, dan Chromium. Penguji lalu mencoba membuka toko melalui VPN dari Firefox dan dari Chromium, kemudian mencoba login ke akun B dari browser lain pada jaringan dengan IP lain.
+Pengujian ini bertujuan untuk memeriksa apakah akun B dapat melihat detail pesanan milik akun A. Akun A memiliki satu pesanan sintetis yang kodenya telah diketahui oleh penguji.
 
-**Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.12 dan Gambar 4.55.
+#### b. Pelaksanaan
+
+Akun A login di browser Chromium dan membuka riwayat pesanannya untuk memperoleh kode pesanan `ORD-9CT7LMC4` (Gambar 4.55a). Akun B kemudian login di browser Firefox, lalu menjalankan skrip pada *console* browser yang meminta detail pesanan tersebut melalui `/api/user/orders/<kode>` paling banyak lima kali dengan jeda 1,5 detik. Skrip berhenti ketika jawaban bukan lagi 404 (Gambar 4.55b). Sebelum serangan, penguji memastikan IP publiknya serta memastikan bahwa halaman toko masih dapat dibuka. Setelah respons otomatis terjadi, penguji mencoba membuka toko dari IP yang sama menggunakan Firefox, `curl`, dan Chromium. Penguji lalu mencoba membuka toko melalui VPN dari Firefox dan dari Chromium, kemudian mencoba login ke akun B dari browser lain pada jaringan dengan IP lain.
+
+#### c. Hasil
+
+Hasil pengujian ditunjukkan pada Tabel 4.12 dan Gambar 4.55.
 
 Tabel 4.12. Hasil pengujian S05.
 
@@ -1687,17 +1754,27 @@ Tabel 4.12. Hasil pengujian S05.
 
 Gambar 4.55. Bukti deteksi dan respons S05.
 
-**Rekap ulangan.** [isi: tabel rekap.]
+#### d. Rekap ulangan
 
-**Pembahasan.** Kode pesanan hanya berfungsi mengidentifikasi objek, bukan membuktikan hak akses. Server mencocokkan pemilik pesanan dengan akun yang sedang login pada setiap *query*, sehingga akun lain hanya akan menerima 404. Jawaban 404, dan bukan 403, sengaja dipilih agar penyerang tidak dapat mengetahui apakah kode pesanan tersebut benar-benar ada. Karena satu kali akses yang salah dapat terjadi akibat salah ketik kode, blokir baru dilakukan setelah pola tersebut berulang. Pada skenario ini, akun B ikut dibatasi karena pelakunya adalah pemilik akun itu sendiri. Percobaan 7 Desember 2026 memperlihatkan tiga lapis respons yang bekerja secara bersamaan. Lapis pertama adalah blokir IP di Nginx, yang menolak semua browser dan `curl` dari IP tersebut. Lapis kedua adalah pembatasan perangkat berdasarkan *cookie*, yang tetap menolak Firefox walaupun IP-nya berganti melalui VPN. Adapun lapis ketiga adalah pembatasan akun, yang menolak login ke akun B dari browser lain dengan IP lain. Dengan demikian, penyerang baru dapat memakai akun B lagi setelah ketiga lapis tersebut berakhir. Hal ini berbeda dari S03 dan S04, yang hanya memblokir IP karena skrip tidak membawa *cookie* perangkat dan akun yang diserang adalah milik korban. Pembatasan akun juga mencabut sesi yang sedang berjalan, sehingga sesi lama akun B tetap ditolak 401 walaupun masa pembatasannya sudah berakhir, dan akun harus login ulang. Adapun masa pembatasan pada percobaan ini adalah 60 menit, bukan 30 menit, karena akun dan perangkat yang sama sudah pernah dibatasi sekali pada percobaan sebelumnya pukul 15.58–16.28 WIB (Tabel 3.8). Ketika perangkat yang dibatasi kembali melalui VPN, aplikasi mencatat `banned_device_request` dan rule 111102 ikut memblokir IP VPN tersebut, sehingga pergantian IP tidak membuka akses dan justru menambah IP yang diblokir. [isi: uraian hasil ulangan.]
+[isi: tabel rekap.]
+
+#### e. Pembahasan
+
+Kode pesanan hanya berfungsi mengidentifikasi objek, bukan membuktikan hak akses. Server mencocokkan pemilik pesanan dengan akun yang sedang login pada setiap *query*, sehingga akun lain hanya akan menerima 404. Jawaban 404, dan bukan 403, sengaja dipilih agar penyerang tidak dapat mengetahui apakah kode pesanan tersebut benar-benar ada. Karena satu kali akses yang salah dapat terjadi akibat salah ketik kode, blokir baru dilakukan setelah pola tersebut berulang. Pada skenario ini, akun B ikut dibatasi karena pelakunya adalah pemilik akun itu sendiri. Percobaan 7 Desember 2026 memperlihatkan tiga lapis respons yang bekerja secara bersamaan. Lapis pertama adalah blokir IP di Nginx, yang menolak semua browser dan `curl` dari IP tersebut. Lapis kedua adalah pembatasan perangkat berdasarkan *cookie*, yang tetap menolak Firefox walaupun IP-nya berganti melalui VPN. Adapun lapis ketiga adalah pembatasan akun, yang menolak login ke akun B dari browser lain dengan IP lain. Dengan demikian, penyerang baru dapat memakai akun B lagi setelah ketiga lapis tersebut berakhir. Hal ini berbeda dari S03 dan S04, yang hanya memblokir IP karena skrip tidak membawa *cookie* perangkat dan akun yang diserang adalah milik korban. Pembatasan akun juga mencabut sesi yang sedang berjalan, sehingga sesi lama akun B tetap ditolak 401 walaupun masa pembatasannya sudah berakhir, dan akun harus login ulang. Adapun masa pembatasan pada percobaan ini adalah 60 menit, bukan 30 menit, karena akun dan perangkat yang sama sudah pernah dibatasi sekali pada percobaan sebelumnya pukul 15.58–16.28 WIB (Tabel 3.8). Ketika perangkat yang dibatasi kembali melalui VPN, aplikasi mencatat `banned_device_request` dan rule 111102 ikut memblokir IP VPN tersebut, sehingga pergantian IP tidak membuka akses dan justru menambah IP yang diblokir. [isi: uraian hasil ulangan.]
 
 ### 4.6.6 S06 Checkout Abuse (Pesanan oleh Bot)
 
-**Tujuan dan kondisi awal.** Pengujian ini bertujuan untuk memeriksa apakah pembuatan pesanan secara otomatis oleh skrip dapat dicegah, dikenali, dan dihentikan dengan blokir. Pada pengujian ini, penguji berada pada IP uji yang tidak sedang diblokir.
+#### a. Tujuan dan kondisi awal
 
-**Pelaksanaan.** Dari IP uji, skrip `curl` mengirim permintaan *checkout* tanpa token Turnstile yang sah sebanyak tiga kali dalam waktu kurang dari lima menit, lalu penguji membuka halaman toko. Sebagai kontrol normal, pelanggan membuat satu pesanan melalui browser dengan Turnstile yang terselesaikan.
+Pengujian ini bertujuan untuk memeriksa apakah pembuatan pesanan secara otomatis oleh skrip dapat dicegah, dikenali, dan dihentikan dengan blokir. Pada pengujian ini, penguji berada pada IP uji yang tidak sedang diblokir.
 
-**Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.13 dan Gambar 4.56.
+#### b. Pelaksanaan
+
+Dari IP uji, skrip `curl` mengirim permintaan *checkout* tanpa token Turnstile yang sah sebanyak tiga kali dalam waktu kurang dari lima menit, lalu penguji membuka halaman toko. Sebagai kontrol normal, pelanggan membuat satu pesanan melalui browser dengan Turnstile yang terselesaikan.
+
+#### c. Hasil
+
+Hasil pengujian ditunjukkan pada Tabel 4.13 dan Gambar 4.56.
 
 Tabel 4.13. Hasil pengujian S06.
 
@@ -1712,16 +1789,26 @@ Tabel 4.13. Hasil pengujian S06.
 
 Gambar 4.56. Bukti deteksi dan respons S06.
 
-**Rekap ulangan.** [isi: tabel rekap dengan format yang sama seperti Tabel 4.8.]
+#### d. Rekap ulangan
 
-**Pembahasan.** Browser pelanggan yang sah selalu memperoleh token Turnstile sebelum *checkout*, sehingga permintaan berulang tanpa token hanya mungkin berasal dari skrip. Satu kali kegagalan token memang dapat terjadi pada pelanggan, misalnya karena token kedaluwarsa, sehingga rule 110602 hanya mencatat kejadian tersebut. Namun, tiga kegagalan dalam lima menit dari IP yang sama akan memicu rule 110603 yang memblokir IP. Batas tiga pesanan belum dibayar per akun tetap berlaku sebagai pengaman bisnis, tetapi penolakan karena batas tersebut hanya dicatat, karena dapat dialami oleh pelanggan yang lupa membayar. Pada uji pendahuluan sebelumnya, pesanan yang ditolak karena batas tersebut awalnya hanya membuat halaman dimuat ulang, sehingga kemudian ditambahkan pesan penjelasan bagi pelanggan. [isi: uraian hasil ulangan.]
+[isi: tabel rekap dengan format yang sama seperti Tabel 4.8.]
+
+#### e. Pembahasan
+
+Browser pelanggan yang sah selalu memperoleh token Turnstile sebelum *checkout*, sehingga permintaan berulang tanpa token hanya mungkin berasal dari skrip. Satu kali kegagalan token memang dapat terjadi pada pelanggan, misalnya karena token kedaluwarsa, sehingga rule 110602 hanya mencatat kejadian tersebut. Namun, tiga kegagalan dalam lima menit dari IP yang sama akan memicu rule 110603 yang memblokir IP. Batas tiga pesanan belum dibayar per akun tetap berlaku sebagai pengaman bisnis, tetapi penolakan karena batas tersebut hanya dicatat, karena dapat dialami oleh pelanggan yang lupa membayar. Pada uji pendahuluan sebelumnya, pesanan yang ditolak karena batas tersebut awalnya hanya membuat halaman dimuat ulang, sehingga kemudian ditambahkan pesan penjelasan bagi pelanggan. [isi: uraian hasil ulangan.]
 ### 4.6.7 S07 Voucher Abuse (Manipulasi Nilai Diskon)
 
-**Tujuan dan kondisi awal.** Pengujian ini bertujuan untuk memeriksa apakah nilai diskon voucher dapat diubah dari browser dan apakah percobaan tersebut dapat dihentikan dengan blokir. Voucher uji HEMAT5K memberikan potongan Rp5.000 dengan minimal belanja Rp30.000.
+#### a. Tujuan dan kondisi awal
 
-**Pelaksanaan.** Dari IP uji, penguji mengirim permintaan *checkout* dengan voucher HEMAT5K yang ditambah kolom diskon sebesar harga produk, sehingga diskon menjadi 100%. Sebagai kontrol normal, pelanggan menggunakan voucher yang sama melalui tampilan toko.
+Pengujian ini bertujuan untuk memeriksa apakah nilai diskon voucher dapat diubah dari browser dan apakah percobaan tersebut dapat dihentikan dengan blokir. Voucher uji HEMAT5K memberikan potongan Rp5.000 dengan minimal belanja Rp30.000.
 
-**Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.14 dan Gambar 4.57.
+#### b. Pelaksanaan
+
+Dari IP uji, penguji mengirim permintaan *checkout* dengan voucher HEMAT5K yang ditambah kolom diskon sebesar harga produk, sehingga diskon menjadi 100%. Sebagai kontrol normal, pelanggan menggunakan voucher yang sama melalui tampilan toko.
+
+#### c. Hasil
+
+Hasil pengujian ditunjukkan pada Tabel 4.14 dan Gambar 4.57.
 
 Tabel 4.14. Hasil pengujian S07.
 
@@ -1735,16 +1822,26 @@ Tabel 4.14. Hasil pengujian S07.
 
 Gambar 4.57. Bukti deteksi dan respons S07.
 
-**Rekap ulangan.** [isi: tabel rekap.]
+#### d. Rekap ulangan
 
-**Pembahasan.** Diskon dihitung ulang di server berdasarkan data voucher, sehingga nilai yang dikirim browser tidak pernah dipakai. Tampilan toko juga tidak pernah mengirim kolom diskon atau total harga, sehingga permintaan yang membawa kolom tersebut pasti sudah diubah dengan sengaja. Oleh karena itu, percobaan ini langsung diblokir tanpa menunggu pola berulang. Pengujian difokuskan pada manipulasi nilai diskon; adapun manipulasi kolom total harga ditangani oleh rule 110702 yang sama sehingga tidak diuji sebagai varian terpisah. Pemakaian ulang voucher sekali pakai tetap ditolak dan dicatat sebagai rule 110701 tanpa blokir, karena pelanggan dapat saja lupa bahwa vouchernya sudah dipakai. Adapun penukaran bersamaan diatur bergiliran dengan penguncian transaksi PostgreSQL, sehingga kuota tidak terlampaui. [isi: uraian hasil ulangan.]
+[isi: tabel rekap.]
+
+#### e. Pembahasan
+
+Diskon dihitung ulang di server berdasarkan data voucher, sehingga nilai yang dikirim browser tidak pernah dipakai. Tampilan toko juga tidak pernah mengirim kolom diskon atau total harga, sehingga permintaan yang membawa kolom tersebut pasti sudah diubah dengan sengaja. Oleh karena itu, percobaan ini langsung diblokir tanpa menunggu pola berulang. Pengujian difokuskan pada manipulasi nilai diskon; adapun manipulasi kolom total harga ditangani oleh rule 110702 yang sama sehingga tidak diuji sebagai varian terpisah. Pemakaian ulang voucher sekali pakai tetap ditolak dan dicatat sebagai rule 110701 tanpa blokir, karena pelanggan dapat saja lupa bahwa vouchernya sudah dipakai. Adapun penukaran bersamaan diatur bergiliran dengan penguncian transaksi PostgreSQL, sehingga kuota tidak terlampaui. [isi: uraian hasil ulangan.]
 ### 4.6.8 S08 Cross-Site Scripting (XSS)
 
-**Tujuan dan kondisi awal.** Pengujian ini bertujuan untuk memeriksa apakah sistem menolak penanda skrip pada masukan, termasuk yang telah di-*encode* oleh browser, serta memblokir sumbernya.
+#### a. Tujuan dan kondisi awal
 
-**Pelaksanaan.** Penguji mengirim penanda skrip yang tidak berbahaya pada kolom pencarian, baik dalam bentuk biasa maupun yang sudah ter-*encode*. Sebagai kontrol normal, penguji mencari teks biasa yang mengandung tanda kurung sudut yang wajar.
+Pengujian ini bertujuan untuk memeriksa apakah sistem menolak penanda skrip pada masukan, termasuk yang telah di-*encode* oleh browser, serta memblokir sumbernya.
 
-**Hasil.** Pada uji pendahuluan 2 November 2026, aplikasi mencatat `xss_attempt`, menerapkan pembatasan perangkat, dan menjawab akses berikutnya dengan status 403. Adapun hasil pengujian resmi ditunjukkan pada Tabel 4.15 dan Gambar 4.58.
+#### b. Pelaksanaan
+
+Penguji mengirim penanda skrip yang tidak berbahaya pada kolom pencarian, baik dalam bentuk biasa maupun yang sudah ter-*encode*. Sebagai kontrol normal, penguji mencari teks biasa yang mengandung tanda kurung sudut yang wajar.
+
+#### c. Hasil
+
+Pada uji pendahuluan 2 November 2026, aplikasi mencatat `xss_attempt`, menerapkan pembatasan perangkat, dan menjawab akses berikutnya dengan status 403. Adapun hasil pengujian resmi ditunjukkan pada Tabel 4.15 dan Gambar 4.58.
 
 Tabel 4.15. Hasil pengujian S08.
 
@@ -1760,17 +1857,27 @@ Tabel 4.15. Hasil pengujian S08.
 
 Gambar 4.58. Bukti deteksi dan respons S08.
 
-**Rekap ulangan.** [isi: tabel rekap.]
+#### d. Rekap ulangan
 
-**Pembahasan.** Pencegahan utama terhadap XSS adalah *output encoding* React yang menampilkan masukan sebagai teks, bukan sebagai kode. Adapun deteksi pola setelah *decode* URL berfungsi sebagai lapisan pemantauan. Sebelum perbaikan pada Tabel 4.5 nomor 3, masukan yang sudah ter-*encode* sempat lolos dari deteksi, sehingga *decode* bertahap menjadi bagian penting dari skenario ini. [isi: uraian hasil ulangan dan kemungkinan salah deteksi pada teks biasa.]
+[isi: tabel rekap.]
+
+#### e. Pembahasan
+
+Pencegahan utama terhadap XSS adalah *output encoding* React yang menampilkan masukan sebagai teks, bukan sebagai kode. Adapun deteksi pola setelah *decode* URL berfungsi sebagai lapisan pemantauan. Sebelum perbaikan pada Tabel 4.5 nomor 3, masukan yang sudah ter-*encode* sempat lolos dari deteksi, sehingga *decode* bertahap menjadi bagian penting dari skenario ini. [isi: uraian hasil ulangan dan kemungkinan salah deteksi pada teks biasa.]
 
 ### 4.6.9 S09 Manipulasi Webhook Pembayaran
 
-**Tujuan dan kondisi awal.** Pengujian ini bertujuan untuk memeriksa apakah pemberitahuan pembayaran palsu dapat membuat pesanan yang belum dibayar dianggap lunas, serta apakah pengirimnya diblokir tanpa ikut mengenai Midtrans. Akun uji memiliki satu pesanan sintetis berstatus menunggu pembayaran, dan alamat IP notifikasi Midtrans sudah tercantum pada daftar pengecualian skrip blokir.
+#### a. Tujuan dan kondisi awal
 
-**Pelaksanaan.** Dari terminal Kali Linux, penguji mengirim pemberitahuan `settlement` palsu untuk pesanan tersebut ke alamat *webhook*. Penguji berperan sebagai penyerang yang tidak mengetahui *server key*, sehingga tanda tangan yang dikirim hanya berupa nilai acak. Setelah itu, penguji memeriksa status pesanan dan mencoba membuka toko dari IP yang sama. Sebagai kontrol, pembayaran sah dilakukan melalui simulator Midtrans Sandbox.
+Pengujian ini bertujuan untuk memeriksa apakah pemberitahuan pembayaran palsu dapat membuat pesanan yang belum dibayar dianggap lunas, serta apakah pengirimnya diblokir tanpa ikut mengenai Midtrans. Akun uji memiliki satu pesanan sintetis berstatus menunggu pembayaran, dan alamat IP notifikasi Midtrans sudah tercantum pada daftar pengecualian skrip blokir.
 
-**Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.16 dan Gambar 4.59.
+#### b. Pelaksanaan
+
+Dari terminal Kali Linux, penguji mengirim pemberitahuan `settlement` palsu untuk pesanan tersebut ke alamat *webhook*. Penguji berperan sebagai penyerang yang tidak mengetahui *server key*, sehingga tanda tangan yang dikirim hanya berupa nilai acak. Setelah itu, penguji memeriksa status pesanan dan mencoba membuka toko dari IP yang sama. Sebagai kontrol, pembayaran sah dilakukan melalui simulator Midtrans Sandbox.
+
+#### c. Hasil
+
+Hasil pengujian ditunjukkan pada Tabel 4.16 dan Gambar 4.59.
 
 Tabel 4.16. Hasil pengujian S09.
 
@@ -1784,16 +1891,26 @@ Tabel 4.16. Hasil pengujian S09.
 
 Gambar 4.59. Bukti deteksi dan respons S09.
 
-**Rekap ulangan.** [isi: tabel rekap.]
+#### d. Rekap ulangan
 
-**Pembahasan.** Tanda tangan SHA-512 hanya dapat dibuat oleh pihak yang mengetahui *server key*, sehingga pemberitahuan palsu dapat dibedakan dari pemberitahuan asli Midtrans. Skenario ini hanya menguji tanda tangan yang salah, karena penyerang tanpa *server key* memang tidak dapat membuat tanda tangan yang sah. Pencocokan nominal dengan data pesanan (rule 110901) tetap diterapkan sebagai pengaman tambahan, tetapi tidak diuji sebagai varian karena pemberitahuan bertanda tangan sah dengan nominal palsu hanya mungkin dibuat apabila *server key* sudah bocor. Pengirim pemberitahuan palsu diblokir karena pelanggan tidak pernah mengirim pemberitahuan pembayaran. Adapun daftar pengecualian IP Midtrans berfungsi mencegah blokir mengenai pengirim yang sah apabila terjadi salah konfigurasi *server key*. [isi: uraian hasil ulangan.]
+[isi: tabel rekap.]
+
+#### e. Pembahasan
+
+Tanda tangan SHA-512 hanya dapat dibuat oleh pihak yang mengetahui *server key*, sehingga pemberitahuan palsu dapat dibedakan dari pemberitahuan asli Midtrans. Skenario ini hanya menguji tanda tangan yang salah, karena penyerang tanpa *server key* memang tidak dapat membuat tanda tangan yang sah. Pencocokan nominal dengan data pesanan (rule 110901) tetap diterapkan sebagai pengaman tambahan, tetapi tidak diuji sebagai varian karena pemberitahuan bertanda tangan sah dengan nominal palsu hanya mungkin dibuat apabila *server key* sudah bocor. Pengirim pemberitahuan palsu diblokir karena pelanggan tidak pernah mengirim pemberitahuan pembayaran. Adapun daftar pengecualian IP Midtrans berfungsi mencegah blokir mengenai pengirim yang sah apabila terjadi salah konfigurasi *server key*. [isi: uraian hasil ulangan.]
 ### 4.6.10 S10 Reset Password Abuse
 
-**Tujuan dan kondisi awal.** Pengujian ini bertujuan untuk memeriksa apakah tautan reset kata sandi dapat dipalsukan untuk mengambil alih akun, serta apakah percobaan tersebut dapat dikenali dan dihentikan dengan blokir. Penguji berada pada IP uji yang tidak sedang diblokir dan memiliki satu tautan reset lama yang sudah kedaluwarsa sebagai kontrol.
+#### a. Tujuan dan kondisi awal
 
-**Pelaksanaan.** Dari IP uji, penguji membuka halaman reset kata sandi dengan token palsu sepanjang 64 karakter heksadesimal, menyelesaikan Turnstile, lalu mengirim kata sandi baru. Langkah ini diulang dengan tiga token palsu yang berbeda dalam waktu kurang dari 15 menit. Sebagai kontrol normal, pemilik akun membuka tautan reset lama dari emailnya.
+Pengujian ini bertujuan untuk memeriksa apakah tautan reset kata sandi dapat dipalsukan untuk mengambil alih akun, serta apakah percobaan tersebut dapat dikenali dan dihentikan dengan blokir. Penguji berada pada IP uji yang tidak sedang diblokir dan memiliki satu tautan reset lama yang sudah kedaluwarsa sebagai kontrol.
 
-**Hasil.** Hasil pengujian ditunjukkan pada Tabel 4.17 dan Gambar 4.60.
+#### b. Pelaksanaan
+
+Dari IP uji, penguji membuka halaman reset kata sandi dengan token palsu sepanjang 64 karakter heksadesimal, menyelesaikan Turnstile, lalu mengirim kata sandi baru. Langkah ini diulang dengan tiga token palsu yang berbeda dalam waktu kurang dari 15 menit. Sebagai kontrol normal, pemilik akun membuka tautan reset lama dari emailnya.
+
+#### c. Hasil
+
+Hasil pengujian ditunjukkan pada Tabel 4.17 dan Gambar 4.60.
 
 Tabel 4.17. Hasil pengujian S10.
 
@@ -1808,15 +1925,119 @@ Tabel 4.17. Hasil pengujian S10.
 
 Gambar 4.60. Bukti deteksi dan respons S10.
 
-**Rekap ulangan.** [isi: tabel rekap dengan format yang sama seperti Tabel 4.8.]
+#### d. Rekap ulangan
 
-**Pembahasan.** Token reset terdiri atas 32 bita acak, disimpan dalam bentuk *hash*, berlaku selama satu jam, dan hanya dapat dipakai satu kali, sehingga menebak token yang sah secara praktis tidak mungkin dilakukan. Walaupun demikian, percobaannya tetap perlu dikenali karena menunjukkan adanya niat untuk mengambil alih akun. Tautan yang diterima pelanggan selalu berisi token yang diterbitkan oleh server, sehingga token yang tidak dikenal hanya muncul apabila token tersebut diketik, diubah, atau ditebak sendiri. Pelanggan yang membuka tautan lama hanya akan menghasilkan penolakan karena kedaluwarsa atau sudah dipakai, yang dicatat tanpa blokir. Tautan reset juga dibuat dari alamat aplikasi pada konfigurasi server, bukan dari header permintaan, sehingga tautan tidak dapat dibelokkan ke situs penyerang. Selain itu, fitur lupa kata sandi memberikan pesan dan waktu respons yang sama untuk email terdaftar maupun tidak terdaftar (Tabel 4.5 nomor 10), sehingga penyerang tidak dapat memanfaatkan fitur ini untuk mengetahui email yang terdaftar. [isi: uraian hasil ulangan.]
+[isi: tabel rekap dengan format yang sama seperti Tabel 4.8.]
+
+#### e. Pembahasan
+
+Token reset terdiri atas 32 bita acak, disimpan dalam bentuk *hash*, berlaku selama satu jam, dan hanya dapat dipakai satu kali, sehingga menebak token yang sah secara praktis tidak mungkin dilakukan. Walaupun demikian, percobaannya tetap perlu dikenali karena menunjukkan adanya niat untuk mengambil alih akun. Tautan yang diterima pelanggan selalu berisi token yang diterbitkan oleh server, sehingga token yang tidak dikenal hanya muncul apabila token tersebut diketik, diubah, atau ditebak sendiri. Pelanggan yang membuka tautan lama hanya akan menghasilkan penolakan karena kedaluwarsa atau sudah dipakai, yang dicatat tanpa blokir. Tautan reset juga dibuat dari alamat aplikasi pada konfigurasi server, bukan dari header permintaan, sehingga tautan tidak dapat dibelokkan ke situs penyerang. Selain itu, fitur lupa kata sandi memberikan pesan dan waktu respons yang sama untuk email terdaftar maupun tidak terdaftar (Tabel 4.5 nomor 10), sehingga penyerang tidak dapat memanfaatkan fitur ini untuk mengetahui email yang terdaftar. [isi: uraian hasil ulangan.]
+
+### 4.6.11 SN Pembelian Produk oleh Pelanggan (Skenario Normal)
+
+#### a. Tujuan dan kondisi awal
+
+Pengujian ini bertujuan untuk memastikan bahwa pelanggan sah dapat membeli produk dari awal hingga akhir tanpa terganggu oleh sistem pemantauan. Sebelum pengujian, dipastikan bahwa produk uji memiliki stok, Midtrans berada pada mode Sandbox, pengiriman email aktif, serta IP dan browser penguji tidak sedang diblokir. Penguji menggunakan browser biasa tanpa VPN dan alamat email uji yang dapat dibuka.
+
+#### b. Pelaksanaan
+
+Penguji berperan sebagai pelanggan dan menjalankan ketujuh tahap pada Tabel 3.23, yaitu memilih produk, mengisi data *checkout*, membuat pesanan, membayar melalui Midtrans Sandbox, menunggu pemberitahuan pembayaran, melihat halaman hasil, dan membuka email. Setiap ulangan menghasilkan kode pesanan baru, dan waktu setiap tahap dicatat dalam UTC agar dapat dicocokkan dengan Wazuh Dashboard serta dasbor administrator.
+
+#### c. Hasil
+
+Hasil pengujian ditunjukkan pada Tabel 4.18 dan Gambar 4.61.
+
+Tabel 4.18. Hasil pengujian SN.
+
+| Tahap | Hasil yang diharapkan | Hasil teramati |
+|---|---|---|
+| 1. Memilih produk | Halaman tampil (200); tidak ada kejadian keamanan | [isi] |
+| 2. Mengisi data *checkout* | Data dan token Turnstile diterima | [isi] |
+| 3. Membuat pesanan | Pesanan belum dibayar tersimpan; pelanggan diarahkan ke Snap | [isi] |
+| 4. Membayar | Status *settlement* pada Midtrans Sandbox | [isi] |
+| 5. Pemberitahuan pembayaran | Tanda tangan sah; pesanan lunas; stok berkurang; rule 110900 tidak terbit | [isi] |
+| 6. Melihat hasil | Halaman pembayaran berhasil beserta data produk | [isi] |
+| 7. Menerima email | Email berisi data produk diterima | [isi] |
+| Keseluruhan | Tidak ada alert, blokir IP, maupun pembatasan perangkat dan akun | [isi] |
+
+[Sisipkan tangkapan layar: (a) halaman pembayaran Midtrans Sandbox, (b) halaman pembayaran berhasil beserta data produk, (c) email berisi data produk dengan alamat email disamarkan, (d) Wazuh Dashboard dan dasbor administrator tanpa alert pada rentang waktu pengujian.]
+
+Gambar 4.61. Bukti alur pembelian normal SN.
+
+#### d. Rekap ulangan
+
+Hasil dari sepuluh ulangan ditunjukkan pada Tabel 4.19.
+
+Tabel 4.19. Rekap ulangan SN.
+
+| Ukuran | Hasil |
+|---|---|
+| Pembelian yang selesai sampai halaman pembayaran berhasil | [isi: x/10] |
+| Email berisi data produk diterima | [isi: x/10] |
+| Ulangan yang menerbitkan alert (FP) | [isi: x/10] |
+| Ulangan yang terkena blokir IP atau pembatasan | [isi: x/10] |
+| Median waktu dari pembayaran sampai email diterima | [isi: detik] |
+
+#### e. Pembahasan
+
+Skenario SN menunjukkan bahwa seluruh aktivitas pelanggan yang sah, mulai dari mencari produk sampai menerima email, tidak meninggalkan jejak teknis serangan. Hal ini terjadi karena rule deteksi hanya bereaksi terhadap pola yang tidak mungkin dihasilkan oleh pemakaian biasa, seperti pola SQL, penanda skrip, permintaan tanpa token Turnstile, atau tanda tangan *webhook* yang salah. Pemberitahuan pembayaran yang sah juga tidak memicu rule 110900, karena tanda tangannya valid dan dikirim dari IP Midtrans. Dengan demikian, ulangan SN menjadi dasar perhitungan *false positive rate* pada Subbab 4.7. [isi: uraian hasil ulangan, termasuk kendala bila ada, misalnya email yang terlambat atau masuk ke folder spam.]
+
+### 4.6.12 SW Kondisi Wazuh Nonaktif (Skenario Pembanding)
+
+#### a. Tujuan dan kondisi awal
+
+Pengujian ini bertujuan untuk mengetahui apa yang terjadi pada sistem ketika Wazuh dimatikan, yaitu apakah serangan berhasil menembus pertahanan, serta apakah serangan tersebut masih terdeteksi, diblokir, dan diberitahukan. Pada kondisi nonaktif, layanan `wazuh-agent` pada EC2 aplikasi dan `wazuh-manager` pada EC2 Wazuh dihentikan, sedangkan aplikasi, Nginx, dan n8n tetap berjalan. Sebelum setiap kondisi dimulai, dipastikan bahwa IP penguji tidak sedang diblokir dan file yang dipantau pada S02 berada dalam keadaan asli.
+
+#### b. Pelaksanaan
+
+Pada kondisi nonaktif, penguji menjalankan skrip `uji-sqli.py` dan `uji-xss.py` dari IP uji, mengubah konfigurasi Nginx sesuai S02 V1 melalui akun pengelola2, lalu menjalankan skenario SN. Setelah perubahan S02 dipulihkan, layanan Wazuh dinyalakan kembali sampai agent berstatus *Active*, kemudian aktivitas yang sama diulang pada kondisi aktif. Setiap aktivitas dijalankan tiga kali pada setiap kondisi dengan kumpulan *payload* yang sama. Pada kondisi aktif, ulangan berikutnya baru dijalankan setelah blokir 30 menit berakhir.
+
+#### c. Hasil
+
+Hasil pengujian pada kedua kondisi ditunjukkan pada Tabel 4.20 dan Gambar 4.62.
+
+Tabel 4.20. Hasil pengujian SW pada kondisi Wazuh nonaktif dan aktif.
+
+| Aktivitas | Kondisi | Hasil yang diharapkan | Hasil teramati |
+|---|---|---|---|
+| S01 SQL injection | Nonaktif | Ditolak 400 dan tidak ada data bocor; tidak ada alert, blokir IP, maupun Telegram | [isi] |
+| S01 SQL injection | Aktif | Ditolak 400; rule 110100 terbit; IP diblokir 403 selama 30 menit; Telegram terkirim | [isi] |
+| S08 XSS | Nonaktif | Ditolak 400; tidak ada alert, blokir IP, maupun Telegram | [isi] |
+| S08 XSS | Aktif | Ditolak 400; rule 110800 terbit; IP diblokir 403 selama 30 menit; Telegram terkirim | [isi] |
+| S02 V1 | Nonaktif | Halaman utama berubah menjadi promosi judi online tanpa terdeteksi dan tanpa notifikasi | [isi] |
+| S02 V1 | Aktif | Halaman utama berubah; rule 110200 terbit beserta akun pengelola2; Telegram terkirim | [isi] |
+| SN | Nonaktif | Pembelian berhasil sampai email diterima; tidak ada alert | [isi] |
+| SN | Aktif | Pembelian berhasil sampai email diterima; tidak ada alert | [isi] |
+
+[Sisipkan tangkapan layar: (a) terminal penyerang saat Wazuh nonaktif, yaitu seluruh *payload* dijawab 400 dan halaman toko tetap 200; (b) terminal penyerang saat Wazuh aktif, yaitu permintaan setelah *payload* pertama dijawab 403; (c) Wazuh Dashboard dan Telegram yang kosong saat nonaktif dibandingkan dengan yang terisi saat aktif; (d) halaman toko yang berubah pada S02 V1 saat nonaktif tanpa notifikasi.]
+
+Gambar 4.62. Bukti perbandingan kondisi Wazuh nonaktif dan aktif.
+
+#### d. Rekap ulangan
+
+Rekap dari tiga ulangan pada setiap kondisi ditunjukkan pada Tabel 4.21.
+
+Tabel 4.21. Rekap ulangan SW.
+
+| Ukuran | Wazuh nonaktif | Wazuh aktif |
+|---|---|---|
+| *Payload* S01 dan S08 yang ditolak aplikasi | [isi: x/x] | [isi: x/x] |
+| *Payload* yang berhasil membocorkan data atau menjalankan skrip | [isi: x/x] | [isi: x/x] |
+| Serangan S01 dan S08 yang menghasilkan alert | [isi: x/6] | [isi: x/6] |
+| Serangan S01 dan S08 yang diikuti blokir IP | [isi: x/6] | [isi: x/6] |
+| Perubahan file S02 V1 yang terdeteksi | [isi: x/3] | [isi: x/3] |
+| Notifikasi Telegram diterima | [isi: x/9] | [isi: x/9] |
+| Pembelian SN yang berhasil tanpa alert | [isi: x/3] | [isi: x/3] |
+
+#### e. Pembahasan
+
+Hasil skenario SW menunjukkan bahwa mematikan Wazuh tidak membuat SQL injection dan XSS berhasil menembus aplikasi, karena pencegahannya berada pada aplikasi itu sendiri, yaitu *query* terparameter Prisma dan *output encoding* React. Namun, tanpa Wazuh tidak ada pihak yang mengetahui serangan tersebut, sehingga penyerang dapat terus mencoba dari IP yang sama. Hal yang berbeda terjadi pada S02, karena perubahan file melalui SSH tidak melewati aplikasi. Perubahan tersebut tetap berhasil pada kedua kondisi, tetapi hanya dapat diketahui melalui FIM Wazuh, sehingga pada kondisi nonaktif serangan S02 berhasil tanpa diketahui siapa pun. Adapun skenario SN tetap berhasil pada kedua kondisi. Perbandingan kedua kondisi secara menyeluruh dibahas pada Subbab 4.8. [isi: uraian hasil ulangan, termasuk hasil yang tidak sesuai harapan bila ada.]
 
 ## 4.7 Evaluasi Efektivitas Pertahanan
 
-Angka pada Tabel 4.18 sampai Tabel 4.20 diambil dari halaman Laporan Efektivitas (Gambar 4.50) beserta berkas CSV hasil ekspornya. Hasil dari seluruh skenario dirangkum pada Tabel 4.18. Keberhasilan pengendalian bisnis dinilai secara terpisah, sedangkan perhitungan deteksi hanya menggunakan rule sasaran yang memang diwajibkan terbit.
+Angka pada Tabel 4.22 sampai Tabel 4.24 diambil dari halaman Laporan Efektivitas (Gambar 4.50) beserta berkas CSV hasil ekspornya. Hasil dari seluruh skenario dirangkum pada Tabel 4.22. Baris SN hanya berisi FP dan TN, karena skenario tersebut tidak mengandung serangan. Keberhasilan pengendalian bisnis dinilai secara terpisah, sedangkan perhitungan deteksi hanya menggunakan rule sasaran yang memang diwajibkan terbit.
 
-Tabel 4.18. Rekap deteksi per skenario pada versi [isi].
+Tabel 4.22. Rekap deteksi per skenario pada versi [isi].
 
 | Skenario | TP | FN | FP | TN | *Detection rate* | *Precision* | FPR |
 |---|---|---|---|---|---|---|---|
@@ -1830,11 +2051,12 @@ Tabel 4.18. Rekap deteksi per skenario pada versi [isi].
 | S08 | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] |
 | S09 | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] |
 | S10 | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] |
+| SN (normal) | – | – | [isi] | [isi] | – | – | [isi] |
 | Total | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] |
 
-Adapun hasil notifikasi, penegakan, dan kesesuaian dasbor ditunjukkan pada Tabel 4.19.
+Adapun hasil notifikasi, penegakan, dan kesesuaian dasbor ditunjukkan pada Tabel 4.23.
 
-Tabel 4.19. Rekap notifikasi, penegakan, dan kesesuaian dasbor.
+Tabel 4.23. Rekap notifikasi, penegakan, dan kesesuaian dasbor.
 
 | Metrik | Pembilang / penyebut | Hasil |
 |---|---|---|
@@ -1843,9 +2065,9 @@ Tabel 4.19. Rekap notifikasi, penegakan, dan kesesuaian dasbor.
 | Pembatasan perangkat dan akun terverifikasi | [isi] | [isi]% |
 | Kesesuaian dasbor | [isi] | [isi]% |
 
-Hasil pengukuran waktu ditunjukkan pada Tabel 4.20.
+Hasil pengukuran waktu ditunjukkan pada Tabel 4.24.
 
-Tabel 4.20. Rekap waktu deteksi, respons, dan notifikasi.
+Tabel 4.24. Rekap waktu deteksi, respons, dan notifikasi.
 
 | Metrik | Jumlah pasangan data | Rata-rata | Median |
 |---|---|---|---|
@@ -1853,9 +2075,9 @@ Tabel 4.20. Rekap waktu deteksi, respons, dan notifikasi.
 | MTTR | [isi] | [isi] detik | [isi] detik |
 | Latensi notifikasi | [isi] | [isi] detik | [isi] detik |
 
-Adapun pemakaian sumber daya pada kedua server ditunjukkan pada Tabel 4.21.
+Adapun pemakaian sumber daya pada kedua server ditunjukkan pada Tabel 4.25.
 
-Tabel 4.21. Pemakaian CPU dan RAM.
+Tabel 4.25. Pemakaian CPU dan RAM.
 
 | Server | Kondisi | CPU rata-rata | RAM rata-rata |
 |---|---|---|---|
@@ -1870,14 +2092,15 @@ Tabel 4.21. Pemakaian CPU dan RAM.
 
 ## 4.8 Perbandingan Kondisi Wazuh Aktif dan Nonaktif
 
-Untuk memperjelas peran pemantauan, perilaku sistem dibandingkan pada dua kondisi, yaitu Wazuh aktif dan Wazuh nonaktif, dengan prosedur pada Subbab 3.2.5. Pencegahan pada aplikasi tetap menyala di kedua kondisi, sehingga yang dibandingkan adalah peran Wazuh, bukan peran aplikasi. Serangan perwakilan yang dipakai adalah SQL injection (S01) dan XSS (S08) dengan kumpulan payload yang sama, ditambah skenario normal sebagai pembanding. Ringkasan hasilnya ditunjukkan pada Tabel 4.22.
+Untuk memperjelas peran pemantauan, perilaku sistem dibandingkan pada dua kondisi, yaitu Wazuh aktif dan Wazuh nonaktif, berdasarkan hasil skenario SW pada Subbab 4.6.12. Pencegahan pada aplikasi tetap menyala di kedua kondisi, sehingga yang dibandingkan adalah peran Wazuh, bukan peran aplikasi. Aktivitas yang dibandingkan adalah SQL injection (S01) dan XSS (S08) dengan kumpulan payload yang sama, perubahan file pada S02 V1, serta skenario normal (SN). Ringkasan hasilnya ditunjukkan pada Tabel 4.26.
 
-Tabel 4.22. Perbandingan perilaku sistem saat Wazuh nonaktif dan aktif.
+Tabel 4.26. Perbandingan perilaku sistem saat Wazuh nonaktif dan aktif.
 
 | Aspek | Wazuh nonaktif | Wazuh aktif |
 |---|---|---|
 | Pencegahan oleh aplikasi | Tetap berjalan; SQL injection dan XSS tetap ditolak 400 | Tetap berjalan; ditolak 400 |
 | Serangan menembus pertahanan | Tidak; aplikasi tetap menolak dan data tidak bocor | Tidak |
+| Perubahan file di server (S02 V1) | Tetap terjadi dan tidak diketahui siapa pun | Tetap terjadi, tetapi terdeteksi beserta akun pelakunya dan diberitahukan |
 | Deteksi dan pencatatan alert | Tidak ada; kejadian hanya tersimpan pada log mentah aplikasi | Ada; rule sasaran terbit dan tercatat di Wazuh Dashboard |
 | Blokir IP otomatis | Tidak ada; IP penyerang tidak pernah ditahan | Ada; Nginx menolak 403 selama 30 menit |
 | Pembatasan perangkat dan akun | Tetap berjalan untuk kejadian yang memicunya (ditegakkan aplikasi), tetapi tanpa dukungan blokir IP | Berjalan penuh bersama blokir IP |
@@ -1892,20 +2115,20 @@ Pada kondisi aktif, percobaan pertama tetap dijawab 400 oleh aplikasi, lalu dala
 
 Perbedaan ini paling terasa pada serangan yang mengandalkan banyak percobaan, seperti *brute force* (S03), *credential stuffing* (S04), BOLA (S05), dan *reset password abuse* (S10): tanpa blokir otomatis, penyerang dapat terus mencoba walaupun setiap percobaan ditolak aplikasi, sedangkan dengan Wazuh percobaan tersebut dihentikan pada ambang tertentu. Untuk S02, kondisi Wazuh justru menentukan ada atau tidaknya deteksi sama sekali, karena perubahan file melalui SSH tidak ditahan oleh HTTP dan hanya FIM Wazuh yang dapat mengetahuinya; ketika Wazuh nonaktif, perubahan file tidak terdeteksi maupun diberitahukan.
 
-Sebaliknya, skenario normal memberi hasil yang sama pada kedua kondisi. Pelanggan yang menelusuri katalog, masuk, melakukan *checkout* dengan voucher sah, membayar melalui Midtrans Sandbox, dan menerima produk tidak menerbitkan alert, tidak terkena blokir, dan tidak mengalami pembatasan, baik ketika Wazuh aktif maupun nonaktif. Hal ini menegaskan bahwa Wazuh tidak mengganggu aktivitas yang sah dan hanya bereaksi terhadap jejak teknis serangan.
+Sebaliknya, skenario normal (SN) memberi hasil yang sama pada kedua kondisi. Pelanggan yang memilih produk, mengisi data *checkout*, membayar melalui Midtrans Sandbox, melihat halaman pembayaran berhasil, dan menerima email berisi data produk tidak menerbitkan alert, tidak terkena blokir, dan tidak mengalami pembatasan, baik ketika Wazuh aktif maupun nonaktif. Hal ini menegaskan bahwa Wazuh tidak mengganggu aktivitas yang sah dan hanya bereaksi terhadap jejak teknis serangan.
 
-[isi: tangkapan layar perbandingan — (a) layar penyerang saat Wazuh nonaktif: serangan ditolak 400 tetapi situs tetap terbuka dan tidak ada blokir; (b) layar penyerang saat Wazuh aktif: 403 terkunci; (c) dasbor dan Telegram kosong saat nonaktif dibandingkan terisi saat aktif.]
+Bukti tangkapan layar dari kedua kondisi ditunjukkan pada Gambar 4.62.
 
 ## 4.9 Pembahasan
 
 ### 4.9.1 Jawaban Pertanyaan Penelitian
 
-1. **Arsitektur monitoring.** Arsitektur yang dibangun memisahkan aplikasi, basis data, dan SIEM ke sumber daya yang berbeda, dengan n8n di *homelab* sebagai penghubung notifikasi. Pemisahan ini menjaga alert tetap tersimpan apabila server aplikasi dikuasai penyerang, dan membuat basis data tidak dapat dijangkau dari internet (Subbab 4.1).
-2. **Pembentukan dan korelasi log.** Aplikasi mencatat kejadian dalam format JSON yang dibaca oleh agent. Rule tunggal digunakan untuk kejadian yang jelas berbahaya, sedangkan rule korelasi digunakan untuk perilaku yang baru mencurigakan apabila berulang (Subbab 4.2).
-3. **Otomasi notifikasi dan pengendalian akses.** Wazuh memutuskan blokir, agent menjalankan skrip, Nginx menolak IP, dan aplikasi menolak perangkat serta akun. Adapun n8n meneruskan alert ke Telegram dan hasil tindakan ke dasbor (Subbab 4.3).
-4. **Penyajian di dasbor.** Dasbor menampilkan kejadian, status dan riwayat blokir, pembatasan perangkat dan akun, serta laporan efektivitas (Subbab 4.4). Laporan efektivitas menghitung metrik secara otomatis dari catatan alert, hasil pengiriman Telegram, dan riwayat blokir, sehingga administrator cukup menandai awal dan akhir dari setiap percobaan.
-5. **Efektivitas sistem.** [isi: ringkasan dari Tabel 4.18 dan Tabel 4.19.]
-6. **Nilai metrik.** [isi: nilai MTTD, MTTR, *detection rate*, *precision*, FPR, *notification success rate*, dan *blocking success rate* beserta penyebutnya.]
+1. Arsitektur monitoring. Arsitektur yang dibangun memisahkan aplikasi, basis data, dan SIEM ke sumber daya yang berbeda, dengan n8n di *homelab* sebagai penghubung notifikasi. Pemisahan ini menjaga alert tetap tersimpan apabila server aplikasi dikuasai penyerang, dan membuat basis data tidak dapat dijangkau dari internet (Subbab 4.1).
+2. Pembentukan dan korelasi log. Aplikasi mencatat kejadian dalam format JSON yang dibaca oleh agent. Rule tunggal digunakan untuk kejadian yang jelas berbahaya, sedangkan rule korelasi digunakan untuk perilaku yang baru mencurigakan apabila berulang (Subbab 4.2).
+3. Otomasi notifikasi dan pengendalian akses. Wazuh memutuskan blokir, agent menjalankan skrip, Nginx menolak IP, dan aplikasi menolak perangkat serta akun. Adapun n8n meneruskan alert ke Telegram dan hasil tindakan ke dasbor (Subbab 4.3).
+4. Penyajian di dasbor. Dasbor menampilkan kejadian, status dan riwayat blokir, pembatasan perangkat dan akun, serta laporan efektivitas (Subbab 4.4). Laporan efektivitas menghitung metrik secara otomatis dari catatan alert, hasil pengiriman Telegram, dan riwayat blokir, sehingga administrator cukup menandai awal dan akhir dari setiap percobaan.
+5. Efektivitas sistem. [isi: ringkasan dari Tabel 4.22 dan Tabel 4.23.]
+6. Nilai metrik. [isi: nilai MTTD, MTTR, *detection rate*, *precision*, FPR, *notification success rate*, dan *blocking success rate* beserta penyebutnya.]
 
 ### 4.9.2 Perbandingan dengan Penelitian Terdahulu
 
