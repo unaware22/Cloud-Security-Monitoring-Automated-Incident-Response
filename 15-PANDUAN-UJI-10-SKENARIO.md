@@ -846,7 +846,7 @@ Untuk 10 percobaan, pakai beberapa akun uji bergantian atau tunggu 15 menit agar
 | Lapisan | Kenapa lapisan ini | Tools | Parameter dan artinya |
 |---|---|---|---|
 | 7 Aplikasi | Penyerang menambahkan kolom diskon atau total harga ke isi permintaan checkout. Isi itu dibandingkan dengan aturan harga di server | Route order dan voucher, Prisma transaction, Wazuh | Diskon dan harga selalu dihitung ulang server; permintaan yang membawa kolom harga ditolak; voucher sekali pakai per akun; rule **110702** level 10 |
-| 3 Jaringan | Tampilan toko tidak pernah mengirim kolom harga, jadi permintaan seperti itu pasti disengaja dan IP-nya ditahan | Active Response, Nginx `deny` | Rule 110702 langsung memblokir **1800 detik** + Telegram |
+| 3 Jaringan | Tampilan toko tidak pernah mengirim kolom harga, jadi permintaan seperti itu pasti disengaja dan IP-nya ditahan; perangkat dan akun yang dipakai juga dibatasi aplikasi | Active Response, Nginx `deny`, Device & Akun Ban | Rule 110702 langsung memblokir **1800 detik** + Telegram |
 
 **Yang menutup akar masalah.**
 
@@ -854,7 +854,7 @@ Untuk 10 percobaan, pakai beberapa akun uji bergantian atau tunggu 15 menit agar
 |---|---|---|
 | Pencegahan | Validasi di server (login, masa berlaku, minimal belanja, sekali pakai per akun); diskon dihitung server; **kunci transaksi per voucher+akun** (`pg_advisory_xact_lock`) menutup race condition; request yang membawa field harga (`total_amount`, `discount_amount`, dll.) **ditolak** | Voucher seed HEMAT5K: Rp5.000, minimal Rp30.000, kuota 100 penukaran untuk semua akun |
 | Deteksi | `voucher_abuse_attempt` (`reason=reuse`) → **110700** dan **110701**; manipulasi harga → **110702** | — |
-| Respons | **Manipulasi nilai diskon (110702): tolak + blokir IP 30 menit + Telegram.** Pemakaian ulang voucher: tolak + catat | Active Response timeout 1800 |
+| Respons | **Manipulasi nilai diskon (110702): tolak + blokir IP 30 menit + Telegram + ban perangkat dan akun 30 menit.** Pemakaian ulang voucher: tolak + catat | Active Response timeout 1800 |
 
 **Bukti tambahan: pakai ulang voucher (tercatat, tanpa blokir).**
 
@@ -910,17 +910,37 @@ Untuk 10 percobaan, pakai beberapa akun uji bergantian atau tunggu 15 menit agar
 
    Kuota ini **tidak menghasilkan event keamanan**, karena voucher yang habis adalah keadaan normal, bukan serangan. Jika kuota hampir habis dan banyak orang checkout bersamaan, kuncian transaksi memastikan penukaran tidak melebihi 100: yang kalah berebut menerima 409 "Kuota voucher HEMAT5K sudah habis".
 
-**Langkah uji (varian inti, 10×): manipulasi nilai diskon voucher (rule 110702).** Jalankan dari **IP uji** (bukan IP admin), karena varian ini memblokir IP selama 30 menit.
+**Langkah uji (varian inti, 10×): manipulasi nilai diskon voucher (rule 110702).** Jalankan dari **IP uji** (bukan IP admin), karena varian ini memblokir IP selama 30 menit dan mem-ban perangkat serta akun uji.
 
-1. Di halaman checkout akun uji (CAPTCHA diselesaikan, jangan klik bayar), jalankan potongan `fetch` di langkah 3 dengan `voucher_code: 'HEMAT5K'` dan tambahan kolom diskon sebesar harga produk, misalnya `discount_amount: 35000` (diskon 100%). Mengirim kolom `total_amount` yang diubah memicu rule 110702 yang sama, jadi tidak diuji sebagai varian terpisah.
-2. **Hasil:** permintaan ditolak tanpa pesanan baru. Event `checkout_tampering_attempt` tercatat, lalu alert **110702**, Telegram, dan Active Response memblokir IP uji.
-3. Muat ulang halaman toko dari IP uji: **403** oleh Nginx. Halaman IP Response menampilkan IP uji dengan masa berlaku 30 menit.
-4. ADMIN: `grep -F 'checkout_tampering_attempt' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 1 | cut -c1-230` dan `sudo tail -n 3 /var/ossec/logs/saladinshop-active-response.log`.
-5. Tunggu 30 menit atau buka blokir dari dasbor sebelum ulangan berikutnya.
+1. **Login akun uji** di Firefox, buka halaman checkout produk (misalnya `/checkout/acc-minecraft-java-bedrock-edition`), selesaikan CAPTCHA, **jangan** klik bayar. Tekan **Mulai** di Laporan Efektivitas (S07).
+2. **F12 → Console**, tempel kode ini (kolom diskon = harga produk, jadi diskon 100%). Pakai email uji, bukan email pribadi:
+
+   ```javascript
+   (async () => {
+     const r = await fetch('/api/orders', {
+       method: 'POST', credentials: 'same-origin',
+       headers: { 'Content-Type': 'application/json' },
+       body: JSON.stringify({
+         product_id: 'acc-minecraft-java-bedrock-edition', quantity: 1,
+         customer_name: 'Uji Voucher', customer_email: 'GANTI_EMAIL_AKUN_UJI',
+         customer_phone: '081200000002', payment_method: 'va_bca',
+         voucher_code: 'HEMAT5K', discount_amount: 199000,
+         turnstile_token: window.turnstile.getResponse()
+       })
+     });
+     console.log(r.status, await r.json());
+   })();
+   ```
+
+3. **Hasil:** `400 "Data pesanan tidak valid."`, tanpa pesanan baru. Event `checkout_tampering_attempt` (`fields=discount_amount`) tercatat, lalu alert **110702**, Telegram, Active Response memblokir IP uji, dan aplikasi mem-ban **perangkat dan akun** uji 30 menit (`device_banned` 111100, `account_banned` 111101).
+4. Muat ulang halaman dari IP uji: **403** oleh Nginx. Cek **IP Response** (IP uji, 30 menit) dan **Device & Akun Ban** (baris Perangkat dan Akun, pemicu `checkout_tampering_attempt`).
+5. **Varian VPN:** nyalakan VPN di **Firefox yang sama** → tetap **403** dari aplikasi ("Akses perangkat ini dibatasi sementara"). Lalu buka dari **browser lain** (Chromium) dengan VPN → halaman toko terbuka.
+6. ADMIN: `grep -E 'checkout_tampering_attempt|device_banned|account_banned' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 3 | cut -c1-230` dan `sudo tail -n 3 /var/ossec/logs/saladinshop-active-response.log`.
+7. Tunggu blokir IP dibuka otomatis (30 menit, `wazuh:auto-expire`), lalu buka ban perangkat dan akun di **Device & Akun Ban** sebelum ulangan berikutnya.
 
 **Temuan (cukup disebut di pembahasan, tidak diuji 10×):** race condition pada pemakaian voucher ditutup dengan kunci transaksi. Manipulasi harga dari klien pada uji 3 November 2026 (total tetap Rp196.108, bukan Rp1.000) sekarang ditolak, dicatat sebagai `checkout_tampering_attempt`, dan memicu blokir IP melalui rule 110702.
 
-**Penjelasan untuk dosen.** "Penyalahgunaan voucher adalah serangan pada logika bisnis, bukan pada kode. Aturan sekali pakai dipaksakan di server dan dikunci per transaksi, sehingga request langsung maupun checkout bersamaan tidak bisa memakai voucher dua kali. Yang diblokir adalah upaya mengubah nilai diskon dari browser: tampilan toko tidak pernah mengirim kolom diskon atau harga, jadi permintaan seperti itu pasti disengaja. Diskon selalu dihitung ulang di server, jadi diskon 100% tidak pernah berlaku. Pakai ulang voucher hanya dicatat karena pelanggan bisa lupa."
+**Penjelasan untuk dosen.** "Penyalahgunaan voucher adalah serangan pada logika bisnis, bukan pada kode. Aturan sekali pakai dipaksakan di server dan dikunci per transaksi, sehingga request langsung maupun checkout bersamaan tidak bisa memakai voucher dua kali. Yang diblokir adalah upaya mengubah nilai diskon dari browser: tampilan toko tidak pernah mengirim kolom diskon atau harga, jadi permintaan seperti itu pasti disengaja. Karena dilakukan dari browser akun pelanggan sendiri, perangkat dan akunnya juga di-ban, jadi ganti IP lewat VPN tidak membantu. Diskon selalu dihitung ulang di server, jadi diskon 100% tidak pernah berlaku. Pakai ulang voucher hanya dicatat karena pelanggan bisa lupa."
 
 ---
 
@@ -1267,7 +1287,7 @@ Hitung: pembelian berhasil x/10, email diterima x/10, FP (ulangan yang ada alert
 | S04 | Credential stuffing | Daftar kredensial (email berbeda) dari skrip | 110402 | **Blokir** IP + Telegram |
 | S05 | BOLA | Akun B membuka pesanan akun A | 110500 / 110501 | **Blokir** IP + ban perangkat dan akun |
 | S06 | Fake order oleh bot | 3 checkout tanpa token Turnstile dalam 5 menit | 110602 → 110603 | **Blokir** IP + Telegram |
-| S07 | Voucher abuse (manipulasi diskon) | Kolom diskon diubah sampai 100% | 110702 | **Blokir** IP + Telegram |
+| S07 | Voucher abuse (manipulasi diskon) | Kolom diskon diubah sampai 100% | 110702 | **Blokir** IP + Telegram + ban perangkat dan akun |
 | S08 | XSS | `<script>` di URL halaman | 110800 | **Blokir** IP + ban perangkat |
 | S09 | Webhook palsu | Tanda tangan palsu (penyerang tidak tahu server key) | 110900 | **Blokir** IP + Telegram (IP Midtrans dikecualikan) |
 | S10 | Reset password abuse | 3 token reset palsu dalam 15 menit | 111002 → 111003 | **Blokir** IP + Telegram |

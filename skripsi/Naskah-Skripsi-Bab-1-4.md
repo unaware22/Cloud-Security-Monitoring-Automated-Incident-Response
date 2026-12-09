@@ -305,7 +305,7 @@ Tabel 3.7. Tingkat respons.
 
 | Tingkat | Skenario | Alasan | Tindakan |
 |---|---|---|---|
-| Blokir | S01, S03 dan S04 melalui skrip, S05, S06 (pesanan oleh bot), S07 (manipulasi diskon), S08, S09, S10 (token reset palsu) | Serangan yang memerlukan pengetahuan dan alat peretasan, seperti mengubah permintaan, memakai skrip dari terminal, atau memalsukan pemberitahuan, sehingga tidak dilakukan pelanggan biasa | Blokir IP 30 menit oleh Nginx; pada S01, S05, dan S08 ditambah pembatasan perangkat atau akun oleh aplikasi |
+| Blokir | S01, S03 dan S04 melalui skrip, S05, S06 (pesanan oleh bot), S07 (manipulasi diskon), S08, S09, S10 (token reset palsu) | Serangan yang memerlukan pengetahuan dan alat peretasan, seperti mengubah permintaan, memakai skrip dari terminal, atau memalsukan pemberitahuan, sehingga tidak dilakukan pelanggan biasa | Blokir IP 30 menit oleh Nginx; pada S01, S05, S07, dan S08 ditambah pembatasan perangkat atau akun oleh aplikasi |
 | Batasi dan catat | Login gagal berulang melalui browser (pengaman pendukung S03 dan S04 yang tidak diuji sebagai varian), serta kejadian pendukung S06 (batas pesanan belum dibayar), S07 (pemakaian ulang voucher), dan S10 (tautan reset kedaluwarsa atau banjir permintaan reset) | Perilaku yang juga dapat dilakukan pelanggan biasa, misalnya lupa kata sandi, dan aplikasi sudah menahannya sehingga pelaku tidak memperoleh keuntungan | Permintaan ditolak atau dibatasi (kode 400/429); login dikunci 15 menit setelah lima kegagalan; kejadian dicatat tanpa Telegram |
 | Beri tahu dan pulihkan | S02 | Perubahan dilakukan melalui SSH, bukan melalui HTTP, sehingga blokir IP pada Nginx tidak menghentikannya | Telegram memuat file yang berubah, sedangkan alert Wazuh mencatat akun dan proses yang mengubahnya; administrator memulihkan file dan mencabut akses akun yang dipakai |
 
@@ -646,7 +646,7 @@ Tabel 3.21. Lapisan OSI utama pada setiap skenario.
 | S04 *Credential stuffing* | 7 dan 3 | Daftar kredensial dicoba pada banyak akun melalui form login dengan skrip; perbedaan akun per IP hanya terlihat di aplikasi, sedangkan sumbernya diblokir berdasarkan IP | 3 login tanpa token ke akun yang berbeda dalam 300 detik, rule 110402 level 12, blokir 1800 detik |
 | S05 BOLA | 7 dan 3 | Penyerang mengganti kode pesanan pada URL; kepemilikan pesanan hanya dapat diperiksa aplikasi; percobaan berulang diblokir | Pesanan milik akun lain dijawab 404; rule 110501 level 12 setelah 3 kejadian dalam 300 detik; blokir 1800 detik |
 | S06 *Checkout abuse* | 7 dan 3 | Pembeda bot dan pembeli adalah token Turnstile pada isi permintaan; pola berulang dari satu IP diblokir | Rule 110603 level 10 setelah 3 *checkout* tanpa token dalam 300 detik; maksimal 3 pesanan belum dibayar per akun dan 5 per IP; blokir 1800 detik |
-| S07 *Voucher abuse* | 7 dan 3 | Kolom diskon atau harga ditambahkan pada isi permintaan; tampilan toko tidak pernah mengirim kolom tersebut sehingga permintaan itu disengaja | Harga dihitung ulang di server; rule 110702 level 10; blokir 1800 detik |
+| S07 *Voucher abuse* | 7 dan 3 | Kolom diskon atau harga ditambahkan pada isi permintaan; tampilan toko tidak pernah mengirim kolom tersebut sehingga permintaan itu disengaja | Harga dihitung ulang di server; rule 110702 level 10; blokir 1800 detik; pembatasan perangkat dan akun 30 menit |
 | S08 XSS | 7 dan 3 | Kode skrip diselipkan pada kolom pencarian agar dijalankan di browser pengunjung; setelah terdeteksi, IP diblokir | URL di-*decode* sampai tiga putaran, pola skrip ditolak 400; rule 110800 level 10; blokir 1800 detik |
 | S09 Manipulasi *webhook* | 7 dan 3 | Tanda tangan pemberitahuan pembayaran hanya dapat dicocokkan aplikasi dengan *server key*; pelanggan tidak pernah mengirim *webhook* | Tanda tangan SHA-512 salah ditolak 403 (110900, level 12); blokir 1800 detik; IP Midtrans dikecualikan |
 | S10 *Reset password abuse* | 7 dan 3 | Token palsu dimasukkan pada tautan reset; token hanya dapat dicocokkan aplikasi dengan token yang pernah diterbitkan | Token 256 bit, berlaku 1 jam, sekali pakai; rule 111003 level 12 setelah 3 token palsu dalam 900 detik; blokir 1800 detik |
@@ -673,7 +673,7 @@ Tabel 3.22. Skenario pengujian.
 | S04 *Credential stuffing* | Daftar pasangan email dan kata sandi dicoba pada banyak akun dengan skrip dari terminal Kali Linux | Turnstile; login dari IP yang mencoba banyak akun dikunci 15 menit | Rule 110402, blokir IP 30 menit dan Telegram |
 | S05 BOLA | Akun B membuka detail pesanan milik akun A dengan memakai kode pesanan akun A | Setiap *query* pesanan mensyaratkan pemilik sama dengan akun yang login; akun lain menerima 404 | Rule 110500 dan 110501; blokir IP 30 menit; perangkat dan akun dibatasi setelah 3 kejadian dalam 10 menit |
 | S06 *Checkout abuse* (pesanan oleh bot) | Skrip mengirim permintaan *checkout* berulang tanpa token Turnstile yang sah | Turnstile wajib pada *checkout*; maksimal 3 pesanan belum dibayar per akun dan 5 per IP; pembatas laju Nginx | Rule 110602 setiap kejadian; 110603 setelah 3 kejadian dalam 5 menit; blokir IP 30 menit dan Telegram |
-| S07 *Voucher abuse* (manipulasi diskon) | Menambahkan kolom diskon atau total harga pada permintaan *checkout*, misalnya diskon 100% | Diskon dihitung ulang di server; permintaan yang membawa kolom harga ditolak | Rule 110702; blokir IP 30 menit dan Telegram |
+| S07 *Voucher abuse* (manipulasi diskon) | Menambahkan kolom diskon atau total harga pada permintaan *checkout*, misalnya diskon 100% | Diskon dihitung ulang di server; permintaan yang membawa kolom harga ditolak | Rule 110702; blokir IP 30 menit dan Telegram; perangkat dan akun pelaku dibatasi |
 | S08 XSS | Penanda skrip tidak berbahaya pada kolom pencarian | Deteksi pola setelah URL di-*decode*; *output encoding* React | Rule 110800; blokir IP dan perangkat 30 menit |
 | S09 Manipulasi *webhook* | Pemberitahuan pembayaran palsu dengan tanda tangan salah, karena penyerang tidak mengetahui *server key* | Verifikasi tanda tangan SHA-512; pencocokan nominal sebagai pengaman tambahan | Rule 110900; ditolak 403; blokir IP 30 menit dan Telegram; IP Midtrans dikecualikan |
 | S10 *Reset password abuse* | Membuka tautan reset dengan token palsu tiga kali dalam 15 menit untuk mengambil alih akun | Token acak 256 bit yang disimpan dalam bentuk *hash*, berlaku 1 jam, sekali pakai, dan mencabut semua sesi setelah dipakai; tautan dibuat dari alamat aplikasi, bukan dari header permintaan; Turnstile; pembatas laju; pesan lupa kata sandi yang sama untuk semua email | Rule 111002 setiap token palsu; 111003 setelah 3 token palsu; blokir IP 30 menit dan Telegram |
@@ -1829,11 +1829,11 @@ Browser pelanggan yang sah selalu memperoleh token Turnstile sebelum *checkout*,
 
 #### a. Tujuan dan kondisi awal
 
-Pengujian ini bertujuan untuk memeriksa apakah nilai diskon voucher dapat diubah dari browser dan apakah percobaan tersebut dapat dihentikan dengan blokir. Voucher uji HEMAT5K memberikan potongan Rp5.000 dengan minimal belanja Rp30.000.
+Pengujian ini bertujuan untuk memeriksa apakah nilai diskon voucher dapat diubah dari browser dan apakah percobaan tersebut dapat dihentikan dengan blokir IP serta pembatasan perangkat dan akun. Voucher uji HEMAT5K memberikan potongan Rp5.000 dengan minimal belanja Rp30.000.
 
 #### b. Pelaksanaan
 
-Dari IP uji, penguji mengirim permintaan *checkout* dengan voucher HEMAT5K yang ditambah kolom diskon sebesar harga produk, sehingga diskon menjadi 100%.
+Dari IP uji, penguji yang sudah login dengan akun uji membuka halaman *checkout*, lalu melalui *console* browser mengirim permintaan *checkout* dengan voucher HEMAT5K yang ditambah kolom diskon sebesar harga produk, sehingga diskon menjadi 100%. Setelah itu, penguji membuka halaman toko dari IP yang sama, dari browser yang sama melalui VPN, dan dari browser lain melalui VPN.
 
 #### c. Hasil
 
@@ -1843,10 +1843,14 @@ Tabel 4.14. Hasil pengujian S07.
 
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
-| Kolom diskon diubah menjadi 100% | Ditolak; tidak ada pesanan; rule 110702; Telegram; Active Response memblokir IP | [isi] |
-| Akses penguji setelahnya | Ditolak 403 oleh Nginx selama 30 menit, lalu pulih otomatis | [isi] |
+| Kolom diskon diubah menjadi 100% | Ditolak 400; tidak ada pesanan; rule 110702; Telegram; Active Response memblokir IP | [isi] |
+| Pembatasan perangkat dan akun | Perangkat dan akun uji dibatasi 30 menit (rule 111100 dan 111101) | [isi] |
+| Akses penguji setelahnya | Ditolak 403 oleh Nginx | [isi] |
+| Browser yang sama melalui VPN | Ditolak karena perangkat dibatasi, walaupun IP berganti | [isi] |
+| Browser lain melalui VPN | Situs dapat dibuka karena IP dan perangkatnya berbeda | [isi] |
+| Pemulihan blokir IP | Blokir dibuka otomatis setelah 30 menit | [isi] |
 
-[Sisipkan tangkapan layar: (a) permintaan dengan kolom diskon yang diubah dan respons penolakannya, (b) alert 110702, (c) pesan Telegram, (d) halaman 403 dan baris IP uji pada IP Response.]
+[Sisipkan tangkapan layar: (a) permintaan dengan kolom diskon yang diubah dan respons penolakannya pada *console* browser, (b) pesan Telegram alert 110702, (c) Laporan Efektivitas, (d) kejadian `checkout_tampering_attempt` dan pembatasan perangkat dan akun pada Security Events, (e) IP Response, (f) Device & Account Ban, (g) halaman 403, (h) browser yang sama melalui VPN, (i) browser lain melalui VPN, (j) blokir dibuka otomatis.]
 
 Gambar 4.57. Bukti deteksi dan respons S07.
 
@@ -1856,7 +1860,7 @@ Gambar 4.57. Bukti deteksi dan respons S07.
 
 #### e. Pembahasan
 
-Diskon dihitung ulang di server berdasarkan data voucher, sehingga nilai yang dikirim browser tidak pernah dipakai. Tampilan toko juga tidak pernah mengirim kolom diskon atau total harga, sehingga permintaan yang membawa kolom tersebut pasti sudah diubah dengan sengaja. Oleh karena itu, percobaan ini langsung diblokir tanpa menunggu pola berulang. Pengujian difokuskan pada manipulasi nilai diskon; adapun manipulasi kolom total harga ditangani oleh rule 110702 yang sama sehingga tidak diuji sebagai varian terpisah. Pemakaian ulang voucher sekali pakai tetap ditolak dan dicatat sebagai rule 110701 tanpa blokir, karena pelanggan dapat saja lupa bahwa vouchernya sudah dipakai. Adapun penukaran bersamaan diatur bergiliran dengan penguncian transaksi PostgreSQL, sehingga kuota tidak terlampaui. [isi: uraian hasil ulangan.]
+Diskon dihitung ulang di server berdasarkan data voucher, sehingga nilai yang dikirim browser tidak pernah dipakai. Tampilan toko juga tidak pernah mengirim kolom diskon atau total harga, sehingga permintaan yang membawa kolom tersebut pasti sudah diubah dengan sengaja. Oleh karena itu, percobaan ini langsung diblokir tanpa menunggu pola berulang. Karena pengubahan dilakukan dari browser milik pelanggan yang sedang login, aplikasi juga membatasi perangkat dan akun tersebut, sehingga pelaku tidak dapat melanjutkan hanya dengan berganti IP melalui VPN. Pengujian difokuskan pada manipulasi nilai diskon; adapun manipulasi kolom total harga ditangani oleh rule 110702 yang sama sehingga tidak diuji sebagai varian terpisah. Pemakaian ulang voucher sekali pakai tetap ditolak dan dicatat sebagai rule 110701 tanpa blokir, karena pelanggan dapat saja lupa bahwa vouchernya sudah dipakai. Adapun penukaran bersamaan diatur bergiliran dengan penguncian transaksi PostgreSQL, sehingga kuota tidak terlampaui. [isi: uraian hasil ulangan.]
 ### 4.6.8 S08 Cross-Site Scripting (XSS)
 
 #### a. Tujuan dan kondisi awal
