@@ -1773,11 +1773,43 @@ Tabel 4.13. Hasil pengujian S06.
 
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
-| Permintaan ke-1 sampai ke-3 tanpa token | Ditolak 400; tidak ada pesanan; rule 110602 tercatat | [isi] |
-| Permintaan ke-3 dalam 5 menit | Rule 110603; Telegram; Active Response memblokir IP | [isi] |
-| Akses penguji setelahnya | Ditolak 403 oleh Nginx selama 30 menit, lalu pulih otomatis | [isi] |
+| Permintaan ke-1 sampai ke-3 tanpa token | Ditolak 400; tidak ada pesanan; rule 110602 tercatat | Sesuai; pada 9 Desember 2026 pukul 13.36 WIB ketiga permintaan dari IP penguji 114.10.78.60 dijawab 400, tidak ada pesanan yang terbentuk, dan ketiganya tercatat di Security Events sebagai `bot_order_attempt` dengan rule 110602, *payload* `turnstile_token=missing`, dan kode 400 |
+| Permintaan ke-3 dalam 5 menit | Rule 110603; Telegram; Active Response memblokir IP | Sesuai; alert 110603 tercatat pukul 13.36.42 WIB dengan deskripsi *Repeated bot order attempts*; Telegram terkirim pukul 13.36; Laporan Efektivitas menilai percobaan sebagai TP dengan waktu deteksi 1,117 detik dan waktu blokir 2,894 detik; IP penguji tercatat di IP Response pukul 13.36 WIB oleh `wazuh-active-response` dengan masa blokir sampai 14.06 WIB |
+| Ban perangkat dan akun | Tidak ada ban perangkat maupun akun, karena skrip tidak menyimpan *cookie* perangkat dan tidak login | Sesuai; halaman Device & Account Ban tidak menampilkan pembatasan aktif, dan riwayatnya hanya berisi pembatasan lama dari S05 |
+| Akses penguji setelahnya | Ditolak 403 oleh Nginx selama 30 menit, lalu pulih otomatis | Sesuai; pemeriksaan halaman toko dengan `curl` setelah permintaan ketiga dijawab 403, dan halaman toko dari Firefox tanpa VPN dijawab *403 Forbidden* oleh Nginx |
+| Penguji berganti IP melalui VPN pada browser | Situs dapat dibuka kembali karena yang diblokir hanya IP | Sesuai; melalui ekstensi VPN dengan lokasi Singapura pukul 13.41 WIB, halaman toko dapat dibuka kembali dari browser penguji |
 
-[Sisipkan tangkapan layar: (a) keluaran `curl` berisi tiga respons 400, (b) alert 110603, (c) pesan Telegram, (d) halaman 403 dan baris IP uji pada IP Response.]
+![Keluaran curl S06](gambar-bab4/s06-curl.png)
+
+(a) Pemeriksaan waktu, IP penguji, dan halaman toko (200), lalu tiga permintaan *checkout* tanpa token Turnstile dijawab 400 dan akses setelahnya dijawab 403.
+
+![Telegram S06](gambar-bab4/s06-telegram.png)
+
+(b) Notifikasi Telegram alert 110603 pukul 13.36 WIB.
+
+![Laporan Efektivitas S06](gambar-bab4/s06-laporan.png)
+
+(c) Laporan Efektivitas menilai percobaan TP dengan waktu deteksi 1,117 detik dan waktu blokir 2,894 detik.
+
+![Security Events S06](gambar-bab4/s06-security-events.png)
+
+(d) Tiga kejadian `bot_order_attempt` (rule 110602, kode 400) dengan *payload* `turnstile_token=missing` dari IP penguji pada Security Events pukul 13.36 WIB.
+
+![IP Response S06](gambar-bab4/s06-ip-response.png)
+
+(e) IP penguji terblokir otomatis oleh Wazuh Active Response pukul 13.36 WIB sampai 14.06 WIB.
+
+![Device & Account Ban S06](gambar-bab4/s06-device-ban.png)
+
+(f) Device & Account Ban tidak menampilkan pembatasan aktif; riwayatnya hanya berisi pembatasan lama dari S05.
+
+![Nginx 403 S06](gambar-bab4/s06-nginx-403.png)
+
+(g) Halaman toko dari IP yang diblokir dijawab *403 Forbidden* oleh Nginx.
+
+![Akses melalui VPN S06](gambar-bab4/s06-vpn.png)
+
+(h) Halaman toko dapat dibuka kembali melalui VPN lokasi Singapura pukul 13.41 WIB.
 
 Gambar 4.56. Bukti deteksi dan respons S06.
 
@@ -1787,7 +1819,7 @@ Gambar 4.56. Bukti deteksi dan respons S06.
 
 #### e. Pembahasan
 
-Browser pelanggan yang sah selalu memperoleh token Turnstile sebelum *checkout*, sehingga permintaan berulang tanpa token hanya mungkin berasal dari skrip. Satu kali kegagalan token memang dapat terjadi pada pelanggan, misalnya karena token kedaluwarsa, sehingga rule 110602 hanya mencatat kejadian tersebut. Namun, tiga kegagalan dalam lima menit dari IP yang sama akan memicu rule 110603 yang memblokir IP. Batas tiga pesanan belum dibayar per akun tetap berlaku sebagai pengaman bisnis, tetapi penolakan karena batas tersebut hanya dicatat, karena dapat dialami oleh pelanggan yang lupa membayar. Pada uji pendahuluan sebelumnya, pesanan yang ditolak karena batas tersebut awalnya hanya membuat halaman dimuat ulang, sehingga kemudian ditambahkan pesan penjelasan bagi pelanggan. [isi: uraian hasil ulangan.]
+Browser pelanggan yang sah selalu memperoleh token Turnstile sebelum *checkout*, sehingga permintaan berulang tanpa token hanya mungkin berasal dari skrip. Satu kali kegagalan token memang dapat terjadi pada pelanggan, misalnya karena token kedaluwarsa, sehingga rule 110602 hanya mencatat kejadian tersebut. Namun, tiga kegagalan dalam lima menit dari IP yang sama akan memicu rule 110603 yang memblokir IP. Batas tiga pesanan belum dibayar per akun tetap berlaku sebagai pengaman bisnis, tetapi penolakan karena batas tersebut hanya dicatat, karena dapat dialami oleh pelanggan yang lupa membayar. Pada uji pendahuluan sebelumnya, pesanan yang ditolak karena batas tersebut awalnya hanya membuat halaman dimuat ulang, sehingga kemudian ditambahkan pesan penjelasan bagi pelanggan. Percobaan 9 Desember 2026 memperlihatkan bahwa token Turnstile diperiksa sebelum data produk diproses, sehingga ketiga permintaan bot langsung ditolak tanpa membentuk pesanan. Permintaan ketiga memicu rule 110603 dalam waktu sekitar satu detik, lalu IP penguji diblokir kurang dari tiga detik setelah alert. Karena skrip tidak menyimpan *cookie* perangkat dan tidak login, tidak ada pembatasan perangkat maupun akun, sehingga penguji dapat kembali membuka situs setelah berganti IP melalui VPN. Hal ini menunjukkan bahwa blokir IP efektif menghentikan bot dari IP yang sama, tetapi bot yang berganti IP tetap akan tertahan oleh kewajiban token Turnstile pada setiap *checkout*.
 ### 4.6.7 S07 Voucher Abuse (Manipulasi Nilai Diskon)
 
 #### a. Tujuan dan kondisi awal
