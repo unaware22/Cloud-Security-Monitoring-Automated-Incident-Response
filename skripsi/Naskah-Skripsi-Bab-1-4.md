@@ -1833,7 +1833,7 @@ Pengujian ini bertujuan untuk memeriksa apakah nilai diskon voucher dapat diubah
 
 #### b. Pelaksanaan
 
-Dari IP uji, penguji yang sudah login dengan akun uji membuka halaman *checkout*, lalu melalui *console* browser mengirim permintaan *checkout* dengan voucher HEMAT5K yang ditambah kolom diskon sebesar harga produk, sehingga diskon menjadi 100%. Setelah itu, penguji membuka halaman toko dari IP yang sama, dari browser yang sama melalui VPN, dan dari browser lain melalui VPN.
+Dari IP uji, penguji yang sudah login dengan akun uji membuka halaman *checkout*, lalu melalui *console* browser mengirim permintaan *checkout* dengan voucher HEMAT5K yang ditambah kolom diskon sebesar harga produk, sehingga diskon menjadi 100%. Setelah itu, penguji membuka halaman toko dari IP yang sama, dari browser yang sama melalui VPN, dan dari browser lain melalui VPN dengan lokasi berbeda, lalu mencoba login kembali ke akun uji dari browser dan jaringan lain.
 
 #### c. Hasil
 
@@ -1843,14 +1843,65 @@ Tabel 4.14. Hasil pengujian S07.
 
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
-| Kolom diskon diubah menjadi 100% | Ditolak 400; tidak ada pesanan; rule 110702; Telegram; Active Response memblokir IP | [isi] |
-| Pembatasan perangkat dan akun | Perangkat dan akun uji dibatasi 30 menit (rule 111100 dan 111101) | [isi] |
-| Akses penguji setelahnya | Ditolak 403 oleh Nginx | [isi] |
-| Browser yang sama melalui VPN | Ditolak karena perangkat dibatasi, walaupun IP berganti | [isi] |
-| Browser lain melalui VPN | Situs dapat dibuka karena IP dan perangkatnya berbeda | [isi] |
-| Pemulihan blokir IP | Blokir dibuka otomatis setelah 30 menit | [isi] |
+| Kolom diskon diubah menjadi 100% | Ditolak 400; tidak ada pesanan; rule 110702; Telegram; Active Response memblokir IP | Sesuai; pada 9 Desember 2026 pukul 15.41 WIB permintaan *checkout* produk `acc-minecraft-java-bedrock-edition` (Rp199.000) dengan voucher HEMAT5K dan `discount_amount` 199000 dari IP penguji 114.10.79.72 dijawab 400 "Data pesanan tidak valid." tanpa pesanan baru; kejadian `checkout_tampering_attempt` tercatat dengan *payload* `fields=discount_amount`; alert 110702 terkirim ke Telegram pukul 15.41; Laporan Efektivitas menilai percobaan sebagai TP dengan waktu deteksi 1,265 detik dan waktu blokir 2,106 detik; IP penguji tercatat di IP Response oleh `wazuh-active-response` sampai 16.11 WIB |
+| Pembatasan perangkat dan akun | Perangkat dan akun uji dibatasi 30 menit (rule 111100 dan 111101) | Sesuai; pada saat yang sama aplikasi mencatat `device_banned` (rule 111100) dan `account_banned` (rule 111101); Device & Account Ban menampilkan perangkat ff5cebc7e630 dan akun c9841dc5 dengan pemicu `checkout_tampering_attempt`, berlaku pukul 15.41 sampai 16.11 WIB |
+| Akses penguji setelahnya | Ditolak 403 oleh Nginx | Sesuai; halaman toko dari IP penguji tanpa VPN dijawab *403 Forbidden* oleh Nginx |
+| Browser yang sama melalui VPN | Ditolak 403 oleh aplikasi karena perangkat dibatasi; rule 111102; IP baru ikut diblokir | Sesuai; melalui VPN lokasi Singapura (IP 91.242.241.58), Firefox yang sama dijawab 403 dengan pesan "Akses perangkat ini dibatasi sementara karena aktivitas mencurigakan."; kejadian `banned_device_request` (rule 111102) tercatat pukul 15.42 WIB, Telegram terkirim, dan IP VPN tersebut ikut diblokir sampai 16.12 WIB; Device & Account Ban menandai "IP berubah – kemungkinan VPN" |
+| Login ke akun yang dibatasi | Ditolak karena akun dibatasi; rule 111103 dicatat tanpa blokir | Sesuai; login akun uji dari browser dan jaringan lain pukul 15.45 WIB ditolak dengan pesan "Akun ini dibatasi sementara karena aktivitas mencurigakan." dan tercatat sebagai `banned_account_request` (rule 111103) |
+| Browser lain melalui VPN | Situs dapat dibuka karena IP dan perangkatnya berbeda | Sesuai; melalui Chromium dengan VPN lokasi Amsterdam, halaman toko dapat dibuka |
+| Pemulihan blokir IP | Blokir kedua IP dibuka otomatis setelah 30 menit | Sesuai; blokir IP penguji dibuka oleh `wazuh:auto-expire` pukul 16.11 WIB dan blokir IP VPN pukul 16.12 WIB, masing-masing tepat 30 menit setelah blokir; IP Response tidak lagi menampilkan IP yang terblokir, dan pukul 16.14 WIB halaman toko dapat dibuka kembali dari Firefox penguji tanpa VPN dalam keadaan belum login karena sesi akun sudah dicabut saat pembatasan |
 
-[Sisipkan tangkapan layar: (a) permintaan dengan kolom diskon yang diubah dan respons penolakannya pada *console* browser, (b) pesan Telegram alert 110702, (c) Laporan Efektivitas, (d) kejadian `checkout_tampering_attempt` dan pembatasan perangkat dan akun pada Security Events, (e) IP Response, (f) Device & Account Ban, (g) halaman 403, (h) browser yang sama melalui VPN, (i) browser lain melalui VPN, (j) blokir dibuka otomatis.]
+![Kode console S07](gambar-bab4/s07-console-kode.png)
+
+(a) Permintaan *checkout* yang dikirim melalui *console* browser dengan voucher HEMAT5K dan kolom `discount_amount` sebesar harga produk; email akun disamarkan.
+
+![Respons console S07](gambar-bab4/s07-console-respons.png)
+
+(b) Permintaan dijawab 400 "Data pesanan tidak valid." dan notifikasi alert 110702 muncul.
+
+![Telegram S07](gambar-bab4/s07-telegram.png)
+
+(c) Notifikasi Telegram alert 110702 pukul 15.41 WIB dan alert 111102 untuk IP VPN pukul 15.42 WIB.
+
+![Laporan Efektivitas S07](gambar-bab4/s07-laporan.png)
+
+(d) Laporan Efektivitas menilai percobaan TP dengan waktu deteksi 1,265 detik dan waktu blokir 2,106 detik.
+
+![Security Events S07](gambar-bab4/s07-security-events.png)
+
+(e) Security Events: `checkout_tampering_attempt` (rule 110702, kode 400), `device_banned` (111100), `account_banned` (111101), `banned_device_request` dari IP VPN (111102), dan `banned_account_request` (111103); IP jaringan lain disamarkan.
+
+![IP Response S07](gambar-bab4/s07-ip-response.png)
+
+(f) IP penguji dan IP VPN terblokir otomatis oleh Wazuh Active Response.
+
+![Device & Account Ban S07](gambar-bab4/s07-device-ban.png)
+
+(g) Perangkat dan akun uji dibatasi dengan pemicu `checkout_tampering_attempt`; perangkat tercatat kembali dari IP VPN; email akun disamarkan.
+
+![Nginx 403 S07](gambar-bab4/s07-nginx-403.png)
+
+(h) Halaman toko dari IP penguji dijawab *403 Forbidden* oleh Nginx.
+
+![Browser sama melalui VPN S07](gambar-bab4/s07-vpn-sama.png)
+
+(i) Firefox yang sama melalui VPN lokasi Singapura tetap ditolak 403 oleh aplikasi karena perangkat dibatasi.
+
+![Login akun dibatasi S07](gambar-bab4/s07-login-akun.png)
+
+(j) Login ke akun uji dari browser lain ditolak karena akun dibatasi; email disamarkan.
+
+![Browser lain melalui VPN S07](gambar-bab4/s07-vpn-lain.png)
+
+(k) Halaman toko dapat dibuka dari Chromium melalui VPN lokasi Amsterdam.
+
+![Buka blokir otomatis S07](gambar-bab4/s07-unblock.png)
+
+(l) Blokir IP penguji dan IP VPN dibuka otomatis oleh `wazuh:auto-expire` pukul 16.11 dan 16.12 WIB, dan tidak ada IP yang sedang terblokir.
+
+![Akses pulih S07](gambar-bab4/s07-akses-pulih.png)
+
+(m) Halaman toko dapat dibuka kembali dari Firefox penguji tanpa VPN; jam sistem Kali 4.14 (UTC−5) setara dengan 16.14 WIB; IP Tailscale disamarkan.
 
 Gambar 4.57. Bukti deteksi dan respons S07.
 
@@ -1860,7 +1911,7 @@ Gambar 4.57. Bukti deteksi dan respons S07.
 
 #### e. Pembahasan
 
-Diskon dihitung ulang di server berdasarkan data voucher, sehingga nilai yang dikirim browser tidak pernah dipakai. Tampilan toko juga tidak pernah mengirim kolom diskon atau total harga, sehingga permintaan yang membawa kolom tersebut pasti sudah diubah dengan sengaja. Oleh karena itu, percobaan ini langsung diblokir tanpa menunggu pola berulang. Karena pengubahan dilakukan dari browser milik pelanggan yang sedang login, aplikasi juga membatasi perangkat dan akun tersebut, sehingga pelaku tidak dapat melanjutkan hanya dengan berganti IP melalui VPN. Pengujian difokuskan pada manipulasi nilai diskon; adapun manipulasi kolom total harga ditangani oleh rule 110702 yang sama sehingga tidak diuji sebagai varian terpisah. Pemakaian ulang voucher sekali pakai tetap ditolak dan dicatat sebagai rule 110701 tanpa blokir, karena pelanggan dapat saja lupa bahwa vouchernya sudah dipakai. Adapun penukaran bersamaan diatur bergiliran dengan penguncian transaksi PostgreSQL, sehingga kuota tidak terlampaui. [isi: uraian hasil ulangan.]
+Diskon dihitung ulang di server berdasarkan data voucher, sehingga nilai yang dikirim browser tidak pernah dipakai. Tampilan toko juga tidak pernah mengirim kolom diskon atau total harga, sehingga permintaan yang membawa kolom tersebut pasti sudah diubah dengan sengaja. Oleh karena itu, percobaan ini langsung diblokir tanpa menunggu pola berulang. Karena pengubahan dilakukan dari browser milik pelanggan yang sedang login, aplikasi juga membatasi perangkat dan akun tersebut, sehingga pelaku tidak dapat melanjutkan hanya dengan berganti IP melalui VPN. Hal ini terlihat pada pengujian: Firefox yang sama tetap ditolak melalui VPN, dan IP VPN yang dipakai ikut diblokir oleh rule 111102 tanpa penguji mengulang serangan. Sebaliknya, browser lain melalui VPN lokasi berbeda tetap dapat membuka situs, sehingga pembatasan hanya mengenai perangkat dan akun pelaku. Pengujian difokuskan pada manipulasi nilai diskon; adapun manipulasi kolom total harga ditangani oleh rule 110702 yang sama sehingga tidak diuji sebagai varian terpisah. Pemakaian ulang voucher sekali pakai tetap ditolak dan dicatat sebagai rule 110701 tanpa blokir, karena pelanggan dapat saja lupa bahwa vouchernya sudah dipakai. Adapun penukaran bersamaan diatur bergiliran dengan penguncian transaksi PostgreSQL, sehingga kuota tidak terlampaui. [isi: uraian hasil ulangan.]
 ### 4.6.8 S08 Cross-Site Scripting (XSS)
 
 #### a. Tujuan dan kondisi awal
