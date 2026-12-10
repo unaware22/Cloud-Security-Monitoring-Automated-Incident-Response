@@ -698,16 +698,16 @@ Tabel 3.23. Skenario normal (SN) pembelian produk oleh pelanggan.
 
 Skenario SN dinyatakan berhasil apabila ketujuh tahap selesai tanpa menerbitkan alert, tanpa blokir IP, dan tanpa pembatasan perangkat maupun akun. Setiap ulangan SN dihitung sebagai aktivitas normal, sehingga menjadi dasar perhitungan *false positive rate*.
 
-Seluruh skenario, yaitu S01 sampai S10 dan SN, dijalankan pada dua kondisi, yaitu kondisi Wazuh aktif dan kondisi Wazuh nonaktif. Kondisi aktif merupakan kondisi utama yang menjadi dasar perhitungan metrik, sedangkan kondisi nonaktif digunakan untuk melihat apa yang dialami penyerang dan apa yang terjadi pada tampilan web ketika Wazuh dimatikan. Pada kedua kondisi, pencegahan pada aplikasi tetap menyala, sehingga yang dibandingkan hanya peran Wazuh, yaitu deteksi, blokir otomatis, notifikasi, dan jejak audit. Rincian kedua kondisi tersebut ditunjukkan pada Tabel 3.24.
+Skenario serangan S01 sampai S10 dijalankan pada dua kondisi, yaitu kondisi Wazuh aktif dan kondisi Wazuh nonaktif. Adapun SN hanya dijalankan pada kondisi aktif, karena SN memang tidak memicu alert, blokir, maupun notifikasi, sehingga mematikan Wazuh tidak mengubah apa pun bagi pelanggan, dan SN hanya diperlukan untuk menghitung *false positive rate* pada kondisi aktif. Kondisi aktif merupakan kondisi utama yang menjadi dasar perhitungan metrik, sedangkan kondisi nonaktif digunakan untuk melihat apa yang dialami penyerang dan apa yang terjadi pada tampilan web ketika Wazuh dimatikan. Pada kedua kondisi, pencegahan pada aplikasi tetap menyala, sehingga yang dibandingkan hanya peran Wazuh, yaitu deteksi, blokir otomatis, notifikasi, dan jejak audit. Rincian kedua kondisi tersebut ditunjukkan pada Tabel 3.24.
 
 Tabel 3.24. Kondisi pengujian.
 
 | Komponen | Wazuh aktif | Wazuh nonaktif |
 |---|---|---|
 | Keadaan layanan | `wazuh-agent` pada EC2 aplikasi dan `wazuh-manager` pada EC2 Wazuh berjalan | Kedua layanan dihentikan, sedangkan aplikasi, Nginx, dan n8n tetap berjalan |
-| Skenario yang dijalankan | S01 sampai S10 dan SN | S01 sampai S10 dan SN |
+| Skenario yang dijalankan | S01 sampai S10 dan SN | S01 sampai S10 |
 | Jumlah ulangan | Sepuluh kali untuk setiap skenario | Satu kali untuk setiap skenario |
-| Hasil yang diharapkan | Serangan ditolak aplikasi, terdeteksi, dan diberitahukan, lalu IP penyerang diblokir sehingga situs menjawab 403; SN berhasil tanpa alert | Serangan tetap ditolak aplikasi, tetapi situs tetap terbuka bagi penyerang dan tidak ada alert, blokir IP, maupun notifikasi; halaman yang diubah pada S02 tetap tampil tanpa diketahui; SN berhasil tanpa alert |
+| Hasil yang diharapkan | Serangan ditolak aplikasi, terdeteksi, dan diberitahukan, lalu IP penyerang diblokir sehingga situs menjawab 403; SN berhasil tanpa alert | Serangan tetap ditolak aplikasi dan pembatasan perangkat atau akun oleh aplikasi tetap berlaku, tetapi IP penyerang tidak diblokir sehingga situs tetap terbuka dari browser lain, serta tidak ada alert maupun notifikasi; halaman yang diubah pada S02 tetap tampil tanpa diketahui |
 | Pencatatan | Dicatat pada Laporan Efektivitas dan dihitung pada metrik (Subbab 3.2.6) | Diamati langsung dari sisi penyerang dan tampilan web, didokumentasikan dengan tangkapan layar, tidak dicatat pada Laporan Efektivitas |
 
 Hasil pada kondisi aktif disajikan pada Subbab 4.6.1 sampai Subbab 4.6.11, hasil pada kondisi nonaktif disajikan pada Subbab 4.6.12, sedangkan perbandingan kedua kondisi dibahas pada Subbab 4.8.
@@ -2260,27 +2260,26 @@ Pengujian ini bertujuan untuk mengetahui apa yang terjadi pada sistem ketika Waz
 
 #### b. Pelaksanaan
 
-Setelah kedua layanan Wazuh dihentikan, penguji menjalankan S01 sampai S10 dan SN masing-masing satu kali dengan langkah yang sama seperti pada kondisi aktif. Pada setiap percobaan, penguji mengamati respons yang diterima penyerang, tampilan halaman toko, serta ada atau tidaknya alert, blokir IP, dan pesan Telegram. Percobaan pada kondisi ini tidak dicatat pada Laporan Efektivitas, melainkan didokumentasikan dengan tangkapan layar. File yang diubah pada S02 dipulihkan sebelum Wazuh dinyalakan kembali, kemudian agent dipastikan kembali berstatus *Active*.
+Setelah kedua layanan Wazuh dihentikan, penguji menjalankan S01 sampai S10 masing-masing satu kali dengan langkah yang sama seperti pada kondisi aktif. Pada setiap percobaan, penguji mengamati respons yang diterima penyerang, tampilan halaman toko, serta ada atau tidaknya alert, blokir IP, dan pesan Telegram. Percobaan pada kondisi ini tidak dicatat pada Laporan Efektivitas, melainkan didokumentasikan dengan tangkapan layar. File yang diubah pada S02 dipulihkan sebelum Wazuh dinyalakan kembali, kemudian agent dipastikan kembali berstatus *Active*.
 
 #### c. Hasil
 
-Perbandingan apa yang dialami penyerang dan apa yang tampak pada web di kedua kondisi ditunjukkan pada Tabel 4.20 dan Gambar 4.62. Kolom Wazuh aktif diambil dari hasil Subbab 4.6.1 sampai Subbab 4.6.11.
+Perbandingan apa yang dialami penyerang dan apa yang tampak pada web di kedua kondisi ditunjukkan pada Tabel 4.20 dan Gambar 4.62. Kolom Wazuh aktif diambil dari hasil Subbab 4.6.1 sampai Subbab 4.6.10.
 
 Tabel 4.20. Dampak serangan saat Wazuh aktif dan nonaktif.
 
 | Skenario | Wazuh aktif | Wazuh nonaktif (diharapkan) | Hasil teramati saat nonaktif |
 |---|---|---|---|
-| S01 SQL injection | Permintaan pertama ditolak 400, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Setiap permintaan ditolak 400 tanpa kebocoran data, tetapi situs tetap terbuka bagi penyerang dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | [isi] |
+| S01 SQL injection | Permintaan pertama ditolak 400, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Setiap permintaan ditolak 400 tanpa kebocoran data. Pembatasan perangkat oleh aplikasi tetap berlaku, tetapi IP tidak diblokir sehingga situs tetap terbuka dari browser lain pada IP yang sama dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | [isi] |
 | S02 *Web defacement* | Halaman toko berubah, tetapi perubahan terdeteksi beserta akun pelakunya dan Telegram terkirim, sehingga halaman segera dipulihkan | Halaman toko berubah dan terus tampil kepada pengunjung tanpa diketahui administrator | [isi] |
 | S03 *Brute force* | Login ditolak aplikasi, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Login tetap ditolak aplikasi, tetapi situs tetap terbuka bagi penyerang dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | [isi] |
 | S04 *Credential stuffing* | Login ditolak aplikasi, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Login tetap ditolak aplikasi, tetapi situs tetap terbuka bagi penyerang dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | [isi] |
-| S05 BOLA | Pesanan milik orang lain ditolak 404, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Tetap ditolak 404, tetapi situs tetap terbuka bagi penyerang dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | [isi] |
+| S05 BOLA | Pesanan milik orang lain ditolak 404, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Tetap ditolak 404. Pembatasan perangkat dan akun oleh aplikasi tetap berlaku, tetapi IP tidak diblokir sehingga situs tetap terbuka dari browser lain pada IP yang sama dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | [isi] |
 | S06 *Checkout abuse* | Pesanan tanpa token Turnstile ditolak, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Pesanan tanpa token Turnstile tetap ditolak, tetapi situs tetap terbuka bagi penyerang dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | [isi] |
-| S07 *Voucher abuse* | Diskon palsu ditolak dan harga dihitung server, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Diskon palsu tetap ditolak, tetapi situs tetap terbuka bagi penyerang dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | [isi] |
-| S08 XSS | Permintaan ditolak 400, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Setiap permintaan ditolak 400, tetapi situs tetap terbuka bagi penyerang dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | [isi] |
+| S07 *Voucher abuse* | Diskon palsu ditolak dan harga dihitung server, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Diskon palsu tetap ditolak. Pembatasan perangkat dan akun oleh aplikasi tetap berlaku, tetapi IP tidak diblokir sehingga situs tetap terbuka dari browser lain pada IP yang sama dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | [isi] |
+| S08 XSS | Permintaan ditolak 400, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Setiap permintaan ditolak 400. Pembatasan perangkat oleh aplikasi tetap berlaku, tetapi IP tidak diblokir sehingga situs tetap terbuka dari browser lain pada IP yang sama dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | [isi] |
 | S09 Manipulasi *webhook* | Ditolak 403 dan status pesanan tidak berubah, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Tetap ditolak 403 dan status pesanan tidak berubah, tetapi situs tetap terbuka bagi penyerang dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | [isi] |
-| S10 *Reset password abuse* | Token palsu ditolak, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Token palsu tetap ditolak, tetapi situs tetap terbuka bagi penyerang dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | [isi] |
-| SN Pembelian normal | Pembelian berhasil sampai email diterima, tanpa alert maupun blokir | Pembelian berhasil sampai email diterima, tanpa alert maupun blokir | [isi] |
+| S10 *Reset password abuse* | Token palsu ditolak, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Token palsu tetap ditolak. Pembatasan perangkat oleh aplikasi tetap berlaku, tetapi IP tidak diblokir sehingga situs tetap terbuka dari browser lain pada IP yang sama dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | [isi] |
 
 [Sisipkan tangkapan layar: (a) layar penyerang S01 saat Wazuh nonaktif, yaitu permintaan ditolak 400 tetapi halaman toko tetap terbuka, dibandingkan dengan halaman 403 saat Wazuh aktif; (b) halaman toko yang berubah pada S02 dan tetap tampil tanpa notifikasi; (c) Wazuh Dashboard, IP Response, dan Telegram yang kosong pada rentang waktu pengujian.]
 
@@ -2288,7 +2287,7 @@ Gambar 4.62. Bukti pengujian pada kondisi Wazuh nonaktif.
 
 #### d. Pembahasan
 
-Hasil pengujian pada kondisi nonaktif menunjukkan bahwa mematikan Wazuh tidak membuat serangan berhasil menembus aplikasi, karena pencegahan setiap serangan berada pada aplikasi itu sendiri, seperti *query* terparameter Prisma, *output encoding* React, Turnstile, pemeriksaan pemilik pesanan, dan verifikasi tanda tangan *webhook*. Namun, tanpa Wazuh tidak ada pihak yang mengetahui serangan tersebut, sehingga penyerang dapat terus mencoba dari IP yang sama. Hal yang berbeda terjadi pada S02, karena perubahan file melalui SSH tidak melewati aplikasi. Perubahan tersebut tetap berhasil pada kedua kondisi, tetapi hanya dapat diketahui melalui FIM Wazuh, sehingga pada kondisi nonaktif serangan S02 berhasil tanpa diketahui siapa pun. Adapun SN tetap berhasil pada kedua kondisi. Perbandingan kedua kondisi secara menyeluruh dibahas pada Subbab 4.8. [isi: uraian hasil, termasuk hasil yang tidak sesuai harapan bila ada.]
+Hasil pengujian pada kondisi nonaktif menunjukkan bahwa mematikan Wazuh tidak membuat serangan berhasil menembus aplikasi, karena pencegahan setiap serangan berada pada aplikasi itu sendiri, seperti *query* terparameter Prisma, *output encoding* React, Turnstile, pemeriksaan pemilik pesanan, dan verifikasi tanda tangan *webhook*. Namun, tanpa Wazuh tidak ada pihak yang mengetahui serangan tersebut, sehingga penyerang dapat terus mencoba dari IP yang sama. Hal yang berbeda terjadi pada S02, karena perubahan file melalui SSH tidak melewati aplikasi. Perubahan tersebut tetap berhasil pada kedua kondisi, tetapi hanya dapat diketahui melalui FIM Wazuh, sehingga pada kondisi nonaktif serangan S02 berhasil tanpa diketahui siapa pun. Perbandingan kedua kondisi secara menyeluruh dibahas pada Subbab 4.8. [isi: uraian hasil, termasuk hasil yang tidak sesuai harapan bila ada.]
 
 ## 4.7 Evaluasi Efektivitas Pertahanan
 
@@ -2349,7 +2348,7 @@ Tabel 4.24. Pemakaian CPU dan RAM.
 
 ## 4.8 Perbandingan Kondisi Wazuh Aktif dan Nonaktif
 
-Untuk memperjelas peran pemantauan, perilaku sistem dibandingkan pada dua kondisi, yaitu Wazuh aktif dan Wazuh nonaktif, berdasarkan hasil pada kondisi aktif (Subbab 4.6.1 sampai Subbab 4.6.11) dan kondisi nonaktif (Subbab 4.6.12). Pencegahan pada aplikasi tetap menyala di kedua kondisi, sehingga yang dibandingkan adalah peran Wazuh, bukan peran aplikasi. Skenario yang dibandingkan adalah seluruh skenario serangan S01 sampai S10 serta skenario normal (SN). Ringkasan hasilnya ditunjukkan pada Tabel 4.25.
+Untuk memperjelas peran pemantauan, perilaku sistem dibandingkan pada dua kondisi, yaitu Wazuh aktif dan Wazuh nonaktif, berdasarkan hasil pada kondisi aktif (Subbab 4.6.1 sampai Subbab 4.6.10) dan kondisi nonaktif (Subbab 4.6.12). Pencegahan pada aplikasi tetap menyala di kedua kondisi, sehingga yang dibandingkan adalah peran Wazuh, bukan peran aplikasi. Skenario yang dibandingkan adalah seluruh skenario serangan S01 sampai S10. Ringkasan hasilnya ditunjukkan pada Tabel 4.25.
 
 Tabel 4.25. Perbandingan perilaku sistem saat Wazuh nonaktif dan aktif.
 
@@ -2372,7 +2371,7 @@ Pada kondisi aktif, percobaan pertama tetap dijawab 400 oleh aplikasi, lalu dala
 
 Perbedaan ini paling terasa pada serangan yang mengandalkan banyak percobaan, seperti *brute force* (S03), *credential stuffing* (S04), BOLA (S05), dan *reset password abuse* (S10): tanpa blokir otomatis, penyerang dapat terus mencoba walaupun setiap percobaan ditolak aplikasi, sedangkan dengan Wazuh percobaan tersebut dihentikan pada ambang tertentu. Untuk S02, kondisi Wazuh justru menentukan ada atau tidaknya deteksi sama sekali, karena perubahan file melalui SSH tidak ditahan oleh HTTP dan hanya FIM Wazuh yang dapat mengetahuinya; ketika Wazuh nonaktif, perubahan file tidak terdeteksi maupun diberitahukan.
 
-Sebaliknya, skenario normal (SN) memberi hasil yang sama pada kedua kondisi. Pelanggan yang memilih produk, mengisi data *checkout*, membayar melalui Midtrans Sandbox, melihat halaman pembayaran berhasil, dan menerima email berisi data produk tidak menerbitkan alert, tidak terkena blokir, dan tidak mengalami pembatasan, baik ketika Wazuh aktif maupun nonaktif. Hal ini menegaskan bahwa Wazuh tidak mengganggu aktivitas yang sah dan hanya bereaksi terhadap jejak teknis serangan.
+Skenario normal (SN) tidak dijalankan pada kondisi nonaktif. Pada kondisi aktif, sepuluh ulangan SN tidak menerbitkan alert, tidak terkena blokir, dan tidak mengalami pembatasan (Subbab 4.6.11), sehingga Wazuh tidak berperan apa pun pada pembelian yang sah dan mematikannya tidak akan mengubah hasil SN. Hal ini sekaligus menegaskan bahwa Wazuh hanya bereaksi terhadap jejak teknis serangan dan tidak mengganggu aktivitas yang sah.
 
 Bukti tangkapan layar dari kedua kondisi ditunjukkan pada Gambar 4.62.
 

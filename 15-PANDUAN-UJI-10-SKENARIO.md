@@ -16,7 +16,7 @@ Jika baru pertama kali membuka DevTools, mulai dari [Lampiran C](#lampiran-c--me
 
 > **Catatan S02:** S02 adalah **web defacement** sesuai proposal. Penyerang dianggap **sudah memperoleh akses tulis** ke EC2 App (misalnya kunci SSH bocor); cara masuknya di luar cakupan. Akses itu disimulasikan dengan akun uji pengelola2, dengan dua varian: tampilan toko diganti halaman judi online (V1) dan kunci Midtrans di `.env` diganti milik pelaku (V2). Skenario pemindaian jalur sensitif sudah **dihapus**.
 
-> **Skenario normal dan Wazuh mati:** selain 10 skenario serangan, ada [SN — pembelian normal oleh pelanggan](#sn--pembelian-normal-oleh-pelanggan-skenario-normal) yang menggantikan kontrol normal per skenario, dan [pengujian saat Wazuh dimatikan](#wazuh-dimatikan-s01s10-dan-sn) untuk S01–S10 dan SN. Pengujian Wazuh mati **tidak dicatat** di Laporan Efektivitas; cukup diamati dan di-screenshot. Keduanya ada di akhir Bagian 4; hasilnya masuk ke Subbab 4.6.11, 4.6.12, dan 4.8 naskah.
+> **Skenario normal dan Wazuh mati:** selain 10 skenario serangan, ada [SN — pembelian normal oleh pelanggan](#sn--pembelian-normal-oleh-pelanggan-skenario-normal) yang menggantikan kontrol normal per skenario, dan [pengujian saat Wazuh dimatikan](#wazuh-dimatikan-s01s10) untuk S01–S10. Pengujian Wazuh mati **tidak dicatat** di Laporan Efektivitas; cukup diamati dan di-screenshot. Keduanya ada di akhir Bagian 4; hasilnya masuk ke Subbab 4.6.11, 4.6.12, dan 4.8 naskah.
 
 ---
 
@@ -271,7 +271,7 @@ Klasifikasi otomatis: serangan + alert sasaran = **TP**, serangan tanpa alert = 
 |---|---|
 | **Peran** | **PENGUJI**: Kali atau perangkat lain dengan IP publik. **ADMIN**: Anda, dengan dashboard dan SSH ke EC2 App dan EC2 Wazuh |
 | **Jam** | Sinkronkan jam laptop. Selisih jam membuat waktu di lembar uji tidak cocok dengan log server |
-| **Pengulangan** | **Wazuh nyala:** S01–S10 dan SN masing-masing **10 kali**; skenario dengan dua varian dibagi **5 + 5**. **Wazuh mati:** S01–S10 dan SN masing-masing **1 kali**, tanpa dicatat di Laporan Efektivitas. Tidak ada kontrol normal per skenario; false positive dihitung dari **SN** |
+| **Pengulangan** | **Wazuh nyala:** S01–S10 dan SN masing-masing **10 kali**; skenario dengan dua varian dibagi **5 + 5**. **Wazuh mati:** S01–S10 masing-masing **1 kali** (SN tidak, karena SN tidak melibatkan Wazuh), tanpa dicatat di Laporan Efektivitas. Tidak ada kontrol normal per skenario; false positive dihitung dari **SN** |
 | **Skenario yang memblokir** (semua kecuali S02) | **Jangan membuka blokir manual** di antara percobaan. Script respons mengabaikan blokir baru (`duplicate_ignored`) bila timer lama masih berjalan. Tunggu `unblocked` oleh `wazuh:auto-expire` (30 menit) atau pakai IP lain. Lalu buka ban perangkat di dashboard (**Device & Akun Ban**) |
 | **Pencatatan** | Pakai halaman **Laporan Efektivitas** (bagian 2.6): tekan Mulai untuk setiap percobaan saat Wazuh nyala; serangan selesai sendiri saat terdeteksi, SN ditutup dengan Selesai. Pengujian Wazuh mati cukup di-screenshot. Alert, Telegram, blokir, dan waktunya terisi sendiri. Catat manual hanya HTTP dan akses setelahnya untuk tabel hasil per skenario |
 | **Kode pesanan** | Tulis **tanpa tanda `#`**, misalnya `ORD-G4MHN2Z5` |
@@ -1253,9 +1253,9 @@ Hitung: pembelian berhasil x/10, email diterima x/10, FP (ulangan yang ada alert
 
 ---
 
-### Wazuh Dimatikan (S01–S10 dan SN)
+### Wazuh Dimatikan (S01–S10)
 
-**Apa dan kenapa perlu.** Bagian ini menjawab pertanyaan dosen: *kalau Wazuh mati, apa yang dialami penyerang dan apa yang terjadi pada tampilan web?* Semua skenario yang sudah diuji dengan Wazuh nyala (S01–S10 dan SN) dijalankan lagi **1 kali** saat Wazuh **mati**. Hasil "Wazuh nyala" tidak perlu diuji ulang, karena sudah ada dari pengujian utama. Pencegahan di aplikasi **tetap menyala**, jadi yang dibandingkan murni **peran Wazuh**: deteksi, blokir otomatis, notifikasi, dan jejak audit. Pengujian ini **tidak dicatat di Laporan Efektivitas**; buktinya berupa screenshot layar penyerang dan tampilan web.
+**Apa dan kenapa perlu.** Bagian ini menjawab pertanyaan dosen: *kalau Wazuh mati, apa yang dialami penyerang dan apa yang terjadi pada tampilan web?* Semua skenario **serangan** (S01–S10) dijalankan lagi **1 kali** saat Wazuh **mati**. **SN tidak diuji** di kondisi ini: SN memang tidak memicu alert, blokir, maupun Telegram saat Wazuh nyala, jadi mematikan Wazuh tidak mengubah apa pun bagi pembeli; SN cukup dipakai untuk menghitung *false positive* pada kondisi nyala. Hasil "Wazuh nyala" tidak perlu diuji ulang, karena sudah ada dari pengujian utama. Pencegahan di aplikasi **tetap menyala**, jadi yang dibandingkan murni **peran Wazuh**: deteksi, blokir otomatis, notifikasi, dan jejak audit. Pengujian ini **tidak dicatat di Laporan Efektivitas**; buktinya berupa screenshot layar penyerang dan tampilan web.
 
 **Penting.** Mematikan Wazuh berarti pemantauan mati sementara. Kerjakan bagian ini **setelah** semua pengujian Wazuh nyala selesai, dalam satu jendela uji, lalu **nyalakan kembali** begitu selesai.
 
@@ -1263,14 +1263,13 @@ Hitung: pembelian berhasil x/10, email diterima x/10, FP (ulangan yang ada alert
 
 | Skenario | Saat Wazuh nyala (dari uji utama) | Saat Wazuh mati |
 |---|---|---|
-| S01 SQLi, S08 XSS | Payload ditolak **400**, lalu IP diblokir: seluruh situs jadi **403** bagi penyerang selama 30 menit; Telegram masuk | Tetap **ditolak 400**, data tidak bocor, tetapi halaman toko **tetap terbuka (200)** dan penyerang bisa mengulang terus; tidak ada Telegram |
+| S01 SQLi, S08 XSS | Payload ditolak **400**, lalu IP diblokir: seluruh situs jadi **403** bagi penyerang selama 30 menit; perangkat dibatasi; Telegram masuk | Tetap **ditolak 400** dan data tidak bocor. Perangkat **tetap dibatasi aplikasi** (browser yang sama dapat 403 dari *middleware*), tetapi IP **tidak diblokir**: dari browser lain di IP yang sama halaman toko **tetap terbuka (200)** dan penyerang bisa mengulang terus; tidak ada alert maupun Telegram |
 | S02 defacement | Halaman berubah, tetapi terdeteksi beserta akun pelakunya dan Telegram masuk | Halaman toko **berubah dan terus tampil** ke pengunjung tanpa ada yang tahu |
 | S03, S04 login skrip | Login ditolak, lalu IP diblokir (403); Telegram masuk | Tetap ditolak aplikasi (Turnstile, kunci login 15 menit), tetapi situs tetap terbuka dan penyerang bisa terus mencoba |
-| S05 BOLA | **404**, lalu IP diblokir (403); Telegram masuk | Tetap **404**, tetapi penyerang bisa terus menebak kode pesanan |
-| S06, S07 checkout | Pesanan bot dan diskon palsu ditolak, lalu IP diblokir (403); Telegram masuk | Tetap ditolak aplikasi, tetapi bot bisa terus mengirim permintaan |
+| S05 BOLA | **404**, lalu IP diblokir (403); perangkat dan akun dibatasi; Telegram masuk | Tetap **404**; perangkat dan akun tetap dibatasi aplikasi, tetapi IP tidak diblokir, jadi dari browser dan akun lain penyerang bisa terus menebak kode pesanan |
+| S06, S07 checkout | Pesanan bot dan diskon palsu ditolak, lalu IP diblokir (403); pada S07 perangkat dan akun dibatasi; Telegram masuk | Tetap ditolak aplikasi (pada S07 perangkat dan akun tetap dibatasi), tetapi IP tidak diblokir, jadi bot atau browser lain bisa terus mengirim permintaan |
 | S09 webhook palsu | **403**, status pesanan tidak berubah, lalu IP diblokir; Telegram masuk | Tetap **403** dan status pesanan tidak berubah, tanpa blokir maupun Telegram |
-| S10 reset password | Token palsu ditolak, lalu IP diblokir (403); Telegram masuk | Token palsu tetap ditolak, tanpa blokir maupun Telegram |
-| SN pembelian normal | Berhasil sampai email diterima, tanpa alert | Sama: berhasil sampai email diterima |
+| S10 reset password | Token palsu ditolak, lalu IP diblokir (403); perangkat dibatasi; Telegram masuk | Token palsu tetap ditolak dan perangkat tetap dibatasi aplikasi pada token ke-3, tetapi IP tidak diblokir dan tidak ada Telegram, jadi browser lain bisa terus menebak |
 
 **Langkah.**
 
@@ -1285,7 +1284,7 @@ Hitung: pembelian berhasil x/10, email diterima x/10, FP (ulangan yang ada alert
 
    Cek keduanya `inactive (dead)` dengan `sudo systemctl status wazuh-agent` dan `sudo systemctl status wazuh-manager`. Aplikasi, Nginx, dan n8n **tetap jalan**.
 2. Pastikan IP uji **tidak** sedang diblokir dan file S02 dalam keadaan asli.
-3. Untuk **setiap** skenario S01–S10 lalu SN:
+3. Untuk **setiap** skenario S01–S10 (untuk skenario yang membatasi perangkat, buka halaman toko dari **browser lain** di IP yang sama untuk menunjukkan situs masih terbuka):
    - Jalankan **langkah uji yang sama** seperti di bagian skenario tersebut (satu kali saja). **Tidak perlu** menekan Mulai/Selesai di Laporan Efektivitas.
    - Catat jamnya dan hasilnya di lembar (kolom "Hasil teramati saat nonaktif" pada Tabel 4.20 naskah).
    - Screenshot **layar penyerang** dan **tampilan web**: respons yang diterima, lalu buka halaman toko dari IP yang sama untuk menunjukkan situs **masih terbuka** (bukan 403). Contoh untuk S01: `python3 uji-sqli.py`, lalu `curl -s -o /dev/null -w "%{http_code}\n" https://saladinshop.duckdns.org/` → semua payload **400**, halaman toko tetap **200**.
@@ -1307,6 +1306,55 @@ Hitung: pembelian berhasil x/10, email diterima x/10, FP (ulangan yang ada alert
 
 **Penjelasan untuk dosen.** "Waktu Wazuh saya matikan, serangan S01 sampai S10 tetap gagal menembus aplikasi, karena yang menahan memang aplikasi: Prisma memakai query terparameter, React menyandikan output, Turnstile menahan bot, pesanan dicek pemiliknya, dan webhook dicek tanda tangannya. Bedanya, tidak ada yang tahu ada serangan. Tidak ada alert, IP penyerang tidak diblokir, dan tidak ada Telegram, jadi penyerang bisa terus mencoba. Untuk defacement, perubahan file lewat SSH tetap berhasil, dan saat Wazuh mati tidak ada yang mengetahuinya. Pembeli normal tetap lancar di kedua kondisi. Jadi Wazuh berperan mendeteksi, mengurung, dan memberi tahu, bukan menggantikan pertahanan aplikasi."
 
+
+### Pengukuran CPU dan RAM (Tabel 4.24 naskah)
+
+**Apa dan kenapa perlu.** Tabel 4.24 naskah memuat rata-rata CPU dan RAM kedua EC2 pada tiga kondisi: **diam**, **lalu lintas normal**, dan **pengujian**. Ini menjawab pertanyaan "seberapa berat sistem keamanan ini bagi server". Sesuai Tabel 3.4 naskah, datanya diambil dengan `vmstat` (CPU) dan `/proc/meminfo` (RAM).
+
+**Cara hitung.**
+
+- **CPU (%)** = 100 − kolom `id` (idle) pada `vmstat`, dirata-rata tiap 5 detik selama 5 menit.
+- **RAM (MiB)** = `MemTotal − MemAvailable` dari `/proc/meminfo`, dirata-rata dengan cara yang sama. `MemAvailable` dipakai (bukan `free`) karena cache Linux bisa dilepas kapan saja, jadi tidak dihitung sebagai terpakai.
+
+**Persiapan (sekali, di EC2 App dan EC2 Wazuh).** Simpan skrip ini di kedua server:
+
+```bash
+cat > ~/ukur-sumber-daya.sh <<'EOF'
+#!/usr/bin/env bash
+# Pakai: bash ~/ukur-sumber-daya.sh <kondisi> [detik]   contoh: bash ~/ukur-sumber-daya.sh diam
+LABEL=${1:-uji}; DUR=${2:-300}; N=$((DUR/5))
+echo "[$LABEL] $(hostname) mulai   $(date -u +%FT%TZ)"
+vmstat -n 5 $((N+1)) | awk 'NR>3 {cpu+=100-$15; n++} END {printf "CPU rata-rata : %.1f %%\n", cpu/n}' &
+for i in $(seq "$N"); do
+  awk '/^MemTotal/{t=$2} /^MemAvailable/{a=$2} END{print (t-a)/1024}' /proc/meminfo
+  sleep 5
+done | awk '{s+=$1; n++} END {printf "RAM rata-rata : %.0f MiB\n", s/n}'
+wait
+echo "[$LABEL] $(hostname) selesai $(date -u +%FT%TZ)"
+EOF
+chmod +x ~/ukur-sumber-daya.sh
+```
+
+Skrip berjalan **5 menit** (60 sampel) lalu mencetak rata-rata CPU dan RAM. Jalankan **bersamaan di kedua EC2** (dua jendela SSH) supaya rentang waktunya sama.
+
+**Tiga kondisi pengukuran.**
+
+| Kondisi | Yang dilakukan selama 5 menit | Perintah di kedua EC2 |
+|---|---|---|
+| **Diam** | Wazuh **nyala**, tidak ada pengujian dan tidak ada yang membuka toko. Pastikan tidak ada blokir aktif | `bash ~/ukur-sumber-daya.sh diam` |
+| **Lalu lintas normal** | Satu kali **SN** penuh (buka katalog, *checkout*, bayar di simulator Sandbox, buka email), lalu terus membuka beberapa halaman toko sampai 5 menit habis | `bash ~/ukur-sumber-daya.sh normal` |
+| **Pengujian** | Satu skenario serangan yang paling banyak permintaannya, misalnya **S03** (skrip login) disusul **S01**, sampai deteksi, blokir, dan Telegram selesai | `bash ~/ukur-sumber-daya.sh pengujian` |
+
+**Catat untuk tiap kondisi:** CPU rata-rata, RAM rata-rata, jam mulai dan selesai (UTC), serta nama server. Screenshot keluaran terminal kedua EC2 sebagai bukti (IP Tailscale di *prompt* disensor). Ulangi tiap kondisi **3 kali** bila ingin hasil lebih stabil, lalu ambil rata-ratanya.
+
+**Yang perlu diingat saat membaca hasil.**
+
+- EC2 App bertipe **t3.micro (1 GiB RAM)**, sedangkan EC2 Wazuh bertipe **t3.medium (4 GiB RAM)**. Wazuh Indexer (OpenSearch) memang memakai RAM besar sejak diam, jadi RAM Wazuh yang tinggi pada kondisi diam itu wajar, bukan akibat serangan.
+- Instans **t3** memakai *CPU credit*. Kalau CPU lama di atas *baseline* (t3.micro 10 %, t3.medium 20 %), kreditnya terpakai. Sebutkan di pembahasan bila nilai pengujian melewati *baseline*.
+- Sebagai pembanding opsional, grafik **CPUUtilization** di CloudWatch (EC2 → instans → *Monitoring*) dapat dicocokkan dengan rentang waktu yang sama. RAM tidak tersedia di CloudWatch tanpa CloudWatch Agent, jadi angka RAM tetap dari skrip.
+
+**Penjelasan untuk dosen.** "Saya mengukur CPU dan RAM kedua server pada tiga kondisi, masing-masing 5 menit dengan sampel tiap 5 detik, memakai `vmstat` dan `/proc/meminfo`. Kondisi diam menunjukkan beban dasar sistem, lalu lintas normal menunjukkan beban saat pelanggan berbelanja, dan pengujian menunjukkan beban saat serangan dideteksi dan diblokir. Selisih antara kondisi diam dan pengujian adalah beban tambahan dari sistem keamanan."
+
 ---
 
 ## Bagian 5 — Ringkasan 10 skenario + 2 pembanding
@@ -1324,7 +1372,7 @@ Hitung: pembelian berhasil x/10, email diterima x/10, FP (ulangan yang ada alert
 | S09 | Webhook palsu | Tanda tangan palsu (penyerang tidak tahu server key) | 110900 | **Blokir** IP + Telegram (IP Midtrans dikecualikan) |
 | S10 | Reset password abuse | 3 token reset palsu dalam 15 menit | 111002 → 111003 | **Blokir** IP + Telegram |
 | SN | Pembelian normal (pengganti kontrol normal) | Checkout → bayar Midtrans Sandbox → halaman Pembayaran Berhasil → email data produk | Tidak boleh ada | Tidak ada alert, blokir, maupun ban |
-| Mati | Wazuh dimatikan (pembanding) | S01–S10 dan SN masing-masing 1× saat Wazuh mati, tidak dicatat di laporan | Tidak ada (Wazuh mati) | Serangan tetap ditolak aplikasi tetapi tanpa deteksi, blokir, dan Telegram; S02 berhasil tanpa diketahui |
+| Mati | Wazuh dimatikan (pembanding) | S01–S10 masing-masing 1× saat Wazuh mati, tidak dicatat di laporan | Tidak ada (Wazuh mati) | Serangan tetap ditolak aplikasi tetapi tanpa deteksi, blokir, dan Telegram; S02 berhasil tanpa diketahui |
 
 **Dasar kebijakan respons bertingkat:** serangan yang butuh keahlian dan alat peretasan (dikenali dari jejak teknisnya) diblokir dan dilaporkan, perilaku yang juga bisa dilakukan pelanggan biasa hanya dibatasi dan dicatat, dan perubahan file di server (S02) dilaporkan lalu dipulihkan karena blokir IP tidak menghentikannya.
 
@@ -1541,4 +1589,4 @@ Rujukan di bawah sudah dibaca dari dokumen aslinya (PDF PCI DSS v4.0.1 pada 22 N
 
 ## Lampiran F — Perbandingan Wazuh aktif dan nonaktif
 
-Isi lampiran ini sudah dipindahkan dan dilengkapi menjadi bagian **[Wazuh Dimatikan (S01–S10 dan SN)](#wazuh-dimatikan-s01s10-dan-sn)** di Bagian 4.
+Isi lampiran ini sudah dipindahkan dan dilengkapi menjadi bagian **[Wazuh Dimatikan (S01–S10)](#wazuh-dimatikan-s01s10)** di Bagian 4.
