@@ -75,7 +75,14 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const [history, terminalActions, pendingCount] = await Promise.all([
+    // Summary cards show what still needs attention. n8n confirms a request
+    // within seconds, so a request still pending after an hour will not be
+    // confirmed any more, and failures older than a day are history. Both
+    // stay listed in Riwayat Respons.
+    const now = Date.now();
+    const pendingSince = new Date(now - 3600 * 1000);
+    const failuresSince = new Date(now - 24 * 3600 * 1000);
+    const [history, terminalActions, pendingCount, failureCount] = await Promise.all([
       prisma.ipControlAction.findMany({
         take: 100,
         orderBy: { updatedAt: 'desc' },
@@ -88,7 +95,10 @@ export async function GET(req: NextRequest) {
         orderBy: { updatedAt: 'desc' },
       }),
       prisma.ipControlAction.count({
-        where: { status: 'pending' },
+        where: { status: 'pending', createdAt: { gt: pendingSince } },
+      }),
+      prisma.ipControlAction.count({
+        where: { status: 'failed', updatedAt: { gt: failuresSince } },
       }),
     ]);
 
@@ -114,7 +124,7 @@ export async function GET(req: NextRequest) {
         summary: {
           blocked: blockedIps.length,
           pending: pendingCount,
-          recent_failures: history.filter((action) => action.status === 'failed').length,
+          recent_failures: failureCount,
         },
       },
     });
