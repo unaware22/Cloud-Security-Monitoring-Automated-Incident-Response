@@ -76,9 +76,9 @@ function readMinutes(name: string, fallback: number): number {
 export function getDeviceBanConfig() {
   return {
     enabled: process.env.DEVICE_BAN_ENABLED !== 'false',
-    // First offence: 30 minutes. Repeat offence within 24h: 60 minutes.
+    // Every ban lasts 30 minutes, like the Wazuh IP block. Repeat offences
+    // are still counted (strike) for the dashboard but do not lengthen it.
     baseMinutes: readMinutes('DEVICE_BAN_BASE_MINUTES', 30),
-    repeatMinutes: readMinutes('DEVICE_BAN_REPEAT_MINUTES', 60),
     // Lab/homelab testing from LAN or localhost; keep false in production.
     allowPrivateIp: process.env.DEVICE_BAN_ALLOW_PRIVATE_IP === 'true',
   };
@@ -163,7 +163,7 @@ async function createPenalty(params: {
     },
   });
   const strike = priorStrikes + 1;
-  const minutes = strike >= 2 ? config.repeatMinutes : config.baseMinutes;
+  const minutes = config.baseMinutes;
   const expiresAt = new Date(Date.now() + minutes * 60_000);
 
   await prisma.securityPenalty.create({

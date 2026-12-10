@@ -325,13 +325,13 @@ Tabel 3.8. Perbandingan pilihan durasi blokir otomatis.
 |---|---|---|---|
 | 5 menit | Risiko salah blokir paling kecil | Lebih singkat dari jendela deteksi 15 menit, sehingga serangan dapat diulang sebelum hitungan sebelumnya habis | Tidak dipilih |
 | 10 menit | Cukup untuk menghentikan serangan otomatis sederhana | Lebih singkat dari jendela deteksi 15 menit dan di bawah acuan 30 menit pada standar industri pembayaran | Tidak dipilih |
-| 30 menit | Sesuai acuan minimal PCI DSS 8.3.4 [20], lebih panjang dari jendela deteksi, dan pulih sendiri | Penyerang yang sabar dapat kembali setelah 30 menit; ditangani oleh deteksi ulang dan eskalasi | Dipilih |
-| 60 menit | Efek jera lebih kuat | Pelanggan yang salah terblokir menunggu lebih lama | Dipakai hanya untuk pelanggaran berulang dalam 24 jam pada pembatasan perangkat dan akun |
+| 30 menit | Sesuai acuan minimal PCI DSS 8.3.4 [20], lebih panjang dari jendela deteksi, dan pulih sendiri | Penyerang yang sabar dapat kembali setelah 30 menit; ditangani oleh deteksi ulang yang memblokirnya kembali | Dipilih |
+| 60 menit | Efek jera lebih kuat | Pelanggan yang salah terblokir menunggu lebih lama, sedangkan pelaku yang mengulang tetap tertangkap ulang oleh deteksi dan diblokir kembali | Tidak dipilih |
 | Permanen | IP tertutup selamanya | IP bukan identitas tetap, mudah berpindah tangan, dan penyerang cukup mengganti IP | Hanya dapat dilakukan administrator secara manual |
 
 Selain lama blokir, kebijakan penguncian juga memerlukan dua angka lain, yaitu jumlah kegagalan yang memicu tindakan (*lockout threshold*) dan rentang waktu penghitungan kegagalan tersebut (*observation window*) [26]. Untuk login, ketiga angka tersebut diambil dari CIS Microsoft Windows 11 Enterprise Benchmark v5.1.0 [27], yang merekomendasikan penguncian setelah paling banyak lima percobaan gagal, rentang penghitungan sedikitnya 15 menit, dan lama penguncian sedikitnya 15 menit. Angka lima kali ini juga lebih ketat dibandingkan batas paling banyak sepuluh kali pada PCI DSS 8.3.4 [20]. Oleh karena itu, lima login gagal dalam 15 menit, baik pada satu akun (S03) maupun pada lima akun berbeda dari satu IP (S04), hanya akan membuat login dari IP tersebut dikunci selama 15 menit dan kejadiannya dicatat, tanpa blokir IP maupun Telegram, karena hal tersebut juga dapat dipicu oleh pelanggan yang lupa kata sandi dari browser biasa. Sementara itu, blokir IP selama 30 menit baru diterapkan apabila login dikirim tanpa token Turnstile yang sah sebanyak tiga kali dalam lima menit. Kondisi ini hanya mungkin muncul apabila login dikirim menggunakan skrip atau alat dari terminal, karena browser yang sah selalu menyelesaikan Turnstile. Adapun rentang 15 menit tersebut dipakai oleh detektor pada aplikasi serta rule korelasi 110301 dan 110303 pada Wazuh.
 
-Kebijakan yang akhirnya dipakai adalah penguncian login selama 15 menit untuk kegagalan login melalui browser, blokir IP otomatis selama 1800 detik (30 menit), serta pembatasan perangkat dan akun selama 30 menit yang naik menjadi 60 menit apabila pelanggaran berulang dalam 24 jam. Kenaikan durasi ini sejalan dengan prinsip waktu tunggu yang bertambah pada NIST SP 800-63B-4 [19]. Adapun keputusan jangka panjang, termasuk blokir permanen, diserahkan kepada administrator setelah meninjau alert, sesuai dengan prinsip penanganan insiden yang menempatkan keputusan penahanan pada analisis petugas [5].
+Kebijakan yang akhirnya dipakai adalah penguncian login selama 15 menit untuk kegagalan login melalui browser, blokir IP otomatis selama 1800 detik (30 menit), serta pembatasan perangkat dan akun selama 30 menit. Durasi yang sama untuk ketiga lapis tersebut dipilih agar kebijakan mudah dipahami dan diuji; pelaku yang mengulang serangan setelah pembatasan berakhir akan terdeteksi dan dibatasi kembali. Adapun keputusan jangka panjang, termasuk blokir permanen, diserahkan kepada administrator setelah meninjau alert, sesuai dengan prinsip penanganan insiden yang menempatkan keputusan penahanan pada analisis petugas [5].
 
 #### e. Pemilihan teknologi
 
@@ -1362,6 +1362,7 @@ Tabel 4.5. Temuan selama pengembangan dan perbaikannya.
 | 16 | Riwayat IP Response tetap menghitung mundur masa blokir walaupun IP sudah dibuka | Dasbor | Baris blokir yang sudah dibuka menampilkan waktu pembukaannya |
 | 17 | Perubahan konfigurasi Nginx melalui symlink di `sites-enabled` tidak menghasilkan alert, karena *whodata* melaporkan path symlink yang atributnya tidak berubah, sedangkan perubahan yang sama pada file asli di `sites-available` langsung terdeteksi | S02 | Prosedur uji mengubah file asli; celah melalui symlink dicatat sebagai batasan FIM |
 | 18 | API pencatat alert menolak nomor pesan Telegram yang dikirim n8n sebagai angka (HTTP 400), sehingga alert yang sudah terkirim ke Telegram tidak tercatat pada Laporan Efektivitas | Lintas skenario | API mengubah nilai angka menjadi teks sebelum validasi, dan eksekusi n8n yang gagal dijalankan ulang |
+| 19 | Pesan Telegram alert XSS gagal terkirim karena alamat target berisi `<script>` dibaca Telegram sebagai tag HTML yang tidak dikenal, sehingga alert tercatat dengan status Telegram gagal | S08 | Karakter `<`, `>`, dan `&` pada deskripsi dan target di-*escape* pada node Telegram n8n sebelum pesan dikirim |
 
 Adapun setelah seluruh perbaikan diterapkan, konfigurasi dibekukan sebagai versi eksperimen [isi: nama versi, misalnya V1] pada [isi: tanggal], dengan *commit* aplikasi [isi] dan versi rule [isi].
 
@@ -1673,7 +1674,7 @@ Tabel 4.12. Hasil pengujian S05.
 | Akun A membuka pesanannya | 200; data tampil | Sesuai; pesanan `ORD-9CT7LMC4` beserta isinya tampil pada riwayat pesanan akun A |
 | Akun B membuka pesanan A | 404; data tidak tampil; rule 110500 | Sesuai; pada 7 Desember 2026 tiga permintaan pertama pukul 16.41.10, 16.41.11, dan 16.41.13 WIB dijawab 404 tanpa data pesanan; ketiganya tercatat di Security Events sebagai `unauthorized_object_access_attempt` dengan rule 110500 dan kode 404 |
 | Permintaan ke-3 dalam 300 detik | Rule 110501; Telegram; Active Response memblokir IP | Sesuai; alert 110501 tercatat pukul 16.41.14 WIB dengan kejadian `unauthorized_object_access_attempt` dan deskripsi *Repeated denied customer order access*; Telegram terkirim pukul 16.41; Laporan Efektivitas menilai percobaan sebagai TP dengan waktu deteksi 0,240 detik dan waktu blokir 2,047 detik; IP penguji tercatat di IP Response pukul 16.41 WIB dengan masa blokir sampai 17.11 WIB; permintaan ke-4 pukul 16.41.15 WIB sudah ditolak 403 sehingga skrip berhenti |
-| Setelah 3 kejadian dalam 10 menit | Perangkat dan akun B dibatasi | Sesuai; Device & Account Ban menampilkan pembatasan akun B dan perangkat Firefox dengan pemicu `unauthorized_object_access_attempt` pukul 16.41 WIB sampai 17.41 WIB; masa pembatasan 60 menit karena merupakan pelanggaran ke-2 dalam 24 jam; Security Events mencatat kejadian `device_banned` (rule 111100) dan `account_banned` (rule 111101) pada pukul yang sama; pembatasan pertama dari percobaan pukul 15.58 WIB telah berakhir otomatis pukul 16.28 WIB |
+| Setelah 3 kejadian dalam 10 menit | Perangkat dan akun B dibatasi | Sesuai; Device & Account Ban menampilkan pembatasan akun B dan perangkat Firefox dengan pemicu `unauthorized_object_access_attempt` pukul 16.41 WIB [isi ulang: jam berakhir pembatasan 30 menit dari ulangan dengan konfigurasi akhir]; Security Events mencatat kejadian `device_banned` (rule 111100) dan `account_banned` (rule 111101) pada pukul yang sama; pembatasan pertama dari percobaan pukul 15.58 WIB telah berakhir otomatis pukul 16.28 WIB |
 | Akses dari IP yang sama | Ditolak 403 oleh Nginx dari browser mana pun | Sesuai; halaman akun dari Firefox pukul 16.43 WIB, pemeriksaan `curl -sI` pukul 16.44.04 WIB, dan halaman pesanan dari Chromium pukul 16.45 WIB seluruhnya dijawab *403 Forbidden* oleh Nginx |
 | Browser yang sama melalui VPN | Ditolak karena perangkat dibatasi, walaupun IP berganti | Sesuai; Firefox melalui VPN lokasi Amsterdam pukul 16.47 WIB menerima 403 dari aplikasi dengan pesan "Akses perangkat ini dibatasi sementara karena aktivitas mencurigakan", dan tercatat sebagai `banned_device_request` (rule 111102) dari IP VPN; halaman Device & Account Ban menandai IP terakhir yang ditolak sebagai "IP berubah – kemungkinan VPN"; rule 111102 juga memblokir IP VPN tersebut secara otomatis pukul 16.47 WIB |
 | Browser lain melalui VPN | Situs dapat dibuka karena IP dan perangkatnya berbeda | Sesuai; Chromium melalui VPN lokasi Singapura dapat membuka halaman toko pukul 16.45 WIB |
@@ -1707,7 +1708,7 @@ Tabel 4.12. Hasil pengujian S05.
 
 ![Device & Account Ban S05](gambar-bab4/s05-device-ban.png)
 
-(g) Akun B dan perangkat Firefox dibatasi pukul 16.41–17.41 WIB (pelanggaran ke-2); perangkat ditolak dua kali dari IP yang berubah (kemungkinan VPN); riwayat juga menampilkan pembatasan pertama pukul 15.58–16.28 WIB yang sudah berakhir; email akun disamarkan.
+(g) [Ganti dengan tangkapan layar ulangan dengan konfigurasi akhir, yang menunjukkan masa pembatasan 30 menit.] Akun B dan perangkat Firefox dibatasi pukul 16.41 WIB; perangkat ditolak dua kali dari IP yang berubah (kemungkinan VPN); riwayat juga menampilkan pembatasan pertama pukul 15.58–16.28 WIB yang sudah berakhir; email akun disamarkan.
 
 ![Nginx 403 S05](gambar-bab4/s05-nginx-403.png)
 
@@ -1753,7 +1754,7 @@ Gambar 4.55. Bukti deteksi dan respons S05.
 
 #### e. Pembahasan
 
-Kode pesanan hanya berfungsi mengidentifikasi objek, bukan membuktikan hak akses. Server mencocokkan pemilik pesanan dengan akun yang sedang login pada setiap *query*, sehingga akun lain hanya akan menerima 404. Jawaban 404, dan bukan 403, sengaja dipilih agar penyerang tidak dapat mengetahui apakah kode pesanan tersebut benar-benar ada. Karena satu kali akses yang salah dapat terjadi akibat salah ketik kode, blokir baru dilakukan setelah pola tersebut berulang. Pada skenario ini, akun B ikut dibatasi karena pelakunya adalah pemilik akun itu sendiri. Percobaan 7 Desember 2026 memperlihatkan tiga lapis respons yang bekerja secara bersamaan. Lapis pertama adalah blokir IP di Nginx, yang menolak semua browser dan `curl` dari IP tersebut. Lapis kedua adalah pembatasan perangkat berdasarkan *cookie*, yang tetap menolak Firefox walaupun IP-nya berganti melalui VPN. Adapun lapis ketiga adalah pembatasan akun, yang menolak login ke akun B dari browser lain dengan IP lain. Dengan demikian, penyerang baru dapat memakai akun B lagi setelah ketiga lapis tersebut berakhir. Hal ini berbeda dari S03 dan S04, yang hanya memblokir IP karena skrip tidak membawa *cookie* perangkat dan akun yang diserang adalah milik korban. Pembatasan akun juga mencabut sesi yang sedang berjalan, sehingga sesi lama akun B tetap ditolak 401 walaupun masa pembatasannya sudah berakhir, dan akun harus login ulang. Adapun masa pembatasan pada percobaan ini adalah 60 menit, bukan 30 menit, karena akun dan perangkat yang sama sudah pernah dibatasi sekali pada percobaan sebelumnya pukul 15.58–16.28 WIB (Tabel 3.8). Ketika perangkat yang dibatasi kembali melalui VPN, aplikasi mencatat `banned_device_request` dan rule 111102 ikut memblokir IP VPN tersebut, sehingga pergantian IP tidak membuka akses dan justru menambah IP yang diblokir. [isi: uraian hasil ulangan.]
+Kode pesanan hanya berfungsi mengidentifikasi objek, bukan membuktikan hak akses. Server mencocokkan pemilik pesanan dengan akun yang sedang login pada setiap *query*, sehingga akun lain hanya akan menerima 404. Jawaban 404, dan bukan 403, sengaja dipilih agar penyerang tidak dapat mengetahui apakah kode pesanan tersebut benar-benar ada. Karena satu kali akses yang salah dapat terjadi akibat salah ketik kode, blokir baru dilakukan setelah pola tersebut berulang. Pada skenario ini, akun B ikut dibatasi karena pelakunya adalah pemilik akun itu sendiri. Percobaan 7 Desember 2026 memperlihatkan tiga lapis respons yang bekerja secara bersamaan. Lapis pertama adalah blokir IP di Nginx, yang menolak semua browser dan `curl` dari IP tersebut. Lapis kedua adalah pembatasan perangkat berdasarkan *cookie*, yang tetap menolak Firefox walaupun IP-nya berganti melalui VPN. Adapun lapis ketiga adalah pembatasan akun, yang menolak login ke akun B dari browser lain dengan IP lain. Dengan demikian, penyerang baru dapat memakai akun B lagi setelah ketiga lapis tersebut berakhir. Hal ini berbeda dari S03 dan S04, yang hanya memblokir IP karena skrip tidak membawa *cookie* perangkat dan akun yang diserang adalah milik korban. Pembatasan akun juga mencabut sesi yang sedang berjalan, sehingga sesi lama akun B tetap ditolak 401 walaupun masa pembatasannya sudah berakhir, dan akun harus login ulang. Ketika perangkat yang dibatasi kembali melalui VPN, aplikasi mencatat `banned_device_request` dan rule 111102 ikut memblokir IP VPN tersebut, sehingga pergantian IP tidak membuka akses dan justru menambah IP yang diblokir. [isi: uraian hasil ulangan.]
 
 ### 4.6.6 S06 Checkout Abuse (Pesanan oleh Bot)
 
@@ -1920,7 +1921,7 @@ Pengujian ini bertujuan untuk memeriksa apakah sistem menolak penanda skrip pada
 
 #### b. Pelaksanaan
 
-Penguji mengirim penanda skrip yang tidak berbahaya pada kolom pencarian, baik dalam bentuk biasa maupun yang sudah ter-*encode*.
+Dari IP uji, penguji membuka halaman utama dengan Firefox sehingga *cookie* perangkat terpasang, lalu membuka alamat `/products?q=<script>alert('XSS-UJI')</script>`. Penanda skrip tersebut tidak berbahaya karena hanya memanggil `alert`. Browser mengirim penanda itu dalam bentuk ter-*encode*, sehingga satu permintaan sekaligus menguji *decode* bertahap. Setelah itu, penguji membuka halaman toko dari IP yang sama, dari browser yang sama melalui VPN, serta dari browser lain (Chromium) melalui VPN lokasi berbeda dan tanpa VPN.
 
 #### c. Hasil
 
@@ -1930,12 +1931,67 @@ Tabel 4.15. Hasil pengujian S08.
 
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
-| Penanda skrip biasa | Ditolak 400; rule 110800 | [isi] |
-| Penanda skrip ter-*encode* | Di-*decode* lalu ditolak 400 | [isi] |
-| Akses penguji berikutnya | Ditolak 403 oleh Nginx | [isi] |
-| Browser sama dengan VPN | Ditolak 403 oleh *middleware* | [isi] |
+| Penanda skrip pada URL | Ditolak 400 tanpa skrip dijalankan; rule 110800; Telegram; Active Response memblokir IP | Sesuai; pada 10 Desember 2026 pukul 19.04 WIB permintaan dari IP penguji 114.10.79.73 dijawab 400 "Malicious or invalid request query parameters detected" tanpa jendela `alert`; kejadian `xss_attempt` tercatat dengan rule 110800; alert 110800 terkirim ke Telegram pukul 19.04; Laporan Efektivitas menilai percobaan sebagai TP dengan waktu deteksi 0,483 detik dan waktu blokir 2,009 detik; IP penguji tercatat di IP Response oleh `wazuh-active-response` pukul 19.05 WIB sampai 19.34 WIB |
+| Penanda skrip ter-*encode* | Di-*decode* lalu ditolak 400 | Sesuai; target pada pesan Telegram masih berbentuk ter-*encode* (`%3Cscript%3Ealert...`), sedangkan *payload* pada Security Events sudah berbentuk `<script>alert('XSS-UJI')</script>`, yang menunjukkan *middleware* men-*decode* permintaan sebelum mencocokkan pola |
+| Pembatasan perangkat | Perangkat dibatasi 30 menit (rule 111100) | Sesuai; aplikasi mencatat `device_banned` (rule 111100) pukul 19.04 WIB dan Device & Account Ban menampilkan perangkat ff5cebc7e630 dengan pemicu `xss_attempt` [isi ulang: jam berakhir pembatasan 30 menit dari ulangan dengan konfigurasi akhir]; tidak ada pembatasan akun karena penguji tidak login |
+| Akses penguji berikutnya | Ditolak 403 oleh Nginx, dari browser mana pun selama IP masih diblokir | Sesuai; pukul 19.13 WIB halaman toko dari Firefox tanpa VPN dijawab *403 Forbidden* oleh Nginx, dan pukul 19.15 WIB Chromium tanpa VPN dari IP yang sama juga dijawab *403 Forbidden* |
+| Browser sama dengan VPN | Ditolak 403 oleh *middleware*; rule 111102; IP baru ikut diblokir | Sesuai; melalui VPN lokasi Singapura (IP 193.104.75.114), Firefox yang sama dijawab 403 dengan pesan "Akses perangkat ini dibatasi sementara karena aktivitas mencurigakan."; alert 111102 terkirim ke Telegram, IP VPN tersebut diblokir pukul 19.13 WIB sampai 19.43 WIB, dan Device & Account Ban menandai "IP berubah – kemungkinan VPN" |
+| Browser lain melalui VPN | Situs dapat dibuka karena IP dan perangkatnya berbeda | Sesuai; pukul 19.15 WIB halaman toko dapat dibuka dari Chromium melalui VPN lokasi Amsterdam |
+| Pemulihan blokir IP | Blokir kedua IP dibuka otomatis setelah 30 menit | [isi] |
 
-[Sisipkan tangkapan layar: (a) respons 400, (b) alert 110800, (c) halaman yang menampilkan teks sebagai teks biasa.]
+![URL XSS S08](gambar-bab4/s08-url.png)
+
+(a) Alamat halaman produk berisi penanda skrip diketik pada Firefox penguji; jam sistem Kali 7.04 (UTC−5) setara dengan 19.04 WIB; IP Tailscale disamarkan.
+
+![Respons 400 S08](gambar-bab4/s08-respons.png)
+
+(b) Permintaan dijawab 400 tanpa jendela `alert`, dan notifikasi alert 110800 muncul.
+
+![Telegram S08](gambar-bab4/s08-telegram.png)
+
+(c) Notifikasi Telegram alert 110800 pukul 19.04 WIB dengan target yang masih ter-*encode*.
+
+![Laporan Efektivitas S08](gambar-bab4/s08-laporan.png)
+
+(d) Laporan Efektivitas menilai percobaan TP dengan waktu deteksi 0,483 detik dan waktu blokir 2,009 detik.
+
+![Security Events S08](gambar-bab4/s08-security-events.png)
+
+(e) Security Events: `xss_attempt` (rule 110800, kode 400) dengan *payload* yang sudah di-*decode* dan `device_banned` (rule 111100) pukul 19.04 WIB.
+
+![IP Response S08](gambar-bab4/s08-ip-response.png)
+
+(f) IP penguji terblokir otomatis oleh Wazuh Active Response pukul 19.05 WIB sampai 19.34 WIB.
+
+![Device & Account Ban S08](gambar-bab4/s08-device-ban.png)
+
+(g) [Ganti dengan tangkapan layar ulangan dengan konfigurasi akhir, yang menunjukkan masa pembatasan 30 menit.] Perangkat penguji dibatasi dengan pemicu `xss_attempt`.
+
+![Nginx 403 S08](gambar-bab4/s08-nginx-403.png)
+
+(h) Halaman toko dari Firefox penguji tanpa VPN dijawab *403 Forbidden* oleh Nginx pukul 7.13 waktu Kali (19.13 WIB).
+
+![Browser sama melalui VPN S08](gambar-bab4/s08-vpn-sama.png)
+
+(i) Firefox yang sama melalui VPN lokasi Singapura tetap ditolak 403 oleh aplikasi karena perangkat dibatasi, dan notifikasi alert 111102 muncul.
+
+![IP Response dengan IP VPN S08](gambar-bab4/s08-ip-response-vpn.png)
+
+(j) IP VPN 193.104.75.114 ikut terblokir otomatis pukul 19.13 WIB, di samping IP penguji.
+
+![Device & Account Ban dengan IP VPN S08](gambar-bab4/s08-device-ban-vpn.png)
+
+(k) [Ganti dengan tangkapan layar ulangan dengan konfigurasi akhir.] Perangkat yang dibatasi tercatat kembali dari IP VPN dengan tanda "IP berubah – kemungkinan VPN".
+
+![Browser lain melalui VPN S08](gambar-bab4/s08-vpn-lain.png)
+
+(l) Halaman toko dapat dibuka dari Chromium melalui VPN lokasi Amsterdam pukul 19.15 WIB.
+
+![Chromium tanpa VPN S08](gambar-bab4/s08-chromium-403.png)
+
+(m) Chromium tanpa VPN dari IP penguji dijawab *403 Forbidden* oleh Nginx, karena blokir IP berlaku untuk semua browser.
+
+[Sisipkan tangkapan layar: (n) blokir kedua IP dibuka otomatis oleh `wazuh:auto-expire`.]
 
 Gambar 4.58. Bukti deteksi dan respons S08.
 

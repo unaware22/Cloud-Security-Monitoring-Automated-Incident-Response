@@ -109,7 +109,7 @@ export default function AdminDeviceBansPage() {
             <span>Device &amp; Account Ban</span>
           </h1>
           <p className="text-xs text-neutral-400 mt-1">
-            Pembatasan sementara 30–60 menit berdasarkan cookie perangkat dan akun, sehingga
+            Pembatasan sementara 30 menit berdasarkan cookie perangkat dan akun, sehingga
             berganti IP/VPN tidak membuka blokir. Seluruh kejadian dikirim ke log Wazuh.
           </p>
         </div>

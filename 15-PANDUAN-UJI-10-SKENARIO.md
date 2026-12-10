@@ -27,8 +27,8 @@ Jika baru pertama kali membuka DevTools, mulai dari [Lampiran C](#lampiran-c--me
 | Lapis | Yang dikenali | Yang menolak | Durasi |
 |---|---|---|---|
 | **IP** | Alamat IP penyerang | **Nginx** (`deny <IP>`), ditulis oleh script Active Response atas perintah Wazuh | 30 menit |
-| **Perangkat** | Cookie `sv_did` (UUID + tanda tangan HMAC) di browser | **Middleware aplikasi** (cek ke database RDS) | 30 menit, 60 menit jika mengulang dalam 24 jam |
-| **Akun** | Akun yang sedang login | **Aplikasi** (sesi dicabut, login ditolak) | 30 menit, 60 menit jika mengulang |
+| **Perangkat** | Cookie `sv_did` (UUID + tanda tangan HMAC) di browser | **Middleware aplikasi** (cek ke database RDS) | 30 menit |
+| **Akun** | Akun yang sedang login | **Aplikasi** (sesi dicabut, login ditolak) | 30 menit |
 
 **Siapa yang memblokir:** Wazuh Manager memutuskan, Wazuh Agent (lewat script) melaksanakan, Nginx yang menolak. Blokir perangkat dan akun dilakukan aplikasi sendiri.
 
@@ -1472,7 +1472,7 @@ PY
 > "Tidak langsung. Di halaman 175 dokumen yang sama, Requirement 8 dinyatakan tidak berlaku untuk akun konsumen. Yang paling dekat dengan sistem saya adalah login admin. Untuk sumber serangan seperti IP dan perangkat, saya mengadaptasi prinsipnya, jadi saya menyebutnya acuan praktik."
 
 **Jika dosen bertanya "kenapa tidak 10 menit atau 1 jam?"**
-> "Sepuluh menit di bawah batas minimal yang disebut standar dan efek jeranya rendah. Satu jam atau lebih menambah risiko pengguna sah ikut terkunci. Satu jam saya pakai hanya untuk eskalasi perangkat atau akun yang mengulang dalam 24 jam."
+> "Sepuluh menit di bawah batas minimal yang disebut standar dan efek jeranya rendah. Satu jam atau lebih menambah risiko pengguna sah ikut terkunci. Karena itu blokir IP, perangkat, dan akun sama-sama 30 menit; pelaku yang mengulang akan terdeteksi dan dibatasi lagi."
 
 ### E.3 Bukti rujukan dan cara menampilkannya
 
