@@ -305,7 +305,7 @@ Tabel 3.7. Tingkat respons.
 
 | Tingkat | Skenario | Alasan | Tindakan |
 |---|---|---|---|
-| Blokir | S01, S03 dan S04 melalui skrip, S05, S06 (pesanan oleh bot), S07 (manipulasi diskon), S08, S09, S10 (token reset palsu) | Serangan yang memerlukan pengetahuan dan alat peretasan, seperti mengubah permintaan, memakai skrip dari terminal, atau memalsukan pemberitahuan, sehingga tidak dilakukan pelanggan biasa | Blokir IP 30 menit oleh Nginx; pada S01, S05, S07, dan S08 ditambah pembatasan perangkat atau akun oleh aplikasi |
+| Blokir | S01, S03 dan S04 melalui skrip, S05, S06 (pesanan oleh bot), S07 (manipulasi diskon), S08, S09, S10 (token reset palsu) | Serangan yang memerlukan pengetahuan dan alat peretasan, seperti mengubah permintaan, memakai skrip dari terminal, atau memalsukan pemberitahuan, sehingga tidak dilakukan pelanggan biasa | Blokir IP 30 menit oleh Nginx; pada S01, S05, S07, S08, dan S10 ditambah pembatasan perangkat atau akun oleh aplikasi |
 | Batasi dan catat | Login gagal berulang melalui browser (pengaman pendukung S03 dan S04 yang tidak diuji sebagai varian), serta kejadian pendukung S06 (batas pesanan belum dibayar), S07 (pemakaian ulang voucher), dan S10 (tautan reset kedaluwarsa atau banjir permintaan reset) | Perilaku yang juga dapat dilakukan pelanggan biasa, misalnya lupa kata sandi, dan aplikasi sudah menahannya sehingga pelaku tidak memperoleh keuntungan | Permintaan ditolak atau dibatasi (kode 400/429); login dikunci 15 menit setelah lima kegagalan; kejadian dicatat tanpa Telegram |
 | Beri tahu dan pulihkan | S02 | Perubahan dilakukan melalui SSH, bukan melalui HTTP, sehingga blokir IP pada Nginx tidak menghentikannya | Telegram memuat file yang berubah, sedangkan alert Wazuh mencatat akun dan proses yang mengubahnya; administrator memulihkan file dan mencabut akses akun yang dipakai |
 
@@ -540,7 +540,7 @@ Tabel 3.18. Rancangan rule Wazuh.
 | S07 | `voucher_abuse_attempt`, `checkout_tampering_attempt` | 110700 voucher ditolak (level 5); 110701 pemakaian ulang (level 8); 110702 manipulasi harga (level 10) | 110700 dan 110701 dicatat tanpa Telegram; blokir otomatis dan Telegram oleh 110702 |
 | S08 | `xss_attempt` | 110800 (level 10) | Blokir otomatis; Telegram |
 | S09 | `invalid_payment_callback` | 110900 tanda tangan salah (level 12); 110901 nominal tidak cocok (level 13, pengaman pendukung yang tidak diuji sebagai varian) | Blokir otomatis dan Telegram; IP notifikasi Midtrans dikecualikan |
-| S10 | `user_password_reset_abuse` | 111000 reset ditolak (level 5); 111001 banjir permintaan (level 8); 111002 token reset tidak dikenal (level 8); 111003 korelasi 3 token palsu dari IP yang sama dalam 900 detik (level 12) | Blokir otomatis dan Telegram oleh 111003; lainnya dicatat |
+| S10 | `user_password_reset_abuse` | 111000 reset ditolak (level 5); 111001 banjir permintaan (level 8); 111002 token reset tidak dikenal (level 8); 111003 korelasi 3 token palsu dari IP yang sama dalam 900 detik (level 12) | Blokir otomatis dan Telegram oleh 111003, disertai pembatasan perangkat 30 menit oleh aplikasi; lainnya dicatat |
 | Lintas skenario | Pembatasan perangkat dan akun | 111100 dan 111101 (level 10); 111103 (level 8); 111102 perangkat terblokir kembali dari IP baru (level 12) | Blokir otomatis dan Telegram oleh 111102; 111100, 111101, dan 111103 dicatat |
 | — | Hasil tindakan agent | 120000 (level 12) | Sinkronisasi ke dasbor |
 
@@ -649,7 +649,7 @@ Tabel 3.21. Lapisan OSI utama pada setiap skenario.
 | S07 *Voucher abuse* | 7 dan 3 | Kolom diskon atau harga ditambahkan pada isi permintaan; tampilan toko tidak pernah mengirim kolom tersebut sehingga permintaan itu disengaja | Harga dihitung ulang di server; rule 110702 level 10; blokir 1800 detik; pembatasan perangkat dan akun 30 menit |
 | S08 XSS | 7 dan 3 | Kode skrip diselipkan pada kolom pencarian agar dijalankan di browser pengunjung; setelah terdeteksi, IP diblokir | URL di-*decode* sampai tiga putaran, pola skrip ditolak 400; rule 110800 level 10; blokir 1800 detik |
 | S09 Manipulasi *webhook* | 7 dan 3 | Tanda tangan pemberitahuan pembayaran hanya dapat dicocokkan aplikasi dengan *server key*; pelanggan tidak pernah mengirim *webhook* | Tanda tangan SHA-512 salah ditolak 403 (110900, level 12); blokir 1800 detik; IP Midtrans dikecualikan |
-| S10 *Reset password abuse* | 7 dan 3 | Token palsu dimasukkan pada tautan reset; token hanya dapat dicocokkan aplikasi dengan token yang pernah diterbitkan | Token 256 bit, berlaku 1 jam, sekali pakai; rule 111003 level 12 setelah 3 token palsu dalam 900 detik; blokir 1800 detik |
+| S10 *Reset password abuse* | 7 dan 3 | Token palsu dimasukkan pada tautan reset; token hanya dapat dicocokkan aplikasi dengan token yang pernah diterbitkan | Token 256 bit, berlaku 1 jam, sekali pakai; rule 111003 level 12 setelah 3 token palsu dalam 900 detik; blokir 1800 detik; perangkat penebak dibatasi 30 menit |
 
 Parameter pada Tabel 3.21 dibaca sebagai berikut. *Level* adalah tingkat bahaya rule Wazuh dengan skala 0–15; alert yang diteruskan ke n8n akan dikirim ke Telegram apabila levelnya 10 ke atas, sedangkan yang berada di bawah 10 hanya dicatat. Pasangan *frequency* dan *timeframe* berarti sebuah rule baru akan aktif apabila kejadian yang sama terulang sejumlah tertentu dalam rentang detik tertentu dari IP yang sama, misalnya 3 kejadian dalam 300 detik. Nilai 1800 detik merupakan lama blokir IP oleh *Active Response*, yaitu 30 menit, sedangkan 900 detik merupakan jendela penghitungan selama 15 menit. Adapun *decode* sampai tiga putaran dilakukan agar pola serangan yang disamarkan dengan pengodean URL, misalnya `%27` untuk tanda kutip, tetap dapat dikenali.
 
@@ -676,7 +676,7 @@ Tabel 3.22. Skenario pengujian.
 | S07 *Voucher abuse* (manipulasi diskon) | Menambahkan kolom diskon atau total harga pada permintaan *checkout*, misalnya diskon 100% | Diskon dihitung ulang di server; permintaan yang membawa kolom harga ditolak | Rule 110702; blokir IP 30 menit dan Telegram; perangkat dan akun pelaku dibatasi |
 | S08 XSS | Penanda skrip tidak berbahaya pada kolom pencarian | Deteksi pola setelah URL di-*decode*; *output encoding* React | Rule 110800; blokir IP dan perangkat 30 menit |
 | S09 Manipulasi *webhook* | Pemberitahuan pembayaran palsu dengan tanda tangan salah, karena penyerang tidak mengetahui *server key* | Verifikasi tanda tangan SHA-512; pencocokan nominal sebagai pengaman tambahan | Rule 110900; ditolak 403; blokir IP 30 menit dan Telegram; IP Midtrans dikecualikan |
-| S10 *Reset password abuse* | Membuka tautan reset dengan token palsu tiga kali dalam 15 menit untuk mengambil alih akun | Token acak 256 bit yang disimpan dalam bentuk *hash*, berlaku 1 jam, sekali pakai, dan mencabut semua sesi setelah dipakai; tautan dibuat dari alamat aplikasi, bukan dari header permintaan; Turnstile; pembatas laju; pesan lupa kata sandi yang sama untuk semua email | Rule 111002 setiap token palsu; 111003 setelah 3 token palsu; blokir IP 30 menit dan Telegram |
+| S10 *Reset password abuse* | Membuka tautan reset dengan token palsu tiga kali dalam 15 menit untuk mengambil alih akun | Token acak 256 bit yang disimpan dalam bentuk *hash*, berlaku 1 jam, sekali pakai, dan mencabut semua sesi setelah dipakai; tautan dibuat dari alamat aplikasi, bukan dari header permintaan; Turnstile; pembatas laju; pesan lupa kata sandi yang sama untuk semua email | Rule 111002 setiap token palsu; 111003 setelah 3 token palsu; blokir IP 30 menit dan Telegram; perangkat penebak dibatasi 30 menit |
 
 Skenario S02 tetap mempertahankan *web defacement* sesuai dengan proposal. Karena perubahan file di server hanya dapat dilakukan oleh pihak yang memiliki akses tulis ke server, penyerang dianggap telah memperoleh akses tersebut (Subbab 3.1). Pada skenario ini dipilih dua varian karena dampaknya dinilai paling merugikan bagi toko daring. Varian pertama merusak reputasi toko dengan menampilkan promosi judi online kepada seluruh pengunjung. Sementara itu, varian kedua mengalihkan pembayaran pelanggan ke akun Midtrans milik pelaku tanpa mengubah tampilan toko, sehingga lebih sulit disadari. Halaman judi online yang digunakan pada pengujian merupakan halaman tiruan tanpa tautan ke situs judi sungguhan, dan kunci Midtrans pelaku merupakan nilai uji atau akun Sandbox kedua. Selain itu, *deploy* sah melalui `git pull` tidak boleh memicu notifikasi.
 
@@ -2076,11 +2076,11 @@ Tanda tangan SHA-512 hanya dapat dibuat oleh pihak yang mengetahui *server key*,
 
 #### a. Tujuan dan kondisi awal
 
-Pengujian ini bertujuan untuk memeriksa apakah tautan reset kata sandi dapat dipalsukan untuk mengambil alih akun, serta apakah percobaan tersebut dapat dikenali dan dihentikan dengan blokir. Penguji berada pada IP uji yang tidak sedang diblokir dan memiliki satu tautan reset lama yang sudah kedaluwarsa sebagai kontrol.
+Pengujian ini bertujuan untuk memeriksa apakah tautan reset kata sandi dapat dipalsukan untuk mengambil alih akun, serta apakah percobaan tersebut dapat dikenali dan dihentikan dengan blokir. Penguji berperan sebagai penyerang yang sudah mengetahui email korban. Ia meminta tautan reset atas nama korban melalui halaman Lupa Kata Sandi, sehingga terdapat token sah milik korban yang aktif selama satu jam, lalu mencoba menebak token tersebut. Penguji memakai Firefox dari IP uji yang tidak sedang diblokir dan tidak login.
 
 #### b. Pelaksanaan
 
-Dari IP uji, penguji membuka halaman reset kata sandi dengan token palsu sepanjang 64 karakter heksadesimal, menyelesaikan Turnstile, lalu mengirim kata sandi baru. Langkah ini diulang dengan tiga token palsu yang berbeda dalam waktu kurang dari 15 menit.
+Dari IP uji, penguji membuka halaman reset kata sandi dengan token palsu sepanjang 64 karakter heksadesimal, menyelesaikan Turnstile, lalu mengirim kata sandi baru. Langkah ini diulang dengan tiga token palsu yang berbeda dalam waktu kurang dari 15 menit. Formulir reset hanya dapat dikirim dari browser karena dilindungi Turnstile, sehingga *cookie* perangkat penyerang ikut terbaca. Setelah itu, penguji membuka toko dari IP yang sama, dari browser yang sama melalui VPN, serta dari browser lain melalui VPN.
 
 #### c. Hasil
 
@@ -2092,7 +2092,11 @@ Tabel 4.17. Hasil pengujian S10.
 |---|---|---|
 | Token palsu ke-1 dan ke-2 | Ditolak 400; kata sandi tidak berubah; rule 111002 tercatat | [isi] |
 | Token palsu ke-3 dalam 15 menit | Rule 111003; Telegram; Active Response memblokir IP | [isi] |
-| Akses penguji setelahnya | Ditolak 403 oleh Nginx selama 30 menit, lalu pulih otomatis | [isi] |
+| Pembatasan perangkat | Perangkat penebak dibatasi 30 menit (rule 111100); tanpa pembatasan akun | [isi] |
+| Akses penguji setelahnya | Ditolak 403 oleh Nginx | [isi] |
+| Browser sama dengan VPN | Ditolak 403 oleh *middleware*; rule 111102; IP baru ikut diblokir | [isi] |
+| Browser lain melalui VPN | Situs dapat dibuka karena IP dan perangkatnya berbeda | [isi] |
+| Pemulihan blokir IP dan perangkat | Berakhir otomatis setelah 30 menit | [isi] |
 
 [Sisipkan tangkapan layar: (a) halaman reset dengan token palsu dan pesan penolakannya, (b) alert 111003, (c) pesan Telegram, (d) halaman 403 dan baris IP uji pada IP Response.]
 

@@ -157,6 +157,8 @@ export async function recordSecurityEvent(params: {
   deviceId?: string;
   /** Set by the ban logic itself so ban events can never trigger another ban. */
   skipPenalty?: boolean;
+  /** Event name the ban logic should judge instead of eventType (the log keeps eventType). */
+  penaltyEventType?: string;
 }): Promise<void> {
   const createdAt = new Date().toISOString();
   const subjects = await resolveEventSubjects({ deviceId: params.deviceId });
@@ -184,7 +186,7 @@ export async function recordSecurityEvent(params: {
 
   if (!params.skipPenalty) {
     await applyPenaltiesForEvent({
-      eventType: params.eventType,
+      eventType: params.penaltyEventType || params.eventType,
       ipAddress: params.ipAddress || '127.0.0.1',
       userAgent: params.userAgent,
       description: params.description,

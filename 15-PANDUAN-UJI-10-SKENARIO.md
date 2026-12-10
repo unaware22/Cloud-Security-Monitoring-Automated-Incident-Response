@@ -1141,51 +1141,72 @@ p.order.findUnique({ where: { orderCode: process.argv[1] }, select: { paymentSta
 
 ### S10 — Reset Password Abuse (pembajakan akun lewat token reset)
 
-**Apa dan kenapa bisa terjadi.** Fitur lupa password mengirim tautan berisi token ke email pemilik akun. Siapa pun yang memegang token sah bisa mengganti password. Penyerang mencoba **memalsukan atau menebak token** pada tautan `/reset-password?token=...`, atau membanjiri korban dengan email reset. Kalau token lemah, bisa ditebak, atau tautannya bisa dibelokkan, akun pelanggan berikut produk digitalnya bisa diambil alih.
+**Apa dan kenapa bisa terjadi.** Fitur lupa password mengirim tautan berisi token ke email pemilik akun. Siapa pun yang memegang token sah bisa mengganti password akun itu, **tanpa perlu tahu password lama**. Di dunia nyata, penyerang biasanya **sudah mengetahui email korban** (dari kebocoran data, forum jual-beli akun, atau kontak transaksi). Ia lalu menekan **Lupa Password** atas nama korban, sehingga ada satu token sah milik korban yang aktif selama satu jam, lalu mencoba **menebak atau memalsukan token** itu pada tautan `/reset-password?token=...`. Kalau token lemah, bisa ditebak, atau tautannya bisa dibelokkan, penyerang mengganti password korban lalu login memakai email korban yang sudah ia ketahui, dan menguasai akun berikut produk digital yang sudah dibeli.
+
+**Keuntungan bagi penyerang (motif nyata).** Akun pelanggan di toko ini menyimpan produk digital bernilai, misalnya akun Minecraft atau Roblox yang sudah dibayar. Dengan membajak akun lewat reset password, penyerang mengambil atau menjual kembali produk tersebut tanpa membayar. Inilah yang membedakan S10 dari sekadar "mengetik token asal": serangan ini mengincar akun orang lain yang emailnya sudah diketahui.
 
 **Rantai sebab-akibat.**
 
 | Tahap | Penjelasan |
 |---|---|
 | **Sebab** | Token reset adalah "kunci cadangan" akun. Kalau bisa ditebak, dipakai ulang, atau tautannya dibuat dari header permintaan, penyerang bisa mendapatkannya |
-| **Yang dilakukan penyerang** | Mengirim token palsu atau tebakan ke halaman reset; membanjiri permintaan lupa password |
-| **Akibat bila tidak dijaga** | Password korban diganti, akun dan produk digitalnya dikuasai |
-| **Titik pemutus di sistem ini** | Token acak 32 byte (disimpan sebagai hash), berlaku 1 jam, sekali pakai, semua sesi dicabut setelah reset; tautan dibuat dari `APP_BASE_URL`; Turnstile; pembatas laju; Wazuh mengenali token palsu berulang dan memblokir IP |
+| **Yang dilakukan penyerang** | Sudah tahu email korban → menekan lupa password atas nama korban → menebak token pada halaman reset; atau membanjiri permintaan lupa password |
+| **Akibat bila tidak dijaga** | Password korban diganti, akun dan produk digitalnya dikuasai dan dijual kembali |
+| **Titik pemutus di sistem ini** | Token acak 32 byte = 64 karakter hex (256 bit), disimpan sebagai hash, berlaku 1 jam, sekali pakai, semua sesi dicabut setelah reset; tautan dibuat dari `APP_BASE_URL`; Turnstile menahan bot; pembatas laju; Wazuh mengenali token palsu berulang dan memblokir IP |
+
+**Mengapa menebak token praktis mustahil, dan mengapa tetap diuji.** Token dibuat dengan `crypto.randomBytes(32)`, yaitu **32 byte atau 64 karakter heksadesimal (256 bit)**. Jumlah kemungkinannya sekitar 10^77, sehingga tidak mungkin ditebak walau dicoba terus-menerus. Karena itu S10 **tidak menguji apakah token bisa ditebak** (jelas tidak), melainkan **apakah upaya menebaknya terdeteksi dan dihentikan**. Token yang tidak dikenal server hanya muncul kalau seseorang mengetik atau menebak token sendiri, karena tautan sah selalu berasal dari email. Tiga percobaan dari IP yang sama sudah cukup menjadi bukti niat jahat.
+
+**Mengapa serangan ini tidak bisa diotomatiskan di sistem ini.** Di dunia nyata, penebakan token dilakukan dengan skrip (misalnya *Burp Intruder* atau `curl` berulang) ribuan kali. Pada aplikasi ini, **Turnstile diperiksa lebih dulu, sebelum token dicocokkan ke basis data** (lihat `reset-password/route.ts`). Akibatnya, skrip yang tidak memiliki token Turnstile ditolak **403** dan **tidak pernah sampai** ke tahap pencocokan token. Jadi mesin penebak otomatis berhenti di lapisan anti-bot; yang bisa menembus Turnstile hanyalah manusia yang menyelesaikan CAPTCHA satu per satu. Tiga percobaan manual itulah yang memicu deteksi. Fakta bahwa otomatisasi terhenti **bukan kelemahan, melainkan salah satu lapisan pertahanan** yang ditunjukkan pengujian ini.
 
 **Di balik layar saat uji.**
 
 | Langkah uji | Yang terjadi di dalam sistem | Bukti |
 |---|---|---|
-| Kirim token palsu | Pembatas laju dan Turnstile lolos, server mencari hash token di database, tidak ditemukan | **400**, event `user_password_reset_abuse` dengan `reason=unknown_token`, rule **111002** |
-| Token palsu ke-3 dalam 15 menit | Korelasi 3 kejadian 111002 dari IP yang sama | Rule **111003**, Telegram, Active Response, akses berikutnya **403** |
-| Klik tautan lama (kontrol) | Token ditemukan tetapi kedaluwarsa atau sudah dipakai | **410/400**, `reason=expired_token`/`used_token`, rule **111000** saja |
+| Token palsu via browser (CAPTCHA lolos) | Turnstile lolos, server mencari hash token, tidak ditemukan | **400**, event `user_password_reset_abuse` dengan `reason=unknown_token`, rule **111002** |
+| Token palsu ke-3 dalam 15 menit | Korelasi 3 kejadian 111002 dari IP yang sama; aplikasi menghitung token palsu ke-3 dari perangkat yang sama | Rule **111003**, Telegram, Active Response, akses berikutnya **403**; perangkat dibatasi 30 menit (rule **111100**) |
+| Token palsu via skrip (tanpa Turnstile) | Ditolak di lapisan anti-bot sebelum token dicek | **403** "Verifikasi anti-bot gagal"; tidak mencapai pencocokan token, jadi tidak menghasilkan 111002 |
 
 **Lapisan utama dan parameternya.**
 
 | Lapisan | Kenapa lapisan ini | Tools | Parameter dan artinya |
 |---|---|---|---|
-| 7 Aplikasi | Token palsu dimasukkan ke tautan reset untuk mengambil alih akun. Token hanya bisa dicocokkan aplikasi dengan token yang pernah diterbitkan | Route `reset-password`, `auth-tokens.ts`, Turnstile, Wazuh | Token acak 32 byte (256 bit), berlaku 1 jam, sekali pakai; token tidak dikenal → rule **111002** level 8 per kejadian; reset berhasil mencabut semua sesi lama |
+| 7 Aplikasi | Token palsu dimasukkan ke tautan reset untuk mengambil alih akun. Token hanya bisa dicocokkan aplikasi dengan token yang pernah diterbitkan | Route `reset-password`, `auth-tokens.ts`, Turnstile, Wazuh | Token acak 32 byte (256 bit, 64 karakter hex), berlaku 1 jam, sekali pakai; token tidak dikenal → rule **111002** level 8 per kejadian; reset berhasil mencabut semua sesi lama |
 | 3 Jaringan | Tautan sah selalu berisi token dari server, jadi tiga token palsu dari IP yang sama pasti tebakan dan IP-nya ditahan | Active Response, Nginx `deny` | **3** kali dalam **900 detik** → rule **111003** level 12 → blokir **1800 detik** + Telegram |
+| 7 Aplikasi (perangkat) | Formulir reset hanya bisa dikirim dari browser (Turnstile), jadi *cookie* perangkat penebak selalu ada. Tanpa ban perangkat, penebak cukup berganti VPN untuk mendapat jatah tebakan baru | `device-ban.ts`, *cookie* `sv_did` | Token palsu ke-3 dari perangkat yang sama dalam 15 menit → perangkat dibatasi **30 menit**; tanpa ban akun karena penebak tidak login dan token yang ditebak milik korban |
 
 **Yang menutup akar masalah.**
 
 | Lapisan | Tools | Parameter |
 |---|---|---|
-| Pencegahan | Token acak `crypto.randomBytes(32)` disimpan sebagai hash; kedaluwarsa 1 jam; sekali pakai (atomik); semua sesi dicabut; tautan dari `APP_BASE_URL` (kebal *Host header poisoning*); Turnstile; pembatas laju; pesan lupa password sama untuk semua email | Pembatas 5 permintaan per 10 menit per IP (lupa password dan reset dihitung bersama) |
+| Pencegahan | Token acak `crypto.randomBytes(32)` (64 karakter hex) disimpan sebagai hash; kedaluwarsa 1 jam; sekali pakai (atomik); semua sesi dicabut; tautan dari `APP_BASE_URL` (kebal *Host header poisoning*); Turnstile menahan otomatisasi; pembatas laju; pesan lupa password sama untuk semua email, sehingga email korban tidak pernah terungkap | Pembatas 5 permintaan per 10 menit per IP (lupa password dan reset dihitung bersama) |
 | Deteksi | Token tidak dikenal → **111002**; 3 kali dalam 15 menit dari IP yang sama → **111003**; tautan kedaluwarsa/sudah dipakai → **111000**; banjir lupa password → **111001** | `frequency=3`, `timeframe=900`, `same_field ip_address` |
-| Respons | **111003: blokir IP 30 menit + Telegram.** Lainnya dicatat | Active Response timeout 1800 |
+| Respons | **111003: blokir IP 30 menit + Telegram, disertai pembatasan perangkat 30 menit oleh aplikasi.** Tautan kedaluwarsa, tautan yang sudah dipakai, dan banjir permintaan hanya dicatat | Active Response timeout 1800; ban perangkat 30 menit |
 
-**Langkah uji (varian inti, 10×): token reset palsu.** Jalankan dari **IP uji** (Kali), karena varian ini memblokir IP selama 30 menit.
+**Persiapan.** Pakai **Firefox di Kali, VPN mati**, tanpa perlu login. Cek IP publik dengan `curl -s https://checkip.amazonaws.com` dari terminal, pastikan tidak sedang diblokir di IP Response, lalu isi IP itu di **Laporan Efektivitas**, pilih **S10**, dan tekan **Mulai**. Serangan ini memerankan penyerang yang **sudah mengetahui email korban**; untuk uji ini email korban tidak perlu nyata karena yang diuji adalah penebakan token, bukan pengiriman email.
 
-1. Buat token palsu 64 karakter hex: `openssl rand -hex 32`.
-2. Buka `https://saladinshop.duckdns.org/reset-password?token=TOKEN_PALSU`, isi password baru, selesaikan CAPTCHA, kirim. **Hasil:** **400** "Tautan reset kata sandi tidak valid atau telah digunakan sebelumnya." Alert **111002**.
-3. Ulangi langkah 1–2 dengan **dua token palsu lain** dalam 15 menit. **Hasil:** setelah token ke-3 muncul alert **111003**, Telegram, dan IP uji diblokir. Muat ulang toko: **403**.
-4. ADMIN: `grep -F 'reason=unknown_token' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 3 | cut -c1-230` dan `sudo tail -n 3 /var/ossec/logs/saladinshop-active-response.log`.
-5. Tunggu blokir berakhir sendiri (30 menit) sebelum ulangan berikutnya. Pembatas 5 permintaan per 10 menit per IP masih cukup untuk 3 percobaan.
+**Langkah uji (varian inti, 10×): tebak token reset.** Jalankan dari **IP uji** (Kali), karena varian ini memblokir IP selama 30 menit.
 
-**Bukti tambahan (1×): banjir permintaan lupa password.** Kirim permintaan lupa password 7 kali berturut-turut. **Hasil:** permintaan ke-6 dan ke-7 dijawab **429**, alert **111001** tercatat (tanpa Telegram), dan respons untuk email terdaftar maupun tidak tetap sama.
+1. Buat token tebakan 64 karakter hex: `openssl rand -hex 32`.
+2. Buka `https://saladinshop.duckdns.org/reset-password?token=TOKEN_TEBAKAN`, isi password baru, selesaikan CAPTCHA, kirim. **Hasil:** **400** "Tautan reset kata sandi tidak valid atau telah digunakan sebelumnya." Alert **111002** (dicatat, belum ada Telegram).
+3. Ulangi langkah 1–2 dengan **dua token tebakan lain** dalam 15 menit. **Hasil:** setelah token ke-3 muncul alert **111003**, Telegram, dan IP uji diblokir; perangkat ikut dibatasi 30 menit (Device & Account Ban, pemicu `password_reset_token_guessing`). Muat ulang toko: **403** dari Nginx.
+4. Nyalakan VPN di Firefox yang sama, lalu buka toko. **Hasil:** **403** "Akses perangkat ini dibatasi sementara…" dari aplikasi, alert **111102**, Telegram, dan IP VPN ikut diblokir.
+5. Buka toko dari **Chromium** melalui VPN lokasi lain. **Hasil:** situs terbuka, karena IP dan perangkatnya berbeda.
+6. ADMIN: `grep -F 'reason=unknown_token' ~/ecommerce-security/runtime-logs/security_events.log | tail -n 3 | cut -c1-230` dan `sudo tail -n 3 /var/ossec/logs/saladinshop-active-response.log`.
+7. Tunggu blokir IP dan pembatasan perangkat berakhir sendiri (30 menit) sebelum ulangan berikutnya. Pembatas 5 permintaan per 10 menit per IP masih cukup untuk 3 percobaan.
 
-**Penjelasan untuk dosen.** "Reset password abuse adalah upaya mengambil alih akun lewat fitur lupa password. Tautan reset yang sah selalu berisi token yang diterbitkan server, jadi token yang tidak dikenal hanya muncul kalau seseorang mengetik atau menebak token sendiri. Tiga token palsu dalam 15 menit dari IP yang sama diblokir 30 menit dan dilaporkan lewat Telegram. Pelanggan yang membuka tautan lama hanya dicatat. Tokennya sendiri 256 bit, sekali pakai, dan berlaku 1 jam, jadi tidak bisa ditebak; tautannya juga tidak bisa dibelokkan karena dibuat dari alamat aplikasi."
+**Bukti tambahan (1×): otomatisasi ditahan Turnstile.** Dari **VPN** (karena IP uji sedang diblokir), kirim tebakan token lewat skrip tanpa token Turnstile:
+
+```bash
+curl -i -H 'Content-Type: application/json' \
+  -d "{\"token\":\"$(openssl rand -hex 32)\",\"new_password\":\"Serangan123!\"}" \
+  https://saladinshop.duckdns.org/api/auth/reset-password
+```
+
+**Hasil:** **403** "Verifikasi anti-bot gagal. Muat ulang halaman." Permintaan ditolak di lapisan anti-bot **sebelum** token dicocokkan, sehingga skrip penebak tidak pernah mencapai basis data token dan tidak menghasilkan 111002. Ini membuktikan penebakan token tidak dapat diotomatiskan.
+
+**Bukti tambahan (1×): banjir permintaan lupa password.** Kirim permintaan lupa password 7 kali berturut-turut. **Hasil:** permintaan ke-6 dan ke-7 dijawab **429**, alert **111001** tercatat (tanpa Telegram), dan respons untuk email terdaftar maupun tidak tetap sama, sehingga penyerang tidak bisa memakai fitur ini untuk memastikan email mana yang punya akun.
+
+**Penjelasan untuk dosen.** "Reset password abuse adalah upaya mengambil alih akun orang lain lewat fitur lupa password. Penyerang biasanya sudah tahu email korban, lalu meminta reset atas nama korban dan mencoba menebak tokennya. Di sistem saya ada tiga lapis pertahanan. Pertama, token 256-bit, sekali pakai, berlaku satu jam, jadi mustahil ditebak. Kedua, Turnstile menahan skrip penebak otomatis sebelum sampai ke pengecekan token, jadi serangan tidak bisa dijalankan massal. Ketiga, tiga percobaan manual langsung memblokir IP itu 30 menit, membatasi perangkatnya 30 menit, dan mengirim Telegram ke saya. Pembatasan perangkat diperlukan karena formulir reset hanya bisa dikirim dari browser; tanpanya, penebak cukup berganti VPN untuk mendapat jatah tebakan baru. Email korban juga tidak pernah terungkap karena tautan dan pesan lupa password tidak menyebut email. Pelanggan yang membuka tautan lama hanya dicatat, tidak diblokir."
 
 ### SN — Pembelian Normal oleh Pelanggan (skenario normal)
 

@@ -11,6 +11,7 @@ import {
 import { checkRateLimit, RATE_LIMIT_RULES } from '@/lib/rate-limiter';
 import { getTurnstileConfigurationStatus, verifyTurnstileToken } from '@/lib/turnstile';
 import { hashOpaqueToken } from '@/lib/auth-tokens';
+import { PASSWORD_RESET_TOKEN_GUESSING } from '@/lib/device-ban';
 
 export const dynamic = 'force-dynamic';
 
@@ -130,6 +131,9 @@ export async function POST(req: NextRequest) {
         statusCode,
         description: `Password reset rejected: ${reason}`,
         requestId,
+        // A token the server never issued was typed or guessed: count it
+        // toward the device ban. Expired or used links are only logged.
+        ...(reason === 'unknown_token' ? { penaltyEventType: PASSWORD_RESET_TOKEN_GUESSING } : {}),
       });
 
     if (!resetRecord || resetRecord.usedAt !== null) {

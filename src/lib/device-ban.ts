@@ -8,14 +8,23 @@ import { DEVICE_HEADER_NAME, deviceReference } from './device-id';
 
 // Event types that justify a temporary device/account ban. Noisy signals such
 // as a single failed login or a plain rate-limit hit are intentionally absent.
-// Bot orders (S06), voucher reuse (S07) and password-reset abuse (S10) are
-// only limited by their own rules (rate limits, CAPTCHA, single-use tokens)
-// and monitored by Wazuh: those users are restricted, never banned. A
+// Bot orders (S06), voucher reuse (S07), expired or already used reset links
+// and reset-request floods (S10) are only limited by their own rules (rate
+// limits, CAPTCHA, single-use tokens) and monitored by Wazuh: those users are
+// restricted, never banned. Guessed reset tokens (S10) are different: a real
+// link always carries a token the server issued, and the reset form only
+// works in a browser (Turnstile), so the guesser's own device is banned on
+// the third unknown token, the same moment Wazuh blocks the IP. A
 // checkout carrying price/discount fields (S07 tampering) is different: the
 // checkout page never sends them, so the request was edited on purpose, often
 // from the logged-in buyer's own browser console, and it bans at once.
 // Login failures from a browser (S03/S04) are limited by the login lockout
 // only; scripted logins are blocked by Wazuh (110306/110307/110402).
+// Penalty-only event name for an unknown reset token. The logged event stays
+// `user_password_reset_abuse` (reason=unknown_token) so the Wazuh rules are
+// unchanged; only the ban logic sees this name.
+export const PASSWORD_RESET_TOKEN_GUESSING = 'password_reset_token_guessing';
+
 export const BAN_EVENT_TYPES = new Set<string>([
   'sql_injection_attempt',
   'xss_attempt',
@@ -25,6 +34,7 @@ export const BAN_EVENT_TYPES = new Set<string>([
   'unauthorized_object_access_attempt',
   'order_cancellation_abuse',
   'checkout_tampering_attempt',
+  PASSWORD_RESET_TOKEN_GUESSING,
 ]);
 
 // A brute-forced login targets somebody else's account, so banning the
@@ -34,6 +44,9 @@ const DEVICE_ONLY_EVENT_TYPES = new Set<string>([
   'admin_bruteforce_attempt',
   'credential_stuffing_attempt',
   'account_takeover_attempt',
+  // The guessed token belongs to the victim and the guesser is normally not
+  // logged in, so only the device is banned.
+  PASSWORD_RESET_TOKEN_GUESSING,
 ]);
 
 // Events that a legitimate customer can trigger once by mistake (e.g. a
@@ -43,11 +56,16 @@ const EVENT_THRESHOLDS: Record<string, number> = {
   unauthorized_order_access: 3,
   // Check Order: a customer can mistype the order code or e-mail a few times.
   order_enumeration_attempt: 5,
+  // Same count and window as Wazuh rule 111003 (3 in 900 s).
+  [PASSWORD_RESET_TOKEN_GUESSING]: 3,
 };
 const THRESHOLD_WINDOW_MS = 10 * 60 * 1000;
+const THRESHOLD_WINDOWS_MS: Record<string, number> = {
+  [PASSWORD_RESET_TOKEN_GUESSING]: 15 * 60 * 1000,
+};
 const thresholdCounters = new Map<string, { count: number; resetAt: number }>();
 
-function reachedThreshold(eventType: string, subjectKey: string): boolean {
+export function reachedThreshold(eventType: string, subjectKey: string): boolean {
   const threshold = EVENT_THRESHOLDS[eventType];
   if (!threshold) return true;
 
@@ -55,7 +73,7 @@ function reachedThreshold(eventType: string, subjectKey: string): boolean {
   const key = `${eventType}:${subjectKey}`;
   let counter = thresholdCounters.get(key);
   if (!counter || counter.resetAt <= now) {
-    counter = { count: 0, resetAt: now + THRESHOLD_WINDOW_MS };
+    counter = { count: 0, resetAt: now + (THRESHOLD_WINDOWS_MS[eventType] ?? THRESHOLD_WINDOW_MS) };
     thresholdCounters.set(key, counter);
   }
   counter.count += 1;
