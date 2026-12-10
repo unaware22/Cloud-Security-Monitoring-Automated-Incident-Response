@@ -1914,7 +1914,7 @@ Pengujian ini bertujuan untuk memeriksa apakah sistem menolak penanda skrip pada
 
 #### b. Pelaksanaan
 
-Dari IP uji, penguji membuka halaman utama dengan Firefox sehingga *cookie* perangkat terpasang, lalu membuka alamat `/products?q=<script>alert('XSS-UJI')</script>`. Penanda skrip tersebut tidak berbahaya karena hanya memanggil `alert`. Browser mengirim penanda itu dalam bentuk ter-*encode*, sehingga satu permintaan sekaligus menguji *decode* bertahap. Setelah itu, penguji membuka halaman toko dari IP yang sama, dari browser yang sama melalui VPN, serta dari browser lain (Chromium) melalui VPN lokasi berbeda dan tanpa VPN.
+Dari IP uji, penguji membuka halaman utama dengan Firefox sehingga *cookie* perangkat terpasang, lalu membuka alamat `/products?q=<script>alert('XSS-UJI')</script>`. Penanda skrip tersebut tidak berbahaya karena hanya memanggil `alert`. Browser mengirim penanda itu dalam bentuk ter-*encode*, sehingga satu permintaan sekaligus menguji *decode* bertahap. Setelah itu, penguji membuka halaman toko dari IP yang sama, dari browser yang sama melalui VPN, serta dari browser lain (Chromium) melalui VPN lokasi berbeda.
 
 #### c. Hasil
 
@@ -1924,17 +1924,17 @@ Tabel 4.15. Hasil pengujian S08.
 
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
-| Penanda skrip pada URL | Ditolak 400 tanpa skrip dijalankan; rule 110800; Telegram; Active Response memblokir IP | Sesuai; pada 10 Desember 2026 pukul 19.04 WIB permintaan dari IP penguji 114.10.79.73 dijawab 400 "Malicious or invalid request query parameters detected" tanpa jendela `alert`; kejadian `xss_attempt` tercatat dengan rule 110800; alert 110800 terkirim ke Telegram pukul 19.04; Laporan Efektivitas menilai percobaan sebagai TP dengan waktu deteksi 0,483 detik dan waktu blokir 2,009 detik; IP penguji tercatat di IP Response oleh `wazuh-active-response` pukul 19.05 WIB sampai 19.34 WIB |
+| Penanda skrip pada URL | Ditolak 400 tanpa skrip dijalankan; rule 110800; Telegram; Active Response memblokir IP | Sesuai; pada 10 Desember 2026 pukul 20.37 WIB permintaan dari IP penguji 114.10.79.73 dijawab 400 "Malicious or invalid request query parameters detected" tanpa jendela `alert`; kejadian `xss_attempt` tercatat dengan rule 110800; alert 110800 terkirim ke Telegram; Laporan Efektivitas menilai percobaan sebagai TP dengan waktu deteksi 1,526 detik dan waktu blokir 1,013 detik; IP penguji tercatat di IP Response oleh `wazuh-active-response` pukul 20.37 WIB sampai 21.07 WIB |
 | Penanda skrip ter-*encode* | Di-*decode* lalu ditolak 400 | Sesuai; target pada pesan Telegram masih berbentuk ter-*encode* (`%3Cscript%3Ealert...`), sedangkan *payload* pada Security Events sudah berbentuk `<script>alert('XSS-UJI')</script>`, yang menunjukkan *middleware* men-*decode* permintaan sebelum mencocokkan pola |
-| Pembatasan perangkat | Perangkat dibatasi 30 menit (rule 111100) | Sesuai; aplikasi mencatat `device_banned` (rule 111100) pukul 19.04 WIB dan Device & Account Ban menampilkan perangkat ff5cebc7e630 dengan pemicu `xss_attempt` [isi ulang: jam berakhir pembatasan 30 menit dari ulangan dengan konfigurasi akhir]; tidak ada pembatasan akun karena penguji tidak login |
-| Akses penguji berikutnya | Ditolak 403 oleh Nginx, dari browser mana pun selama IP masih diblokir | Sesuai; pukul 19.13 WIB halaman toko dari Firefox tanpa VPN dijawab *403 Forbidden* oleh Nginx, dan pukul 19.15 WIB Chromium tanpa VPN dari IP yang sama juga dijawab *403 Forbidden* |
-| Browser sama dengan VPN | Ditolak 403 oleh *middleware*; rule 111102; IP baru ikut diblokir | Sesuai; melalui VPN lokasi Singapura (IP 193.104.75.114), Firefox yang sama dijawab 403 dengan pesan "Akses perangkat ini dibatasi sementara karena aktivitas mencurigakan."; alert 111102 terkirim ke Telegram, IP VPN tersebut diblokir pukul 19.13 WIB sampai 19.43 WIB, dan Device & Account Ban menandai "IP berubah – kemungkinan VPN" |
-| Browser lain melalui VPN | Situs dapat dibuka karena IP dan perangkatnya berbeda | Sesuai; pukul 19.15 WIB halaman toko dapat dibuka dari Chromium melalui VPN lokasi Amsterdam |
-| Pemulihan blokir IP | Blokir kedua IP dibuka otomatis setelah 30 menit | [isi] |
+| Pembatasan perangkat | Perangkat dibatasi 30 menit (rule 111100) | Sesuai; aplikasi mencatat `device_banned` (rule 111100) pukul 20.37 WIB; Device & Account Ban menampilkan perangkat `ff5cebc7e630` dengan pemicu `xss_attempt`, berlaku pukul 20.37 sampai 21.07 WIB (30 menit) walaupun perangkat tercatat sebagai pelanggaran ke-4; tidak ada pembatasan akun karena penguji tidak login |
+| Akses penguji berikutnya | Ditolak 403 oleh Nginx | Sesuai; pukul 20.44 WIB, dengan VPN dimatikan sehingga kembali memakai IP penguji, Firefox dijawab halaman "403 Forbidden" dari Nginx; penolakan terjadi di lapisan Nginx sebelum permintaan mencapai aplikasi |
+| Browser sama dengan VPN | Ditolak 403 oleh *middleware*; rule 111102; IP baru ikut diblokir | Sesuai; melalui VPN lokasi Singapura (IP 193.104.75.22), Firefox yang sama dijawab 403 dengan pesan "Akses perangkat ini dibatasi sementara karena aktivitas mencurigakan."; kejadian `banned_device_request` (rule 111102) tercatat pukul 20.38 WIB, Telegram terkirim, dan IP VPN tersebut ikut diblokir sampai 21.08 WIB |
+| Browser lain melalui VPN | Situs dapat dibuka karena IP dan perangkatnya berbeda | Sesuai; pukul 20.40 WIB halaman toko dapat dibuka dari Chromium melalui VPN lokasi Amsterdam |
+| Pemulihan blokir IP dan perangkat | Blokir kedua IP dan pembatasan perangkat berakhir otomatis setelah 30 menit | Sesuai; `wazuh:auto-expire` membuka blokir IP 114.10.79.73 pukul 21.07 WIB dan IP 193.104.75.22 pukul 21.09 WIB, sehingga daftar IP sedang terblokir kosong; pembatasan perangkat `ff5cebc7e630` berstatus *Berakhir* pukul 21.07 WIB tanpa tindakan administrator |
 
 ![URL XSS S08](gambar-bab4/s08-url.png)
 
-(a) Alamat halaman produk berisi penanda skrip diketik pada Firefox penguji; jam sistem Kali 7.04 (UTC−5) setara dengan 19.04 WIB; IP Tailscale disamarkan.
+(a) Alamat halaman produk berisi penanda skrip diketik pada Firefox penguji; jam sistem Kali 8.36 (UTC−5) setara dengan 20.36 WIB; IP Tailscale disamarkan.
 
 ![Respons 400 S08](gambar-bab4/s08-respons.png)
 
@@ -1942,49 +1942,47 @@ Tabel 4.15. Hasil pengujian S08.
 
 ![Telegram S08](gambar-bab4/s08-telegram.png)
 
-(c) Notifikasi Telegram alert 110800 pukul 19.04 WIB dengan target yang masih ter-*encode*.
+(c) Notifikasi Telegram alert 110800 dengan target yang masih ter-*encode*.
 
 ![Laporan Efektivitas S08](gambar-bab4/s08-laporan.png)
 
-(d) Laporan Efektivitas menilai percobaan TP dengan waktu deteksi 0,483 detik dan waktu blokir 2,009 detik.
+(d) Laporan Efektivitas menilai percobaan TP dengan waktu deteksi 1,526 detik dan waktu blokir 1,013 detik.
 
 ![Security Events S08](gambar-bab4/s08-security-events.png)
 
-(e) Security Events: `xss_attempt` (rule 110800, kode 400) dengan *payload* yang sudah di-*decode* dan `device_banned` (rule 111100) pukul 19.04 WIB.
+(e) Security Events: `xss_attempt` (rule 110800, kode 400) dengan *payload* yang sudah di-*decode*, `device_banned` (rule 111100) pukul 20.37 WIB, dan `banned_device_request` (rule 111102) dari IP VPN pukul 20.38 WIB.
 
 ![IP Response S08](gambar-bab4/s08-ip-response.png)
 
-(f) IP penguji terblokir otomatis oleh Wazuh Active Response pukul 19.05 WIB sampai 19.34 WIB.
+(f) IP penguji dan IP VPN terblokir otomatis oleh Wazuh Active Response, masing-masing 30 menit.
 
 ![Device & Account Ban S08](gambar-bab4/s08-device-ban.png)
 
-(g) [Ganti dengan tangkapan layar ulangan dengan konfigurasi akhir, yang menunjukkan masa pembatasan 30 menit.] Perangkat penguji dibatasi dengan pemicu `xss_attempt`.
-
-![Nginx 403 S08](gambar-bab4/s08-nginx-403.png)
-
-(h) Halaman toko dari Firefox penguji tanpa VPN dijawab *403 Forbidden* oleh Nginx pukul 7.13 waktu Kali (19.13 WIB).
+(g) Perangkat penguji dibatasi 30 menit dengan pemicu `xss_attempt`; perangkat tercatat sebagai pelanggaran ke-4 tetapi masa pembatasannya tetap 30 menit.
 
 ![Browser sama melalui VPN S08](gambar-bab4/s08-vpn-sama.png)
 
-(i) Firefox yang sama melalui VPN lokasi Singapura tetap ditolak 403 oleh aplikasi karena perangkat dibatasi, dan notifikasi alert 111102 muncul.
+(h) Firefox yang sama melalui VPN lokasi Singapura tetap ditolak 403 oleh aplikasi karena perangkat dibatasi, dan notifikasi alert 111102 muncul.
 
-![IP Response dengan IP VPN S08](gambar-bab4/s08-ip-response-vpn.png)
+![Telegram banned device S08](gambar-bab4/s08-telegram-vpn.png)
 
-(j) IP VPN 193.104.75.114 ikut terblokir otomatis pukul 19.13 WIB, di samping IP penguji.
-
-![Device & Account Ban dengan IP VPN S08](gambar-bab4/s08-device-ban-vpn.png)
-
-(k) [Ganti dengan tangkapan layar ulangan dengan konfigurasi akhir.] Perangkat yang dibatasi tercatat kembali dari IP VPN dengan tanda "IP berubah – kemungkinan VPN".
+(i) Notifikasi Telegram alert 111102 pukul 20.38 WIB untuk perangkat yang dibatasi kembali dari IP VPN.
 
 ![Browser lain melalui VPN S08](gambar-bab4/s08-vpn-lain.png)
 
-(l) Halaman toko dapat dibuka dari Chromium melalui VPN lokasi Amsterdam pukul 19.15 WIB.
+(j) Halaman toko dapat dibuka dari Chromium melalui VPN lokasi Amsterdam pukul 8.40 waktu Kali (20.40 WIB).
 
-![Chromium tanpa VPN S08](gambar-bab4/s08-chromium-403.png)
+![Nginx 403 S08](gambar-bab4/s08-nginx-403.png)
 
-(m) Chromium tanpa VPN dari IP penguji dijawab *403 Forbidden* oleh Nginx, karena blokir IP berlaku untuk semua browser.
+(k) Tanpa VPN, akses penguji ditolak halaman "403 Forbidden" dari Nginx pukul 8.44 waktu Kali (20.44 WIB); IP Tailscale disamarkan.
 
-[Sisipkan tangkapan layar: (n) blokir kedua IP dibuka otomatis oleh `wazuh:auto-expire`.]
+![Unblock otomatis IP S08](gambar-bab4/s08-unblock-ip.png)
+
+(l) Blokir IP penguji dibuka otomatis oleh `wazuh:auto-expire` pukul 21.07 WIB dan blokir IP VPN pukul 21.09 WIB.
+
+![Pembatasan perangkat berakhir S08](gambar-bab4/s08-unblock-device.png)
+
+(m) Pembatasan perangkat berstatus *Berakhir* pukul 21.07 WIB, 30 menit setelah dibuat.
 
 Gambar 4.58. Bukti deteksi dan respons S08.
 
