@@ -2076,11 +2076,11 @@ Tanda tangan SHA-512 hanya dapat dibuat oleh pihak yang mengetahui *server key*,
 
 #### a. Tujuan dan kondisi awal
 
-Pengujian ini bertujuan untuk memeriksa apakah tautan reset kata sandi dapat dipalsukan untuk mengambil alih akun, serta apakah percobaan tersebut dapat dikenali dan dihentikan dengan blokir. Penguji berperan sebagai penyerang yang sudah mengetahui email korban. Ia meminta tautan reset atas nama korban melalui halaman Lupa Kata Sandi, sehingga terdapat token sah milik korban yang aktif selama satu jam, lalu mencoba menebak token tersebut. Penguji memakai Firefox dari IP uji yang tidak sedang diblokir dan tidak login.
+Pengujian ini bertujuan untuk memeriksa apakah tautan reset kata sandi dapat dipalsukan untuk mengambil alih akun, serta apakah percobaan tersebut dapat dikenali dan dihentikan. Penguji berperan sebagai penyerang yang sudah mengetahui email korban. Peran korban diwakili oleh akun uji milik penguji sendiri. Penguji memakai Firefox di Kali Linux dari IP uji yang tidak sedang diblokir, tanpa login, dan tanpa VPN.
 
 #### b. Pelaksanaan
 
-Dari IP uji, penguji membuka halaman reset kata sandi dengan token palsu sepanjang 64 karakter heksadesimal, menyelesaikan Turnstile, lalu mengirim kata sandi baru. Langkah ini diulang dengan tiga token palsu yang berbeda dalam waktu kurang dari 15 menit. Formulir reset hanya dapat dikirim dari browser karena dilindungi Turnstile, sehingga *cookie* perangkat penyerang ikut terbaca. Setelah itu, penguji membuka toko dari IP yang sama, dari browser yang sama melalui VPN, serta dari browser lain melalui VPN.
+Pada 10 Desember 2026 pukul 23.58 WIB, penguji memastikan dari terminal bahwa IP publiknya adalah 114.10.79.73 dan toko masih dapat diakses, lalu memasukkan IP tersebut sebagai IP penguji pada Laporan Efektivitas. Penguji kemudian meminta tautan reset atas nama korban melalui halaman Lupa Kata Sandi, sehingga terdapat token sah milik korban yang aktif selama satu jam. Setelah itu, penguji membuat tiga token tebakan sepanjang 64 karakter heksadesimal dengan `openssl rand -hex 32` dan mencobanya satu per satu pada halaman reset kata sandi, masing-masing dengan menyelesaikan Turnstile dan mengirim kata sandi baru, dalam rentang 11 Desember 2026 pukul 00.00 sampai 00.02 WIB. Formulir reset hanya dapat dikirim dari browser karena dilindungi Turnstile, sehingga *cookie* perangkat penyerang ikut terbaca. Terakhir, penguji membuka toko dari IP yang sama, dari browser yang sama melalui VPN, serta dari browser lain (Chromium) melalui VPN lokasi berbeda.
 
 #### c. Hasil
 
@@ -2090,15 +2090,76 @@ Tabel 4.17. Hasil pengujian S10.
 
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
-| Token palsu ke-1 dan ke-2 | Ditolak 400; kata sandi tidak berubah; rule 111002 tercatat | [isi] |
-| Token palsu ke-3 dalam 15 menit | Rule 111003; Telegram; Active Response memblokir IP | [isi] |
-| Pembatasan perangkat | Perangkat penebak dibatasi 30 menit (rule 111100); tanpa pembatasan akun | [isi] |
-| Akses penguji setelahnya | Ditolak 403 oleh Nginx | [isi] |
-| Browser sama dengan VPN | Ditolak 403 oleh *middleware*; rule 111102; IP baru ikut diblokir | [isi] |
-| Browser lain melalui VPN | Situs dapat dibuka karena IP dan perangkatnya berbeda | [isi] |
+| Permintaan reset atas nama korban | Pesan sama untuk email terdaftar maupun tidak | Sesuai; pukul 23.59 WIB halaman Lupa Kata Sandi menampilkan pesan "Jika alamat email terdaftar, kami telah mengirimkan instruksi dan tautan pemulihan kata sandi ke email Anda", sehingga penyerang tidak memperoleh kepastian bahwa email tersebut terdaftar |
+| Token palsu ke-1 dan ke-2 | Ditolak 400; kata sandi tidak berubah; rule 111002 tercatat | Sesuai; pukul 00.00 dan 00.01 WIB kedua token ditolak dengan pesan "Tautan reset kata sandi tidak valid atau telah digunakan sebelumnya."; kejadian `user_password_reset_abuse` tercatat dengan rule 111000 dan 111002, kode 400, dan token pada log disamarkan (`reason=unknown_token; token=[REDACTED]`) |
+| Token palsu ke-3 dalam 15 menit | Rule 111003; Telegram; Active Response memblokir IP | Sesuai; pukul 00.02 WIB token ketiga ditolak dengan pesan yang sama dan alert 111003 terbentuk; notifikasi Telegram alert 111003 diterima; Laporan Efektivitas menilai percobaan sebagai TP dengan waktu deteksi 0,226 detik dan waktu blokir 1,549 detik; IP penguji tercatat di IP Response oleh `wazuh-active-response` pukul 00.02 WIB sampai 00.32 WIB |
+| Pembatasan perangkat | Perangkat penebak dibatasi 30 menit (rule 111100); tanpa pembatasan akun | Sesuai; aplikasi mencatat `device_banned` (rule 111100) pukul 00.02 WIB; Device & Account Ban menampilkan perangkat `ff5cebc7e630` dengan pemicu `password_reset_token_guessing`, berlaku pukul 00.02 sampai 00.32 WIB (30 menit) walaupun tercatat sebagai pelanggaran ke-5; tidak ada pembatasan akun karena penyerang tidak login |
+| Akses penguji setelahnya | Ditolak 403 oleh Nginx | Sesuai; pukul 00.03 WIB Firefox dari IP penguji tanpa VPN dijawab halaman "403 Forbidden" dari Nginx |
+| Browser sama dengan VPN | Ditolak 403 oleh *middleware*; rule 111102; IP baru ikut diblokir | Sesuai; melalui VPN lokasi Singapura (IP 193.104.75.22), Firefox yang sama dijawab 403 dengan pesan "Akses perangkat ini dibatasi sementara karena aktivitas mencurigakan."; kejadian `banned_device_request` (rule 111102) tercatat pukul 00.03 WIB, Telegram terkirim, dan IP VPN tersebut ikut diblokir pukul 00.04 sampai 00.33 WIB |
+| Browser lain melalui VPN | Situs dapat dibuka karena IP dan perangkatnya berbeda | Sesuai; pukul 00.05 WIB halaman toko dapat dibuka dari Chromium melalui VPN lokasi Amsterdam |
 | Pemulihan blokir IP dan perangkat | Berakhir otomatis setelah 30 menit | [isi] |
 
-[Sisipkan tangkapan layar: (a) halaman reset dengan token palsu dan pesan penolakannya, (b) alert 111003, (c) pesan Telegram, (d) halaman 403 dan baris IP uji pada IP Response.]
+![Persiapan S10](gambar-bab4/s10-persiapan.png)
+
+(a) Terminal penguji pukul 11.58 waktu Kali (UTC−5), setara dengan 23.58 WIB: IP publik 114.10.79.73, toko menjawab 200 OK, dan tiga token tebakan dibuat dengan `openssl rand -hex 32`; IP Tailscale disamarkan.
+
+![Lupa kata sandi S10](gambar-bab4/s10-lupa-password.png)
+
+(b) Penyerang meminta tautan reset atas nama korban melalui halaman Lupa Kata Sandi; alamat email disamarkan.
+
+![Pesan lupa kata sandi S10](gambar-bab4/s10-lupa-password-terkirim.png)
+
+(c) Pesan yang sama untuk email terdaftar maupun tidak, sehingga keberadaan akun korban tidak terungkap.
+
+![Token palsu ke-1 S10](gambar-bab4/s10-token-1.png)
+
+(d) Token tebakan pertama pada alamat halaman reset ditolak pukul 12.00 waktu Kali (00.00 WIB).
+
+![Token palsu ke-2 S10](gambar-bab4/s10-token-2.png)
+
+(e) Token tebakan kedua ditolak pukul 12.01 waktu Kali (00.01 WIB).
+
+![Token palsu ke-3 S10](gambar-bab4/s10-token-3.png)
+
+(f) Token tebakan ketiga ditolak pukul 12.02 waktu Kali (00.02 WIB), dan notifikasi alert 111003 muncul.
+
+![Telegram S10](gambar-bab4/s10-telegram.png)
+
+(g) Notifikasi Telegram alert 111003 untuk percobaan menebak token reset.
+
+![Laporan Efektivitas S10](gambar-bab4/s10-laporan.png)
+
+(h) Laporan Efektivitas menilai percobaan TP dengan waktu deteksi 0,226 detik dan waktu blokir 1,549 detik.
+
+![Security Events S10](gambar-bab4/s10-security-events.png)
+
+(i) Security Events: tiga kejadian `user_password_reset_abuse` (rule 111000 dan 111002, kode 400) dengan token yang disamarkan, `device_banned` (rule 111100) pukul 00.02 WIB, dan `banned_device_request` (rule 111102) dari IP VPN pukul 00.03 WIB.
+
+![IP Response S10](gambar-bab4/s10-ip-response.png)
+
+(j) IP penguji dan IP VPN terblokir otomatis oleh Wazuh Active Response, masing-masing 30 menit.
+
+![Device & Account Ban S10](gambar-bab4/s10-device-ban.png)
+
+(k) Perangkat penyerang dibatasi 30 menit dengan pemicu `password_reset_token_guessing`.
+
+![Nginx 403 S10](gambar-bab4/s10-nginx-403.png)
+
+(l) Tanpa VPN, akses penguji ditolak halaman "403 Forbidden" dari Nginx pukul 12.03 waktu Kali (00.03 WIB).
+
+![Browser sama melalui VPN S10](gambar-bab4/s10-vpn-sama.png)
+
+(m) Firefox yang sama melalui VPN tetap ditolak 403 oleh aplikasi karena perangkatnya dibatasi, dan notifikasi alert 111102 muncul.
+
+![Telegram banned device S10](gambar-bab4/s10-telegram-vpn.png)
+
+(n) Notifikasi Telegram alert 111102 untuk perangkat yang dibatasi kembali dari IP VPN 193.104.75.22.
+
+![Browser lain melalui VPN S10](gambar-bab4/s10-vpn-lain.png)
+
+(o) Halaman toko dapat dibuka dari Chromium melalui VPN lokasi Amsterdam pukul 12.05 waktu Kali (00.05 WIB).
+
+[Sisipkan tangkapan layar: (p) blokir kedua IP dibuka otomatis oleh `wazuh:auto-expire`, (q) pembatasan perangkat berstatus *Berakhir*.]
 
 Gambar 4.60. Bukti deteksi dan respons S10.
 
@@ -2108,7 +2169,7 @@ Gambar 4.60. Bukti deteksi dan respons S10.
 
 #### e. Pembahasan
 
-Token reset terdiri atas 32 bita acak, disimpan dalam bentuk *hash*, berlaku selama satu jam, dan hanya dapat dipakai satu kali, sehingga menebak token yang sah secara praktis tidak mungkin dilakukan. Walaupun demikian, percobaannya tetap perlu dikenali karena menunjukkan adanya niat untuk mengambil alih akun. Tautan yang diterima pelanggan selalu berisi token yang diterbitkan oleh server, sehingga token yang tidak dikenal hanya muncul apabila token tersebut diketik, diubah, atau ditebak sendiri. Pelanggan yang membuka tautan lama hanya akan menghasilkan penolakan karena kedaluwarsa atau sudah dipakai, yang dicatat tanpa blokir. Tautan reset juga dibuat dari alamat aplikasi pada konfigurasi server, bukan dari header permintaan, sehingga tautan tidak dapat dibelokkan ke situs penyerang. Selain itu, fitur lupa kata sandi memberikan pesan dan waktu respons yang sama untuk email terdaftar maupun tidak terdaftar (Tabel 4.5 nomor 10), sehingga penyerang tidak dapat memanfaatkan fitur ini untuk mengetahui email yang terdaftar. [isi: uraian hasil ulangan.]
+Token reset terdiri atas 32 bita acak, disimpan dalam bentuk *hash*, berlaku selama satu jam, dan hanya dapat dipakai satu kali, sehingga menebak token yang sah secara praktis tidak mungkin dilakukan. Walaupun demikian, percobaannya tetap perlu dikenali karena menunjukkan adanya niat untuk mengambil alih akun. Tautan yang diterima pelanggan selalu berisi token yang diterbitkan oleh server, sehingga token yang tidak dikenal hanya muncul apabila token tersebut diketik, diubah, atau ditebak sendiri. Pelanggan yang membuka tautan lama hanya akan menghasilkan penolakan karena kedaluwarsa atau sudah dipakai, yang dicatat tanpa blokir. Tautan reset juga dibuat dari alamat aplikasi pada konfigurasi server, bukan dari header permintaan, sehingga tautan tidak dapat dibelokkan ke situs penyerang. Selain itu, fitur lupa kata sandi memberikan pesan dan waktu respons yang sama untuk email terdaftar maupun tidak terdaftar (Tabel 4.5 nomor 10), sehingga penyerang tidak dapat memanfaatkan fitur ini untuk mengetahui email yang terdaftar. Formulir reset dilindungi Turnstile yang diperiksa sebelum token dicocokkan, sehingga penebakan token tidak dapat dijalankan dengan skrip dan hanya dapat dilakukan dari browser. Karena itu, perangkat penebak dapat dikenali melalui *cookie*-nya dan dibatasi bersamaan dengan blokir IP. Hasil pengujian menunjukkan bahwa tanpa pembatasan perangkat, penyerang cukup berganti VPN untuk memperoleh jatah tebakan baru, sedangkan dengan pembatasan perangkat, percobaan dari IP baru tetap ditolak dan IP baru tersebut ikut diblokir. [isi: uraian hasil ulangan.]
 
 ### 4.6.11 SN Pembelian Produk oleh Pelanggan (Skenario Normal)
 
