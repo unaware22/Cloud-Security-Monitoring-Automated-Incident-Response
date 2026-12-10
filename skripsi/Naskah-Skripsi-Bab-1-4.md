@@ -1680,7 +1680,8 @@ Tabel 4.12. Hasil pengujian S05.
 | Browser yang sama melalui VPN | Ditolak karena perangkat dibatasi, walaupun IP berganti; rule 111102; IP baru ikut diblokir | Sesuai; Firefox melalui VPN lokasi Singapura (IP 193.104.75.22) menerima 403 dari aplikasi dengan pesan "Akses perangkat ini dibatasi sementara karena aktivitas mencurigakan"; kejadian `banned_device_request` (rule 111102) tercatat pukul 19.57 WIB, Telegram terkirim, dan IP VPN tersebut ikut diblokir sampai 20.27 WIB; Device & Account Ban menandai "IP berubah – kemungkinan VPN" |
 | Browser lain melalui VPN | Situs dapat dibuka karena IP dan perangkatnya berbeda | Sesuai; Chromium melalui VPN lokasi Amsterdam dapat membuka halaman toko |
 | Login ke akun B dari perangkat dan jaringan lain | Ditolak karena akun dibatasi | Sesuai; login ke akun B dari komputer lain pukul 20.00 WIB ditolak dengan pesan "Akun ini dibatasi sementara karena aktivitas mencurigakan" walaupun Turnstile berhasil, dan tercatat sebagai `banned_account_request` (rule 111103) |
-| Pemulihan blokir IP | Blokir kedua IP dibuka otomatis setelah 30 menit | Sesuai; IP Response menampilkan masa blokir IP penguji sampai 20.26 WIB dan IP VPN sampai 20.27 WIB, masing-masing tepat 30 menit sejak blokir, oleh `wazuh:auto-expire`; mekanisme buka otomatis yang sama telah ditunjukkan pada S06, S07, dan S08 |
+| Pemulihan blokir IP | Blokir kedua IP dibuka otomatis setelah 30 menit | Sesuai; IP penguji dibuka oleh `wazuh:auto-expire` pukul 20.26 WIB dan IP VPN pukul 20.27 WIB, masing-masing tepat 30 menit sejak blokir, sehingga IP Response tidak lagi menampilkan IP yang terblokir |
+| Pemulihan pembatasan perangkat dan akun | Pembatasan berakhir otomatis setelah 30 menit | Sesuai; pembatasan akun `f84b0327` dan perangkat `ff5cebc7e630` berstatus *Berakhir* pukul 20.26 WIB, sehingga Device & Account Ban tidak lagi menampilkan pembatasan aktif |
 
 ![Riwayat pesanan akun A](gambar-bab4/s05-akun-a.png)
 
@@ -1729,6 +1730,14 @@ Tabel 4.12. Hasil pengujian S05.
 ![Login akun B ditolak](gambar-bab4/s05-login-akun.png)
 
 (l) Login ke akun B dari komputer dan jaringan lain ditolak karena akun dibatasi; email disamarkan.
+
+![Buka blokir IP otomatis S05](gambar-bab4/s05-unblock-ip.png)
+
+(m) Blokir IP penguji dan IP VPN dibuka otomatis oleh `wazuh:auto-expire` pukul 20.26 dan 20.27 WIB, dan tidak ada IP yang sedang terblokir.
+
+![Pembatasan perangkat dan akun berakhir S05](gambar-bab4/s05-unblock-device.png)
+
+(n) Pembatasan akun dan perangkat berstatus *Berakhir* pukul 20.26 WIB, dan tidak ada perangkat atau akun yang sedang dibatasi.
 
 Gambar 4.55. Bukti deteksi dan respons S05.
 
