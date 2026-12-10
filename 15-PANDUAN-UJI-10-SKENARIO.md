@@ -1096,12 +1096,19 @@ Kaitan dengan XSS: cookie `sv_did` berstatus `HttpOnly`, sehingga skrip yang dis
 
 **Fokus skenario: satu varian.** Yang diuji hanya notifikasi dengan **tanda tangan salah**, karena penyerang tidak tahu *server key*. Varian nominal palsu dengan tanda tangan sah hanya mungkin kalau *server key* sudah bocor, jadi tidak diuji; pencocokan nominal (rule 110901) tetap ada di sistem sebagai pengaman pendukung.
 
-**Persiapan.** Pastikan IP notifikasi Midtrans sudah ada di daftar pengecualian skrip (bagian 2.4). Buat satu **pesanan uji pending** (jangan dibayar) dan catat kodenya **tanpa `#`** (mis. `ORD-G4MHN2Z5`) beserta totalnya.
+**Persiapan.** Pastikan IP notifikasi Midtrans dan IP publik EC2 App sudah ada di daftar pengecualian skrip (bagian 2.4). Buat satu **pesanan uji pending** dengan akun pembeli biasa: lanjutkan sampai halaman pembayaran Midtrans muncul, lalu **jangan dibayar**. Catat dua nilai:
+
+- **Kode pesanan tanpa `#`**, mis. `ORD-G4MHN2Z5`.
+- **Total akhir** yang ditagih, yaitu harga setelah diskon ditambah **biaya layanan (Rp750 + 0,7%)**. Sistem ini tidak memakai pajak. Tulis tanpa titik ribuan dan tanpa "Rp", mis. total Rp35.995 ditulis `35995.00`.
+
+Pesanan asli dipakai agar uji realistis: penyerang mengaku pesanan tertentu sudah dibayar dengan nominal yang benar, lalu dibuktikan pesanan itu tetap belum dibayar. Server sendiri **memeriksa tanda tangan lebih dulu** sebelum mencari pesanan, jadi tanda tangan palsu tetap dijawab 403 walaupun kode atau total salah ketik.
+
+Buka **Laporan Efektivitas**, pilih S09, isi IP publik penguji, lalu tekan **Mulai**. Perintah `curl` di Kali tidak melewati VPN ekstensi browser, jadi IP-nya adalah IP publik biasa. Cek dulu dengan `curl -s https://checkip.amazonaws.com` dari terminal yang sama.
 
 **Langkah uji: tanda tangan palsu** (dari **Kali**, penyerang tidak tahu server key):
 
 ```bash
-ORDER_P=ORD-GANTI_KODE; TOTAL_P=GANTI_TOTAL    # contoh 35000.00
+ORDER_P=ORD-GANTI_KODE; TOTAL_P=GANTI_TOTAL    # contoh: ORDER_P=ORD-G4MHN2Z5; TOTAL_P=35995.00
 curl -i -H 'Content-Type: application/json' \
   -d "{\"order_id\":\"$ORDER_P\",\"status_code\":\"200\",\"gross_amount\":\"$TOTAL_P\",\"transaction_status\":\"settlement\",\"fraud_status\":\"accept\",\"payment_type\":\"bank_transfer\",\"signature_key\":\"$(head -c 64 /dev/urandom | sha512sum | cut -d' ' -f1)\"}" \
   https://saladinshop.duckdns.org/api/payments/midtrans/webhook
@@ -1109,7 +1116,11 @@ curl -i -H 'Content-Type: application/json' \
 
 **Hasil:** **403** "Invalid signature key". Pesanan tetap pending. Alert **110900**, Telegram, dan IP Kali **diblokir 30 menit** (akses berikutnya 403).
 
-> Jika hasilnya **200 OK "Webhook processed"**, kode pesanan tidak ditemukan (ada tanda `#`, salah ketik, atau pesanan sudah dihapus). Webhook sengaja menjawab 200 untuk pesanan tak dikenal agar Midtrans berhenti mengulang, dan tidak ada yang berubah.
+> Dengan tanda tangan acak, jawabannya **selalu 403**, apa pun kode pesanan dan totalnya, karena tanda tangan diperiksa sebelum pesanan dicari. Jawaban **200 OK "Webhook processed"** hanya muncul untuk tanda tangan yang sah. Kalau perintah ini menghasilkan 200, berarti *server key* di server kosong atau salah konfigurasi: hentikan uji dan periksa `MIDTRANS_SERVER_KEY` di EC2 App. Jawaban **400 "Missing required Midtrans webhook parameters"** berarti salah satu variabel kosong, biasanya karena baris `ORDER_P=...` belum dijalankan di terminal yang sama.
+>
+> Kalau aksesnya sudah **403 Forbidden dari Nginx** sebelum perintah dijalankan, IP Kali masih terblokir dari skenario sebelumnya. Tunggu blokirnya habis atau buka di halaman IP Response.
+
+**Bukti yang diambil:** keluaran `curl` (403) dengan jam terlihat, notifikasi Telegram 110900, baris S09 di Laporan Efektivitas, Security Events `invalid_payment_callback`, IP Response, akses berikutnya dari Kali yang ditolak 403 oleh Nginx (`curl -I https://saladinshop.duckdns.org`), status pesanan yang tetap *pending* di halaman akun atau admin, dan IP yang dibuka otomatis setelah 30 menit.
 
 **Verifikasi pesanan tidak berubah** (jalankan di **EC2 App**):
 

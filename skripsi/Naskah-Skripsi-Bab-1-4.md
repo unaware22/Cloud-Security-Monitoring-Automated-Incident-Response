@@ -1998,11 +1998,11 @@ Pencegahan utama terhadap XSS adalah *output encoding* React yang menampilkan ma
 
 #### a. Tujuan dan kondisi awal
 
-Pengujian ini bertujuan untuk memeriksa apakah pemberitahuan pembayaran palsu dapat membuat pesanan yang belum dibayar dianggap lunas, serta apakah pengirimnya diblokir tanpa ikut mengenai Midtrans. Akun uji memiliki satu pesanan sintetis berstatus menunggu pembayaran, dan alamat IP notifikasi Midtrans sudah tercantum pada daftar pengecualian skrip blokir.
+Pengujian ini bertujuan untuk memeriksa apakah pemberitahuan pembayaran palsu dapat membuat pesanan yang belum dibayar dianggap lunas, serta apakah pengirimnya diblokir tanpa ikut mengenai Midtrans. Sebelum pengujian, penguji membuat pesanan `ORD-AR4RM6LQ` (satu akun Minecraft, pembayaran QRIS) dengan total Rp201.143, yaitu harga produk Rp199.000 ditambah biaya layanan Rp2.143. Pesanan tersebut sengaja tidak dibayar sehingga berstatus menunggu pembayaran. Alamat IP notifikasi Midtrans dan IP publik EC2 App sudah tercantum pada daftar pengecualian skrip blokir.
 
 #### b. Pelaksanaan
 
-Dari terminal Kali Linux, penguji mengirim pemberitahuan `settlement` palsu untuk pesanan tersebut ke alamat *webhook*. Penguji berperan sebagai penyerang yang tidak mengetahui *server key*, sehingga tanda tangan yang dikirim hanya berupa nilai acak. Setelah itu, penguji memeriksa status pesanan dan mencoba membuka toko dari IP yang sama. Sebagai kontrol, pembayaran sah dilakukan melalui simulator Midtrans Sandbox.
+Pada 10 Desember 2026, penguji terlebih dahulu memastikan dari terminal Kali Linux bahwa IP publiknya adalah 114.10.79.73 dan toko masih dapat diakses. IP tersebut dimasukkan sebagai IP penguji pada Laporan Efektivitas. Penguji kemudian mengirim pemberitahuan `settlement` palsu untuk pesanan `ORD-AR4RM6LQ` ke alamat *webhook* menggunakan `curl`, dengan nominal yang sama persis dengan total pesanan. Penguji berperan sebagai penyerang yang tidak mengetahui *server key*, sehingga tanda tangan yang dikirim hanya berupa nilai acak. Setelah itu, penguji membuka toko dari IP yang sama dan memeriksa status pesanan melalui VPN karena IP penguji sedang diblokir. Pembayaran sah melalui Midtrans tidak diulang di sini karena sudah diuji pada skenario normal (SN).
 
 #### c. Hasil
 
@@ -2012,10 +2012,56 @@ Tabel 4.16. Hasil pengujian S09.
 
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
-| Tanda tangan salah | Ditolak 403; rule 110900; Telegram; IP uji diblokir; status pesanan tetap | [isi] |
-| Akses IP uji setelahnya | Ditolak 403 oleh Nginx selama 30 menit | [isi] |
+| Kondisi awal | Toko dapat diakses dari IP penguji; pesanan menunggu pembayaran | Sesuai; pukul 21.23 WIB IP penguji 114.10.79.73 mendapat jawaban 200 OK dari toko, dan pesanan `ORD-AR4RM6LQ` berstatus "Menunggu konfirmasi Midtrans" |
+| Tanda tangan salah | Ditolak 403; rule 110900; Telegram; IP uji diblokir | Sesuai; pukul 21.25 WIB *webhook* menjawab 403 dengan pesan "Invalid signature key"; kejadian `invalid_payment_callback` tercatat dengan rule 110900 dan tanda tangan pada log disamarkan (`signature=[REDACTED]`); notifikasi Telegram alert 110900 diterima; Laporan Efektivitas menilai percobaan sebagai TP dengan waktu deteksi 0,704 detik dan waktu blokir 1,998 detik; IP penguji tercatat di IP Response oleh `wazuh-active-response` pukul 21.25 WIB sampai 21.55 WIB |
+| Status pesanan | Pesanan tetap belum dibayar | Sesuai; pukul 21.27 WIB pesanan `ORD-AR4RM6LQ` masih berstatus "Menunggu konfirmasi Midtrans" dengan sisa waktu pembayaran 9 menit 23 detik, dan tahap Diproses belum aktif, sehingga produk tidak terkirim |
+| Akses IP uji setelahnya | Ditolak 403 oleh Nginx selama 30 menit | Sesuai; pukul 21.27 WIB Firefox dari IP penguji tanpa VPN dijawab halaman "403 Forbidden" dari Nginx |
+| Pembatasan perangkat dan akun | Tidak diterapkan karena serangan dikirim dari terminal, bukan dari browser pelanggan | Sesuai; Device & Account Ban tidak menampilkan pembatasan baru, sehingga respons S09 cukup berupa blokir IP |
+| Pemulihan blokir IP | Blokir berakhir otomatis setelah 30 menit | Sesuai; `wazuh:auto-expire` membuka blokir IP 114.10.79.73 pukul 21.55 WIB tanpa tindakan administrator, sehingga daftar IP sedang terblokir kosong |
 
-[Sisipkan tangkapan layar: (a) respons penolakan, (b) status pesanan sebelum dan sesudah, (c) alert 110900 dan pesan Telegram, (d) baris IP uji pada IP Response.]
+![Pesanan sebelum serangan S09](gambar-bab4/s09-pesanan-awal.png)
+
+(a) Pesanan `ORD-AR4RM6LQ` senilai Rp201.143 berstatus menunggu pembayaran sebelum serangan. Waktu pada halaman dan jam Kali mengikuti zona UTC−5, sehingga 09.22 dan 9.23 setara dengan 21.22 dan 21.23 WIB; IP Tailscale disamarkan.
+
+![Pemeriksaan awal S09](gambar-bab4/s09-cek-ip.png)
+
+(b) Terminal penguji menunjukkan IP publik 114.10.79.73 dan toko menjawab 200 OK, lalu nilai kode pesanan dan total dimasukkan ke perintah uji.
+
+![Respons 403 S09](gambar-bab4/s09-respons.png)
+
+(c) *Webhook* menjawab 403 "Invalid signature key" pukul 14.25 GMT (21.25 WIB), disusul notifikasi alert 110900 di layar; nilai *cookie* disamarkan.
+
+![Telegram S09](gambar-bab4/s09-telegram.png)
+
+(d) Notifikasi Telegram alert 110900 pukul 21.25 WIB dengan nomor permintaan yang sama dengan respons 403 (`req-mxhng62f-uy2yc`).
+
+![Laporan Efektivitas S09](gambar-bab4/s09-laporan.png)
+
+(e) Laporan Efektivitas menilai percobaan TP dengan waktu deteksi 0,704 detik dan waktu blokir 1,998 detik.
+
+![Security Events S09](gambar-bab4/s09-security-events.png)
+
+(f) Security Events mencatat `invalid_payment_callback` (rule 110900, kode 403) dari IP penguji dengan tanda tangan yang disamarkan.
+
+![IP Response S09](gambar-bab4/s09-ip-response.png)
+
+(g) IP penguji terblokir otomatis oleh Wazuh Active Response selama 30 menit, pukul 21.25 sampai 21.55 WIB.
+
+![Device & Account Ban S09](gambar-bab4/s09-device-ban.png)
+
+(h) Tidak ada pembatasan perangkat atau akun baru; riwayat hanya berisi pembatasan S08 yang sudah berakhir.
+
+![Nginx 403 S09](gambar-bab4/s09-nginx-403.png)
+
+(i) Akses dari IP penguji ditolak halaman "403 Forbidden" dari Nginx pukul 9.27 waktu Kali (21.27 WIB).
+
+![Pesanan setelah serangan S09](gambar-bab4/s09-pesanan-akhir.png)
+
+(j) Dibuka melalui VPN pukul 21.27 WIB, pesanan masih menunggu pembayaran setelah serangan.
+
+![Unblock otomatis IP S09](gambar-bab4/s09-unblock-ip.png)
+
+(k) Blokir IP penguji dibuka otomatis oleh `wazuh:auto-expire` pukul 21.55 WIB, 30 menit setelah dipasang.
 
 Gambar 4.59. Bukti deteksi dan respons S09.
 
