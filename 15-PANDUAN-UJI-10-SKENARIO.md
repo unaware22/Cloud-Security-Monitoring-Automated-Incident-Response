@@ -1289,7 +1289,7 @@ Hitung: pembelian berhasil x/10, email diterima x/10, FP (ulangan yang ada alert
    - Catat jamnya dan hasilnya di lembar (kolom "Hasil teramati saat nonaktif" pada Tabel 4.20 naskah).
    - Screenshot **layar penyerang** dan **tampilan web**: respons yang diterima, lalu buka halaman toko dari IP yang sama untuk menunjukkan situs **masih terbuka** (bukan 403). Contoh untuk S01: `python3 uji-sqli.py`, lalu `curl -s -o /dev/null -w "%{http_code}\n" https://saladinshop.duckdns.org/` → semua payload **400**, halaman toko tetap **200**.
 4. **S02 wajib dipulihkan sebelum Wazuh dinyalakan** (sebagai `ubuntu`, pakai perintah pemulihan di S02). Kalau file masih berubah saat agent menyala, FIM bisa melaporkannya belakangan dan datanya tercampur.
-5. **ADMIN: bukti kosong.** Screenshot Wazuh Dashboard / **Security Events (Wazuh)** dan Telegram pada rentang waktu langkah 3: **tidak ada** alert dan pesan baru. **IP Response**: IP uji **tidak** diblokir.
+5. **ADMIN: bukti kosong.** Screenshot pada rentang waktu langkah 3: **Wazuh Dashboard** (*Threat Hunting*) **tidak ada** alert baru, **Telegram** tidak ada pesan baru, dan **IP Response** tidak ada blokir baru. **Jangan pakai halaman Security Events dasbor sebagai bukti kosong**: halaman itu membaca catatan aplikasi sendiri (kolom "Rule Wazuh\*" hanya pemetaan dari aplikasi), jadi kejadiannya **tetap muncul** walau Wazuh mati. Justru itu bukti bahwa kejadian hanya tersimpan di log aplikasi tanpa ada yang menindaklanjuti.
 6. **ADMIN: nyalakan kembali.** Catat jamnya.
 
    ```bash

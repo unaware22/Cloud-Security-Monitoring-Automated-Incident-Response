@@ -2097,7 +2097,7 @@ Tabel 4.17. Hasil pengujian S10.
 | Akses penguji setelahnya | Ditolak 403 oleh Nginx | Sesuai; pukul 00.03 WIB Firefox dari IP penguji tanpa VPN dijawab halaman "403 Forbidden" dari Nginx |
 | Browser sama dengan VPN | Ditolak 403 oleh *middleware*; rule 111102; IP baru ikut diblokir | Sesuai; melalui VPN lokasi Singapura (IP 193.104.75.22), Firefox yang sama dijawab 403 dengan pesan "Akses perangkat ini dibatasi sementara karena aktivitas mencurigakan."; kejadian `banned_device_request` (rule 111102) tercatat pukul 00.03 WIB, Telegram terkirim, dan IP VPN tersebut ikut diblokir pukul 00.04 sampai 00.33 WIB |
 | Browser lain melalui VPN | Situs dapat dibuka karena IP dan perangkatnya berbeda | Sesuai; pukul 00.05 WIB halaman toko dapat dibuka dari Chromium melalui VPN lokasi Amsterdam |
-| Pemulihan blokir IP dan perangkat | Berakhir otomatis setelah 30 menit | [isi] |
+| Pemulihan blokir IP dan perangkat | Berakhir otomatis setelah 30 menit | Sesuai; `wazuh:auto-expire` membuka blokir IP 114.10.79.73 pukul 00.32 WIB dan IP 193.104.75.22 pukul 00.34 WIB, sehingga daftar IP sedang terblokir kosong; pembatasan perangkat `ff5cebc7e630` berstatus *Berakhir* pukul 00.32 WIB tanpa tindakan administrator |
 
 ![Persiapan S10](gambar-bab4/s10-persiapan.png)
 
@@ -2159,7 +2159,13 @@ Tabel 4.17. Hasil pengujian S10.
 
 (o) Halaman toko dapat dibuka dari Chromium melalui VPN lokasi Amsterdam pukul 12.05 waktu Kali (00.05 WIB).
 
-[Sisipkan tangkapan layar: (p) blokir kedua IP dibuka otomatis oleh `wazuh:auto-expire`, (q) pembatasan perangkat berstatus *Berakhir*.]
+![Unblock otomatis IP S10](gambar-bab4/s10-unblock-ip.png)
+
+(p) Blokir IP penguji dibuka otomatis oleh `wazuh:auto-expire` pukul 00.32 WIB dan blokir IP VPN pukul 00.34 WIB.
+
+![Pembatasan perangkat berakhir S10](gambar-bab4/s10-unblock-device.png)
+
+(q) Pembatasan perangkat berstatus *Berakhir* pukul 00.32 WIB, 30 menit setelah dibuat.
 
 Gambar 4.60. Bukti deteksi dan respons S10.
 
