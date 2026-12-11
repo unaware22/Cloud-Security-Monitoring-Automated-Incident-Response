@@ -143,7 +143,13 @@ export async function middleware(req: NextRequest) {
       res.cookies.set(DEVICE_COOKIE_NAME, newDeviceCookie, {
         httpOnly: true,
         sameSite: 'lax',
-        secure: req.headers.get('x-forwarded-proto') === 'https',
+        // Nginx's proxy_params already sets X-Forwarded-Proto and the site
+        // config sets it again, so the app receives "https, https". An exact
+        // match missed that and left the cookie without Secure; Next.js parses
+        // the header into nextUrl.protocol, as the login cookies already use.
+        secure:
+          req.headers.get('x-forwarded-proto') === 'https' ||
+          req.nextUrl.protocol === 'https:',
         path: '/',
         maxAge: DEVICE_COOKIE_MAX_AGE_SECONDS,
       });

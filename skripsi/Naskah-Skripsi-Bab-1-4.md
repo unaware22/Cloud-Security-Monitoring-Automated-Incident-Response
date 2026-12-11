@@ -1372,11 +1372,23 @@ Adapun setelah seluruh perbaikan diterapkan, konfigurasi dibekukan sebagai versi
 
 Setiap skenario diuji dengan mengikuti prosedur pada Subbab 3.2.5. Hasil dari setiap skenario disajikan dalam urutan yang sama, yaitu tujuan dan kondisi awal, pelaksanaan, hasil, rekap ulangan, serta pembahasan. Setelah sepuluh skenario serangan, disajikan hasil skenario normal (SN), kemudian hasil pengujian seluruh skenario pada kondisi Wazuh nonaktif.
 
-Pada skenario yang dilakukan dari browser, perangkat penyerang dikenali melalui *cookie* `sv_did` (Subbab 3.2.3). *Cookie* ini diterbitkan oleh *middleware* pada respons pertama kepada setiap klien yang belum membawanya, lalu dikirim kembali oleh browser pada setiap permintaan berikutnya, sehingga perangkat tetap dikenali walaupun IP-nya berganti. Isi *cookie* berupa UUID acak beserta tanda tangan HMAC-SHA256, sedangkan log dan dasbor hanya menampilkan `device_ref`, yaitu 12 karakter pertama dari *hash* SHA-256, misalnya `ff5cebc7e630` untuk Firefox penguji. Karena *cookie* juga diterbitkan kepada klien yang tidak menyimpannya, seperti curl, pembatasan perangkat akibat serangan dari skrip tetap tercatat di dasbor tetapi tidak pernah berlaku, karena permintaan berikutnya datang tanpa *cookie* dan dianggap sebagai perangkat baru. Penjelasan ini berlaku untuk seluruh skenario sehingga tidak diulang pada setiap subbab. *Cookie* `sv_did` pada browser penguji ditunjukkan pada Gambar 4.51.
+Pada skenario yang dilakukan dari browser, perangkat penyerang dikenali melalui *cookie* `sv_did` (Subbab 3.2.3). *Cookie* ini diterbitkan oleh *middleware* pada respons pertama kepada setiap klien yang belum membawanya, lalu dikirim kembali oleh browser pada setiap permintaan berikutnya, sehingga perangkat tetap dikenali walaupun IP-nya berganti. Isi *cookie* berupa UUID acak beserta tanda tangan HMAC-SHA256, sedangkan log dan dasbor hanya menampilkan `device_ref`, yaitu 12 karakter pertama dari *hash* SHA-256, misalnya `ff5cebc7e630` untuk Firefox penguji. Karena *cookie* juga diterbitkan kepada klien yang tidak menyimpannya, seperti curl, pembatasan perangkat akibat serangan dari skrip tetap tercatat di dasbor tetapi tidak pernah berlaku, karena permintaan berikutnya datang tanpa *cookie* dan dianggap sebagai perangkat baru. Selain perangkat, akun pelanggan dikenali melalui *cookie* `customer_session_token` yang hanya ada setelah pelanggan login dan menjadi dasar pembatasan akun, sedangkan IP tidak dibawa oleh browser melainkan dibaca Nginx dari koneksi. Penjelasan ini berlaku untuk seluruh skenario sehingga tidak diulang pada setiap subbab.
 
-[Sisipkan tangkapan layar: *cookie* `sv_did` pada Firefox penguji (Developer Tools → Storage → Cookies) dengan nilai disamarkan, memperlihatkan atribut `HttpOnly`, `SameSite`, dan masa berlaku.]
+Identitas yang dibawa browser penguji ditunjukkan pada Gambar 4.51. Pada Firefox yang sedang login, tersimpan *cookie* `sv_did` dan `customer_session_token`, keduanya `HttpOnly` dengan `SameSite=Lax` (Gambar 4.51a). Adapun *cookie* `g_state` berasal dari layanan masuk dengan Google dan tidak digunakan oleh sistem keamanan. Kedua *cookie* tersebut ikut terkirim pada header `Cookie` di setiap permintaan ke situs (Gambar 4.51b), sehingga server dapat mengenali perangkat dan akun yang sama walaupun IP berganti. Sebaliknya, Chromium pada komputer yang sama menyimpan `sv_did` dengan nilai yang berbeda (Gambar 4.51c), sehingga dianggap sebagai perangkat lain. Hal inilah yang menyebabkan browser lain melalui VPN dapat membuka situs pada skenario yang membatasi perangkat.
 
-Gambar 4.51. *Cookie* perangkat `sv_did` pada browser penguji.
+![Cookie Firefox](gambar-bab4/identitas-firefox-cookie.png)
+
+(a) Firefox (Developer Tools → Storage → Cookies): *cookie* `sv_did` dan `customer_session_token` beserta atributnya; nilai *cookie* disamarkan.
+
+![Header Cookie Firefox](gambar-bab4/identitas-firefox-header.png)
+
+(b) Header `Cookie` pada permintaan halaman utama membawa `sv_did` dan `customer_session_token`; nilai disamarkan.
+
+![Cookie Chromium](gambar-bab4/identitas-chromium-cookie.png)
+
+(c) Chromium (Developer Tools → Application → Cookies) menyimpan `sv_did` dengan nilai berbeda dari Firefox; nilai disamarkan.
+
+Gambar 4.51. Identitas yang dibawa browser penguji.
 
 ### 4.6.1 S01 SQL Injection
 
