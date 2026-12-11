@@ -1336,7 +1336,7 @@ Gambar 4.50. Halaman Laporan Efektivitas.
 
 ## 4.5 Hasil Pemeriksaan Kesiapan dan Uji Pendahuluan
 
-Sebelum pengujian resmi dilakukan, sistem terlebih dahulu diperiksa melalui uji pendahuluan. [isi: hasil uji pendahuluan siklus blokir dan buka blokir otomatis, yaitu tanggal, rule yang terpicu, serta waktu status *blocked* dan *unblocked* pada log Active Response.]
+Sebelum pengujian resmi dilakukan, sistem terlebih dahulu diperiksa melalui uji pendahuluan pada 15 September 2026, dengan hasil yang tercatat pada log Active Response `saladinshop-active-response.log`. Uji ini terdiri atas tiga tahap. Pertama, skrip pengendali IP dijalankan langsung terhadap IP uji 8.8.8.8, yang berstatus *blocked* pukul 01.19 WIB dan *unblocked* pukul 01.20 WIB. Kedua, Wazuh memblokir IP penguji 114.10.79.132 secara otomatis dengan aktor `wazuh:auto` pada pukul 02.17 WIB dan 02.37 WIB, masing-masing dari alert yang berbeda, kemudian blokir dibuka melalui API Wazuh pukul 02.50 WIB. Ketiga, perintah blokir dari n8n terhadap IP 8.8.8.8 berstatus *blocked* pukul 03.21 WIB. Dengan demikian, jalur blokir dari skrip, Wazuh, API Wazuh, dan n8n sudah berfungsi sebelum pengujian resmi. Adapun buka blokir otomatis setelah 30 menit oleh `wazuh:auto-expire` dibuktikan pada setiap pengujian resmi, misalnya pada S01 (Tabel 4.6).
 
 Pada 27 September 2026, agent sempat gagal membuka blokir otomatis karena layanan Nginx sedang tidak aktif ketika perintah buka blokir dijalankan. Blokir tersebut kemudian dibuka secara manual pada 30 September. Kejadian ini menunjukkan bahwa waktu kedaluwarsa yang tampil di dasbor hanyalah sebuah jadwal, sehingga keberhasilan pemulihan tetap harus dibuktikan dari log tindakan dan akses sesudahnya.
 
@@ -1365,8 +1365,9 @@ Tabel 4.5. Temuan selama pengembangan dan perbaikannya.
 | 17 | Perubahan konfigurasi Nginx melalui symlink di `sites-enabled` tidak menghasilkan alert, karena *whodata* melaporkan path symlink yang atributnya tidak berubah, sedangkan perubahan yang sama pada file asli di `sites-available` langsung terdeteksi | S02 | Prosedur uji mengubah file asli; celah melalui symlink dicatat sebagai batasan FIM |
 | 18 | API pencatat alert menolak nomor pesan Telegram yang dikirim n8n sebagai angka (HTTP 400), sehingga alert yang sudah terkirim ke Telegram tidak tercatat pada Laporan Efektivitas | Lintas skenario | API mengubah nilai angka menjadi teks sebelum validasi, dan eksekusi n8n yang gagal dijalankan ulang |
 | 19 | Pesan Telegram alert XSS gagal terkirim karena alamat target berisi `<script>` dibaca Telegram sebagai tag HTML yang tidak dikenal, sehingga alert tercatat dengan status Telegram gagal | S08 | Karakter `<`, `>`, dan `&` pada deskripsi dan target di-*escape* pada node Telegram n8n sebelum pesan dikirim |
+| 20 | *Cookie* `sv_did` terpasang tanpa atribut `Secure`, karena header `X-Forwarded-Proto` dikirim dua kali, yaitu oleh `proxy_params` bawaan Nginx di Ubuntu dan oleh konfigurasi situs, sehingga aplikasi menerima nilai `https, https` dan pemeriksaan yang mencocokkan `https` secara persis gagal | Lintas skenario | *Middleware* memakai protokol yang sudah diurai Next.js (`nextUrl.protocol`) sebagai cadangan, sehingga *cookie* kini memuat `Secure` (Gambar 4.51a) |
 
-Adapun setelah seluruh perbaikan diterapkan, konfigurasi dibekukan sebagai versi eksperimen [isi: nama versi, misalnya V1] pada [isi: tanggal], dengan *commit* aplikasi [isi] dan versi rule [isi].
+Adapun setelah seluruh perbaikan diterapkan, konfigurasi dibekukan sebagai versi eksperimen V1 pada 11 Desember 2026, dengan *commit* aplikasi `32bed28` dan berkas rule `saladinshop_rules.xml` bernilai *hash* SHA-256 berawalan `fc88e11b988d` pada Wazuh 4.14.7. Perubahan setelah pengujian resmi terakhir (S01) hanya perbaikan temuan nomor 20, yang tidak mengubah logika deteksi maupun respons.
 
 ## 4.6 Hasil Pengujian Skenario
 
@@ -1374,11 +1375,11 @@ Setiap skenario diuji dengan mengikuti prosedur pada Subbab 3.2.5. Hasil dari se
 
 Pada skenario yang dilakukan dari browser, perangkat penyerang dikenali melalui *cookie* `sv_did` (Subbab 3.2.3). *Cookie* ini diterbitkan oleh *middleware* pada respons pertama kepada setiap klien yang belum membawanya, lalu dikirim kembali oleh browser pada setiap permintaan berikutnya, sehingga perangkat tetap dikenali walaupun IP-nya berganti. Isi *cookie* berupa UUID acak beserta tanda tangan HMAC-SHA256, sedangkan log dan dasbor hanya menampilkan `device_ref`, yaitu 12 karakter pertama dari *hash* SHA-256, misalnya `ff5cebc7e630` untuk Firefox penguji. Karena *cookie* juga diterbitkan kepada klien yang tidak menyimpannya, seperti curl, pembatasan perangkat akibat serangan dari skrip tetap tercatat di dasbor tetapi tidak pernah berlaku, karena permintaan berikutnya datang tanpa *cookie* dan dianggap sebagai perangkat baru. Selain perangkat, akun pelanggan dikenali melalui *cookie* `customer_session_token` yang hanya ada setelah pelanggan login dan menjadi dasar pembatasan akun, sedangkan IP tidak dibawa oleh browser melainkan dibaca Nginx dari koneksi. Penjelasan ini berlaku untuk seluruh skenario sehingga tidak diulang pada setiap subbab.
 
-Identitas yang dibawa browser penguji ditunjukkan pada Gambar 4.51. Pada Firefox yang sedang login, tersimpan *cookie* `sv_did` dan `customer_session_token`, keduanya `HttpOnly` dengan `SameSite=Lax` (Gambar 4.51a). Adapun *cookie* `g_state` berasal dari layanan masuk dengan Google dan tidak digunakan oleh sistem keamanan. Kedua *cookie* tersebut ikut terkirim pada header `Cookie` di setiap permintaan ke situs (Gambar 4.51b), sehingga server dapat mengenali perangkat dan akun yang sama walaupun IP berganti. Sebaliknya, Chromium pada komputer yang sama menyimpan `sv_did` dengan nilai yang berbeda (Gambar 4.51c), sehingga dianggap sebagai perangkat lain. Hal inilah yang menyebabkan browser lain melalui VPN dapat membuka situs pada skenario yang membatasi perangkat.
+Identitas yang dibawa browser penguji ditunjukkan pada Gambar 4.51. Pada Firefox yang sedang login, tersimpan *cookie* `sv_did` dan `customer_session_token`, keduanya `HttpOnly` dan `Secure` dengan `SameSite=Lax` (Gambar 4.51a). Adapun *cookie* `g_state` berasal dari layanan masuk dengan Google dan tidak digunakan oleh sistem keamanan. Kedua *cookie* tersebut ikut terkirim pada header `Cookie` di setiap permintaan ke situs (Gambar 4.51b), sehingga server dapat mengenali perangkat dan akun yang sama walaupun IP berganti. Sebaliknya, Chromium pada komputer yang sama menyimpan `sv_did` dengan nilai yang berbeda (Gambar 4.51c), sehingga dianggap sebagai perangkat lain. Hal inilah yang menyebabkan browser lain melalui VPN dapat membuka situs pada skenario yang membatasi perangkat.
 
 ![Cookie Firefox](gambar-bab4/identitas-firefox-cookie.png)
 
-(a) Firefox (Developer Tools → Storage → Cookies): *cookie* `sv_did` dan `customer_session_token` beserta atributnya; nilai *cookie* disamarkan.
+(a) Firefox (Developer Tools → Storage → Cookies): *cookie* `sv_did` dan `customer_session_token` beserta atributnya, keduanya `HttpOnly` dan `Secure`; nilai *cookie* disamarkan.
 
 ![Header Cookie Firefox](gambar-bab4/identitas-firefox-header.png)
 
@@ -1386,7 +1387,7 @@ Identitas yang dibawa browser penguji ditunjukkan pada Gambar 4.51. Pada Firefox
 
 ![Cookie Chromium](gambar-bab4/identitas-chromium-cookie.png)
 
-(c) Chromium (Developer Tools → Application → Cookies) menyimpan `sv_did` dengan nilai berbeda dari Firefox; nilai disamarkan.
+(c) Chromium (Developer Tools → Application → Cookies) menyimpan `sv_did` dengan nilai berbeda dari Firefox, dengan atribut `HttpOnly` dan `Secure` yang sama; nilai disamarkan.
 
 Gambar 4.51. Identitas yang dibawa browser penguji.
 
@@ -1413,7 +1414,7 @@ Tabel 4.6. Hasil pengujian S01.
 | Akses penguji berikutnya | Ditolak 403 oleh Nginx | Sesuai; pukul 10.46 WIB, dengan VPN dimatikan sehingga kembali memakai IP penguji, Firefox dijawab halaman "403 Forbidden" dari Nginx |
 | Browser sama dengan VPN | Ditolak 403 oleh *middleware*; rule 111102; IP baru ikut diblokir | Sesuai; melalui VPN lokasi Singapura (IP 91.242.241.58), Firefox yang sama dijawab 403 dengan pesan "Akses perangkat ini dibatasi sementara karena aktivitas mencurigakan."; kejadian `banned_device_request` (rule 111102) tercatat pukul 10.47 WIB, notifikasi Telegram alert 111102 muncul, IP VPN tersebut ikut diblokir pukul 10.47 sampai 11.17 WIB, dan Device & Account Ban menandai "IP berubah – kemungkinan VPN" |
 | Browser lain melalui VPN | Situs dapat dibuka karena IP dan perangkatnya berbeda | Sesuai; pukul 10.47 WIB halaman toko dapat dibuka dari Chromium melalui VPN lokasi Amsterdam |
-| Pemulihan blokir IP dan perangkat | Blokir kedua IP dan pembatasan perangkat berakhir otomatis setelah 30 menit | [isi] |
+| Pemulihan blokir IP dan perangkat | Blokir kedua IP dan pembatasan perangkat berakhir otomatis setelah 30 menit | Sesuai; `wazuh:auto-expire` membuka blokir IP 114.10.78.65 pukul 11.15 WIB dan IP 91.242.241.58 pukul 11.17 WIB, sehingga daftar IP sedang terblokir kosong; pembatasan perangkat `ff5cebc7e630` berstatus *Berakhir* pukul 11.15 WIB tanpa tindakan administrator |
 
 ![URL SQL injection S01](gambar-bab4/s01-url.png)
 
@@ -1451,7 +1452,13 @@ Tabel 4.6. Hasil pengujian S01.
 
 (i) Halaman toko dapat dibuka dari Chromium melalui VPN lokasi Amsterdam pukul 22.47 waktu Kali (10.47 WIB).
 
-[Sisipkan tangkapan layar: (j) blokir kedua IP dibuka otomatis oleh `wazuh:auto-expire`, (k) pembatasan perangkat berstatus *Berakhir*.]
+![Unblock otomatis IP S01](gambar-bab4/s01-unblock-ip.png)
+
+(j) Blokir IP penguji dibuka otomatis oleh `wazuh:auto-expire` pukul 11.15 WIB dan blokir IP VPN pukul 11.17 WIB.
+
+![Pembatasan perangkat berakhir S01](gambar-bab4/s01-unblock-device.png)
+
+(k) Pembatasan perangkat `ff5cebc7e630` berstatus *Berakhir* pukul 11.15 WIB, 30 menit setelah dibuat; baris di atasnya berasal dari pemindai otomatis di internet, di luar pengujian.
 
 Gambar 4.52. Bukti deteksi dan respons S01.
 

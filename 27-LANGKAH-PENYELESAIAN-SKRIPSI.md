@@ -2,7 +2,7 @@
 
 Dokumen ini berisi semua pekerjaan yang tersisa sampai naskah selesai, diurutkan dari yang paling cepat. Kerjakan berurutan, karena beberapa tahap butuh hasil tahap sebelumnya. Setiap tahap menyebut **bagian naskah yang diisi** dan **bukti yang perlu dikirim**.
 
-Status per 11 Desember 2026: S01–S10 dan SN sudah punya hasil resmi (1 run per skenario, SN 10 run). Wazuh mati sudah diuji untuk S03 dan S10. Commit terakhir: `74a58b6` (perbaikan atribut `Secure` pada `sv_did`, **belum di-deploy**).
+Status per 11 Desember 2026 sore: **Tahap 1.1, 1.2, dan Tahap 2 selesai** (Secure terbukti, unblock S01 masuk, versi V1 = `32bed28` dibekukan). Berikutnya Tahap 1.3, lalu Tahap 3. S01–S10 baru 1 run resmi per skenario, SN 10 run. Wazuh mati sudah diuji untuk S03 dan S10.
 
 Aturan umum yang berlaku di semua tahap:
 
@@ -332,7 +332,7 @@ Dikerjakan oleh AI/penulis setelah Tahap 1–7. Urutannya:
 
 1. **4.2.4 Tabel 4.4**: kolom Terverifikasi dari hasil `wazuh-logtest` (Tahap 3); baris 110200–110202 merujuk ke Subbab 4.6.2.
 2. **4.5**: uji pendahuluan siklus blokir dan kalimat pembekuan versi (Tahap 2).
-3. **Tabel 4.5**: tambah temuan nomor 20 (S10 awalnya tanpa ban perangkat; ditambah ban perangkat pada token ke-3) dan nomor 21 (`sv_did` tanpa `Secure` karena `X-Forwarded-Proto` terkirim dua kali; diperbaiki di *middleware*).
+3. ~~**Tabel 4.5**: temuan nomor 20 (`sv_did` tanpa `Secure`)~~ sudah ditulis.
 4. **4.6.1–4.6.10 bagian d dan e**: tabel rekap ulangan (format Tabel 4.7: TP/serangan, Telegram, blokir, median waktu deteksi dan blokir) dan pembahasan per skenario, termasuk run yang gagal bila ada.
 5. **4.6.12**: lengkapi Tabel 4.19 dan bagian d. Pembahasan.
 6. **4.7**: Tabel 4.20 (deteksi per skenario), 4.21 (notifikasi, penegakan, dasbor), 4.22 (waktu), 4.23 (CPU/RAM), lalu satu paragraf yang membaca keempat tabel.

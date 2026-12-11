@@ -163,7 +163,7 @@ Fakta ini sudah diuji dan dipakai di naskah. Jangan ditulis bertentangan.
 - *Middleware* memberi cookie `sv_did` (UUID + HMAC-SHA256, HttpOnly, SameSite=Lax, 30 hari, `Secure` di HTTPS) kepada setiap permintaan yang belum membawanya. Log dan dasbor hanya menampilkan `device_ref` = 12 karakter heksa pertama SHA-256(`ref:` + id).
 - curl tidak menyimpan cookie, jadi setiap permintaan curl mendapat `sv_did` baru. Ban perangkat dari serangan curl tetap tercatat, tetapi tidak pernah berlaku (kolom Ditolak = 0). Ban perangkat efektif hanya untuk browser. Karena itu S01 resmi memakai browser.
 - `customer_session_token` = identitas akun pelanggan (hanya saat login). `admin_session_token` = sesi admin. `g_state` = cookie Google Sign-In, tidak dipakai fitur keamanan.
-- Temuan `Secure`: Ubuntu `/etc/nginx/proxy_params` sudah mengirim `X-Forwarded-Proto`, lalu konfigurasi situs mengirimnya lagi, sehingga aplikasi menerima `https, https`. Pemeriksaan `=== 'https'` gagal dan `sv_did` terpasang tanpa `Secure`. Diperbaiki di `src/middleware.ts` dengan cadangan `req.nextUrl.protocol === 'https:'` (commit `74a58b6`, perlu di-deploy).
+- Temuan `Secure`: Ubuntu `/etc/nginx/proxy_params` sudah mengirim `X-Forwarded-Proto`, lalu konfigurasi situs mengirimnya lagi, sehingga aplikasi menerima `https, https`. Pemeriksaan `=== 'https'` gagal dan `sv_did` terpasang tanpa `Secure`. Diperbaiki di `src/middleware.ts` dengan cadangan `req.nextUrl.protocol === 'https:'` (commit `74a58b6`, sudah di-deploy dan terbukti di Gambar 4.51; temuan nomor 20 di Tabel 4.5).
 
 ### Kebijakan respons
 
@@ -174,6 +174,7 @@ Fakta ini sudah diuji dan dipakai di naskah. Jangan ditulis bertentangan.
 
 ### Status pengujian (11 Desember 2026)
 
+- Versi eksperimen **V1** dibekukan 11 Desember 2026: commit aplikasi `32bed28`, SHA-256 rule berawalan `fc88e11b988d`. Jangan ubah kode atau rule di server sampai semua ulangan selesai.
 - S01–S10 masing-masing baru 1 run resmi (S02 2 run), SN 10 run. Bab 3 menjanjikan 10 ulangan per skenario.
 - Laporan Efektivitas saat ini: deteksi 100%, *precision* 100%, FPR 0%, Telegram 11/11, blokir 9/9, MTTD 1,338 detik, MTTR 2,236 detik. Angka ini akan berubah setelah ulangan lengkap.
 - S01 resmi: 11 Desember 2026, payload `/products?q=1 UNION SELECT password FROM users`, 10.45 WIB, IP 114.10.78.65, respons 400, rule 110100, blokir 10.45–11.15, perangkat `ff5cebc7e630` (pelanggaran ke-7) dibatasi 10.45–11.15. Firefox yang sama lewat VPN Singapura (91.242.241.58) tetap 403 dan memicu rule 111102 (IP VPN diblokir 10.47–11.17). Chromium lewat VPN Amsterdam bisa membuka toko.
