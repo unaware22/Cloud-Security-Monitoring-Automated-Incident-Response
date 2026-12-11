@@ -1239,7 +1239,7 @@ curl -i -H 'Content-Type: application/json' \
 
 **Ulangan.** **10 kali** dengan Wazuh nyala (setiap ulangan pesanan baru), ditambah **1 kali** saat Wazuh mati (lihat [Wazuh Dimatikan](#wazuh-dimatikan-s01s10-dan-sn)).
 
-**Lembar catat (untuk Tabel 4.18 dan 4.19 naskah).**
+**Lembar catat (untuk Tabel 4.17 dan 4.19 naskah).**
 
 | Ulangan | Kode pesanan | Jam bayar (UTC) | Halaman Pembayaran Berhasil | Email diterima (jam) | Alert? | Blokir/ban? |
 |---|---|---|---|---|---|---|
@@ -1286,7 +1286,7 @@ Hitung: pembelian berhasil x/10, email diterima x/10, FP (ulangan yang ada alert
 2. Pastikan IP uji **tidak** sedang diblokir dan file S02 dalam keadaan asli.
 3. Untuk **setiap** skenario S01–S10 (untuk skenario yang membatasi perangkat, buka halaman toko dari **browser lain** di IP yang sama untuk menunjukkan situs masih terbuka):
    - Jalankan **langkah uji yang sama** seperti di bagian skenario tersebut (satu kali saja). **Tidak perlu** menekan Mulai/Selesai di Laporan Efektivitas.
-   - Catat jamnya dan hasilnya di lembar (kolom "Hasil teramati saat nonaktif" pada Tabel 4.20 naskah).
+   - Catat jamnya dan hasilnya di lembar (kolom "Hasil teramati saat nonaktif" pada Tabel 4.19 naskah).
    - Screenshot **layar penyerang** dan **tampilan web**: respons yang diterima, lalu buka halaman toko dari IP yang sama untuk menunjukkan situs **masih terbuka** (bukan 403). Contoh untuk S01: `python3 uji-sqli.py`, lalu `curl -s -o /dev/null -w "%{http_code}\n" https://saladinshop.duckdns.org/` → semua payload **400**, halaman toko tetap **200**.
 4. **S02 wajib dipulihkan sebelum Wazuh dinyalakan** (sebagai `ubuntu`, pakai perintah pemulihan di S02). Kalau file masih berubah saat agent menyala, FIM bisa melaporkannya belakangan dan datanya tercampur.
 5. **ADMIN: bukti kosong.** Screenshot pada rentang waktu langkah 3: **Wazuh Dashboard** (*Threat Hunting*) **tidak ada** alert baru, **Telegram** tidak ada pesan baru, dan **IP Response** tidak ada blokir baru. **Jangan pakai halaman Security Events dasbor sebagai bukti kosong**: halaman itu membaca catatan aplikasi sendiri (kolom "Rule Wazuh\*" hanya pemetaan dari aplikasi), jadi kejadiannya **tetap muncul** walau Wazuh mati. Justru itu bukti bahwa kejadian hanya tersimpan di log aplikasi tanpa ada yang menindaklanjuti.
@@ -1300,16 +1300,16 @@ Hitung: pembelian berhasil x/10, email diterima x/10, FP (ulangan yang ada alert
    ```
 
    Tunggu 1–2 menit, lalu pastikan agent **Active** di Wazuh Dashboard atau dengan `sudo /var/ossec/bin/agent_control -l` di EC2 Wazuh.
-7. Pilih screenshot untuk Gambar 4.63: (a) layar penyerang S01 saat Wazuh mati (400, toko tetap 200) disandingkan dengan halaman 403 saat Wazuh nyala; (b) halaman S02 yang berubah; (c) dashboard dan Telegram yang kosong. Hasil per skenario diisi ke Tabel 4.20 naskah.
+7. Pilih screenshot untuk Gambar 4.64: (a) layar penyerang S01 saat Wazuh mati (400, toko tetap 200) disandingkan dengan halaman 403 saat Wazuh nyala; (b) halaman S02 yang berubah; (c) dashboard dan Telegram yang kosong. Hasil per skenario diisi ke Tabel 4.19 naskah.
 
 **Catatan jujur untuk pembahasan.** Ban **perangkat** dan **akun**, kunci login 15 menit, dan Turnstile dilakukan aplikasi, bukan Wazuh, jadi tetap berjalan saat Wazuh mati. Yang benar-benar hilang adalah **alert, blokir IP, Telegram, dan deteksi perubahan file (S02)**.
 
 **Penjelasan untuk dosen.** "Waktu Wazuh saya matikan, serangan S01 sampai S10 tetap gagal menembus aplikasi, karena yang menahan memang aplikasi: Prisma memakai query terparameter, React menyandikan output, Turnstile menahan bot, pesanan dicek pemiliknya, dan webhook dicek tanda tangannya. Bedanya, tidak ada yang tahu ada serangan. Tidak ada alert, IP penyerang tidak diblokir, dan tidak ada Telegram, jadi penyerang bisa terus mencoba. Untuk defacement, perubahan file lewat SSH tetap berhasil, dan saat Wazuh mati tidak ada yang mengetahuinya. Pembeli normal tetap lancar di kedua kondisi. Jadi Wazuh berperan mendeteksi, mengurung, dan memberi tahu, bukan menggantikan pertahanan aplikasi."
 
 
-### Pengukuran CPU dan RAM (Tabel 4.24 naskah)
+### Pengukuran CPU dan RAM (Tabel 4.23 naskah)
 
-**Apa dan kenapa perlu.** Tabel 4.24 naskah memuat rata-rata CPU dan RAM kedua EC2 pada tiga kondisi: **diam**, **lalu lintas normal**, dan **pengujian**. Ini menjawab pertanyaan "seberapa berat sistem keamanan ini bagi server". Sesuai Tabel 3.4 naskah, datanya diambil dengan `vmstat` (CPU) dan `/proc/meminfo` (RAM).
+**Apa dan kenapa perlu.** Tabel 4.23 naskah memuat rata-rata CPU dan RAM kedua EC2 pada tiga kondisi: **diam**, **lalu lintas normal**, dan **pengujian**. Ini menjawab pertanyaan "seberapa berat sistem keamanan ini bagi server". Sesuai Tabel 3.4 naskah, datanya diambil dengan `vmstat` (CPU) dan `/proc/meminfo` (RAM).
 
 **Cara hitung.**
 
