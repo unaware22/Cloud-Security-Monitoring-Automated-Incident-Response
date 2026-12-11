@@ -1300,7 +1300,7 @@ Hitung: pembelian berhasil x/10, email diterima x/10, FP (ulangan yang ada alert
    ```
 
    Tunggu 1–2 menit, lalu pastikan agent **Active** di Wazuh Dashboard atau dengan `sudo /var/ossec/bin/agent_control -l` di EC2 Wazuh.
-7. Pilih screenshot untuk Gambar 4.62: (a) layar penyerang S01 saat Wazuh mati (400, toko tetap 200) disandingkan dengan halaman 403 saat Wazuh nyala; (b) halaman S02 yang berubah; (c) dashboard dan Telegram yang kosong. Hasil per skenario diisi ke Tabel 4.20 naskah.
+7. Pilih screenshot untuk Gambar 4.63: (a) layar penyerang S01 saat Wazuh mati (400, toko tetap 200) disandingkan dengan halaman 403 saat Wazuh nyala; (b) halaman S02 yang berubah; (c) dashboard dan Telegram yang kosong. Hasil per skenario diisi ke Tabel 4.20 naskah.
 
 **Catatan jujur untuk pembahasan.** Ban **perangkat** dan **akun**, kunci login 15 menit, dan Turnstile dilakukan aplikasi, bukan Wazuh, jadi tetap berjalan saat Wazuh mati. Yang benar-benar hilang adalah **alert, blokir IP, Telegram, dan deteksi perubahan file (S02)**.
 
