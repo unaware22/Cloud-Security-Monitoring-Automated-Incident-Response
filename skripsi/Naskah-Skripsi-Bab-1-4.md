@@ -1027,7 +1027,7 @@ n8n dijalankan pada server rumahan (*homelab*) dan dihubungkan dengan kedua EC2 
 
 Gambar 4.24. Perangkat yang terhubung pada jaringan Tailscale.
 
-Jaringan Tailscale berisi empat perangkat yang seluruhnya berstatus *Terhubung*. Tiga perangkat yang ditandai merupakan bagian dari sistem penelitian, yaitu laboratorium rumah n8n (homelab, 100.125.250.35), saladinshop-app-aws (EC2 aplikasi, 100.85.200.42), dan wazuh-manager-aws (EC2 Wazuh, 100.107.159.126), sedangkan perangkat keempat adalah laptop administrator. Alamat 100.x.x.x merupakan alamat privat yang diberikan oleh Tailscale dan hanya dapat dijangkau oleh perangkat lain di dalam jaringan yang sama. Melalui alamat inilah Wazuh Manager mengirim alert ke n8n dan n8n memanggil Wazuh API pada TCP 55000 tanpa perlu membuka port tersebut ke internet. Selain itu, administrator juga membuka Wazuh Dashboard dari laptop melalui alamat Tailscale EC2 Wazuh. Adapun ikon merah pada kolom versi kedua EC2 menunjukkan bahwa tersedia pembaruan klien Tailscale dari versi 1.102.4.
+Jaringan Tailscale berisi empat perangkat yang seluruhnya berstatus *Terhubung*. Tiga perangkat yang ditandai merupakan bagian dari sistem penelitian, yaitu laboratorium rumah n8n (*homelab*), saladinshop-app-aws (EC2 aplikasi), dan wazuh-manager-aws (EC2 Wazuh), sedangkan perangkat keempat adalah laptop administrator; alamat IP Tailscale masing-masing perangkat disamarkan pada gambar. Alamat 100.x.x.x merupakan alamat privat yang diberikan oleh Tailscale dan hanya dapat dijangkau oleh perangkat lain di dalam jaringan yang sama. Melalui alamat inilah Wazuh Manager mengirim alert ke n8n dan n8n memanggil Wazuh API pada TCP 55000 tanpa perlu membuka port tersebut ke internet. Selain itu, administrator juga membuka Wazuh Dashboard dari laptop melalui alamat Tailscale EC2 Wazuh. Adapun ikon merah pada kolom versi kedua EC2 menunjukkan bahwa tersedia pembaruan klien Tailscale dari versi 1.102.4.
 
 ## 4.2 Hasil Implementasi Pencatatan dan Aturan Deteksi
 
@@ -1043,11 +1043,15 @@ File log yang dibaca oleh Wazuh Agent didaftarkan melalui blok `<localfile>` pad
 
 ![Analyzing file](gambar-bab4/agent-analyzing.png)
 
-(b) Pesan *Analyzing file* pada log agent.
+(b) Pesan *Analyzing file* pada lima baris terakhir log agent.
+
+![Analyzing file security_events](gambar-bab4/agent-analyzing-security-events.png)
+
+(c) Pesan *Analyzing file* khusus untuk `security_events.log` pada log agent.
 
 Gambar 4.25. Sumber log yang dibaca Wazuh Agent.
 
-Panel (a) menunjukkan dua blok `<localfile>` berformat JSON sesuai rancangan pada Tabel 3.15. Blok pertama membaca `security_events.log` yang berisi kejadian keamanan dari aplikasi, sedangkan blok kedua membaca `saladinshop-active-response.log` yang berisi hasil tindakan blokir dan buka blokir, yang kemudian dikenali sebagai rule 120000. Nilai `<log_format>json</log_format>` membuat Wazuh langsung memecah setiap baris menjadi kolom, sehingga rule dapat memeriksa kolom tertentu seperti `event_type`. Kedua blok juga diberi label `@source` untuk membedakan asal lognya. Adapun panel (b) menunjukkan bahwa *logcollector* pada agent sedang membaca `saladinshop-active-response.log` serta log Nginx `/var/log/nginx/access.log` dan `error.log`. Pesan untuk `security_events.log` terbit lebih awal ketika agent dijalankan, sehingga tidak tampil pada lima baris terakhir. [isi: tambahkan baris *Analyzing file* untuk `security_events.log` apabila diperlukan, misalnya dengan `sudo grep 'Analyzing file' /var/ossec/logs/ossec.log | grep security_events | tail -n 1`.]
+Panel (a) menunjukkan dua blok `<localfile>` berformat JSON sesuai rancangan pada Tabel 3.15. Blok pertama membaca `security_events.log` yang berisi kejadian keamanan dari aplikasi, sedangkan blok kedua membaca `saladinshop-active-response.log` yang berisi hasil tindakan blokir dan buka blokir, yang kemudian dikenali sebagai rule 120000. Nilai `<log_format>json</log_format>` membuat Wazuh langsung memecah setiap baris menjadi kolom, sehingga rule dapat memeriksa kolom tertentu seperti `event_type`. Kedua blok juga diberi label `@source` untuk membedakan asal lognya. Adapun panel (b) menunjukkan bahwa *logcollector* pada agent sedang membaca `saladinshop-active-response.log` serta log Nginx `/var/log/nginx/access.log` dan `error.log`. Pesan untuk `security_events.log` terbit lebih awal ketika agent dijalankan sehingga tidak tampil pada lima baris terakhir, dan verifikasi terpisah pada panel (c) menunjukkan bahwa berkas `/home/ubuntu/ecommerce-security/runtime-logs/security_events.log` turut dibaca oleh *logcollector*.
 
 Konfigurasi FIM pada agent yang sama ditampilkan menggunakan perintah `sudo grep -n 'whodata' /var/ossec/etc/ossec.conf`, sedangkan aturan audit yang dipasang Wazuh ditampilkan menggunakan `sudo auditctl -l | grep wazuh_fim`. Adapun hasilnya ditunjukkan pada Gambar 4.26.
 
@@ -1095,30 +1099,36 @@ Kecocokan rule diperiksa menggunakan alat bawaan `wazuh-logtest` pada EC2 Wazuh.
 
 ![wazuh-logtest](gambar-bab4/wazuh-logtest-110100.png)
 
+(a) Rincian tiga tahap pengujian `wazuh-logtest` untuk rule 110100.
+
+![Rekap wazuh-logtest](gambar-bab4/wazuh-logtest-rekap.png)
+
+(b) Rekap pengujian seluruh kelompok rule log JSON (110100 serta 110300 sampai 111103) dengan `wazuh-logtest` pada sesi terpisah per kelompok.
+
 Gambar 4.29. Hasil pengujian rule dengan wazuh-logtest.
 
 Alat yang digunakan adalah `wazuh-logtest` versi 4.14.7, sama dengan versi manager. Keluarannya terdiri atas tiga tahap. Tahap pertama (*pre-decoding*) membaca baris log mentah apa adanya. Tahap kedua (*decoding*) menggunakan *decoder* bernama `json` untuk memecah baris menjadi kolom, misalnya `event_type: 'sql_injection_attempt'`, `ip_address`, dan `request_id`. Adapun tahap ketiga (*filtering*) menunjukkan rule yang terpicu, yaitu rule 110100 dengan level 12 dan deskripsi *SALADINSHOP: SQL injection attempt from 114.10.79.49 to /api/products?search=%27+OR+1%3D1+--*. Rule tersebut masuk ke dalam kelompok `saladinshop`, `web_security`, `sql_injection`, dan `attack`, lalu diakhiri dengan keterangan *Alert to be generated*. Artinya, baris log yang sama akan menghasilkan alert ketika dikirim oleh agent. Rule berbasis frekuensi, seperti 110301 dan 110501, diuji dengan menempelkan baris yang sama beberapa kali dalam satu sesi `wazuh-logtest` sampai ambang batasnya tercapai. Dengan cara ini, setiap rule dapat diperiksa ulang oleh pihak lain cukup dengan contoh baris log.
 
-Rule yang terpasang pada manager beserta hasil pemeriksaannya ditunjukkan pada Tabel 4.4, sedangkan isi lengkap berkas `saladinshop_rules.xml` dimuat pada Lampiran A. Sintaks rule diperiksa menggunakan `wazuh-analysisd -t`, kecocokannya diperiksa menggunakan `wazuh-logtest`, dan kolom *Terverifikasi* diisi *Ya* apabila rule menghasilkan alert saat pengujian skenario pada Subbab 4.6.
+Rule yang terpasang pada manager beserta hasil pemeriksaannya ditunjukkan pada Tabel 4.4, sedangkan isi lengkap berkas `saladinshop_rules.xml` dimuat pada Lampiran A. Sintaks rule diperiksa menggunakan `wazuh-analysisd -t`, kecocokan seluruh rule berbasis log JSON diperiksa menggunakan `wazuh-logtest` pada sesi terpisah per kelompok dengan IP dokumentasi `203.0.113.10` dan `203.0.113.20` (Gambar 4.29b), dan kolom *Terverifikasi* mencatat metode verifikasi setiap rule, baik melalui `wazuh-logtest` maupun saat pengujian skenario pada Subbab 4.6. Rule FIM untuk S02 (110200 sampai 110202) berasal dari modul *syscheck*, sehingga tidak diuji melalui `wazuh-logtest` melainkan dibuktikan pada Subbab 4.6.2.
 
 Tabel 4.4. Hasil pemasangan rule Wazuh.
 
 | Rule | Skenario | Active Response | Telegram | Terverifikasi |
 |---|---|---|---|---|
-| 110100 | S01 | Ya, 1800 detik | Ya | [isi] |
-| 110200, 110201, 110202 | S02 | Tidak | Ya | [isi] |
-| 110301, 110303 | Pendukung S03 (login browser, tidak diuji) | Tidak (login dikunci 15 menit oleh aplikasi) | Tidak (dicatat ke dasbor) | [isi] |
-| 110306, 110307 | S03 | Ya, 1800 detik | Ya | [isi] |
-| 110400, 110401 | Pendukung S04 (login browser, tidak diuji) | Tidak (login dikunci 15 menit oleh aplikasi) | Tidak (dicatat ke dasbor) | [isi] |
-| 110402 | S04 | Ya, 1800 detik | Ya | [isi] |
-| 110500, 110501 | S05 | Ya (110501) | Ya (110501) | [isi] |
-| 110600–110603 | S06 | Ya (110603), 1800 detik | 110603 | [isi] |
-| 110700, 110701, 110702 | S07 | Ya (110702), 1800 detik | 110702 | [isi] |
-| 110800 | S08 | Ya, 1800 detik | Ya | [isi] |
-| 110900 | S09 | Ya, 1800 detik | Ya | [isi] |
-| 110901 | Pendukung S09 (nominal, tidak diuji) | Ya, 1800 detik | Ya | [isi] |
-| 111000–111003 | S10 | Ya (111003), 1800 detik | 111003 | [isi] |
-| 111100–111103 | Lintas skenario | Ya (111102) | 111102 | [isi] |
+| 110100 | S01 | Ya, 1800 detik | Ya | Ya (`wazuh-logtest` dan S01) |
+| 110200, 110201, 110202 | S02 | Tidak | Ya | Ya (110200 pada S02; 110201 pada uji pendahuluan FIM; modul *syscheck*) |
+| 110301, 110303 | Pendukung S03 (login browser, tidak diuji) | Tidak (login dikunci 15 menit oleh aplikasi) | Tidak (dicatat ke dasbor) | Ya (`wazuh-logtest`, terpicu pada kejadian ke-5) |
+| 110306, 110307 | S03 | Ya, 1800 detik | Ya | Ya (110306: `wazuh-logtest` dan S03; 110307: `wazuh-logtest`, kejadian ke-3) |
+| 110400, 110401 | Pendukung S04 (login browser, tidak diuji) | Tidak (login dikunci 15 menit oleh aplikasi) | Tidak (dicatat ke dasbor) | Ya (`wazuh-logtest`) |
+| 110402 | S04 | Ya, 1800 detik | Ya | Ya (`wazuh-logtest` pada akun berbeda ke-3 dan S04) |
+| 110500, 110501 | S05 | Ya (110501) | Ya (110501) | Ya (`wazuh-logtest`, 110501 pada kejadian ke-3, dan S05) |
+| 110600–110603 | S06 | Ya (110603), 1800 detik | 110603 | Ya (110600–110603: `wazuh-logtest`; 110602–110603 juga pada S06) |
+| 110700, 110701, 110702 | S07 | Ya (110702), 1800 detik | 110702 | Ya (110700–110702: `wazuh-logtest`; 110702 juga pada S07) |
+| 110800 | S08 | Ya, 1800 detik | Ya | Ya (`wazuh-logtest` dan S08) |
+| 110900 | S09 | Ya, 1800 detik | Ya | Ya (`wazuh-logtest` dan S09) |
+| 110901 | Pendukung S09 (nominal, tidak diuji) | Ya, 1800 detik | Ya | Ya (`wazuh-logtest`) |
+| 111000–111003 | S10 | Ya (111003), 1800 detik | 111003 | Ya (111000–111003: `wazuh-logtest`; 111000, 111002, dan 111003 juga pada S10) |
+| 111100–111103 | Lintas skenario | Ya (111102) | 111102 | Ya (`wazuh-logtest` dan lintas skenario pada Subbab 4.6) |
 
 ### 4.2.5 Konfigurasi Active Response dan Integrasi n8n
 
@@ -1144,13 +1154,13 @@ Adapun susunan node pada workflow 1 ditunjukkan pada Gambar 4.31.
 
 Gambar 4.31. Susunan node workflow 1.
 
-Alert dari Wazuh masuk melalui node *Webhook*, dirapikan oleh node *Edit Fields*, lalu dipilah oleh node *Switch*. Node *Switch* ini memiliki tiga keluaran. Keluaran *Hasil Tindakan* menerima rule 120000 dan meneruskannya ke node *Sync IP Response to Dashboard*. Keluaran *Catat Saja* menerima alert dengan level di bawah 10, yaitu pembatasan login S03 dan S04, lalu meneruskannya ke node *Record Alert (tanpa Telegram)*. Adapun keluaran *Fallback* menerima alert lainnya dan meneruskannya ke node *Send a text message*, kemudian ke node *Record Alert to Dashboard*. Gambar 4.31 diambil dari eksekusi #484 pada 30 November 2026 pukul 21.10.09, yaitu satu alert SQL injection yang melewati jalur *Fallback* sampai node pencatat dengan seluruh node bertanda centang hijau. Adapun konfigurasi node *Switch* ditunjukkan pada Gambar 4.32.
+Alert dari Wazuh masuk melalui node *Webhook*, dirapikan oleh node *Edit Fields*, lalu dipilah oleh node *Switch*. Node *Switch* ini memiliki tiga keluaran. Keluaran *Hasil Tindakan* menerima rule 120000 dan meneruskannya ke node *Sync IP Response to Dashboard*. Keluaran *Catat Saja* menerima alert dengan level di bawah 10, yaitu pembatasan login S03 dan S04, lalu meneruskannya ke node *Record Alert (tanpa Telegram)*. Adapun keluaran *Fallback* menerima alert lainnya dan meneruskannya ke node *Send a text message*, kemudian ke node *Record Alert to Dashboard*. Gambar 4.31 diambil dari eksekusi #510 pada 5 Desember 2026, yaitu satu alert yang melewati jalur *Fallback* sampai node pencatat dengan seluruh node bertanda centang hijau. Adapun konfigurasi node *Switch* ditunjukkan pada Gambar 4.32.
 
 ![Switch](gambar-bab4/n8n-wf1-switch.png)
 
 Gambar 4.32. Konfigurasi node *Switch* pada workflow 1.
 
-Node *Switch* menggunakan dua aturan. Aturan pertama, yaitu `String($json.rule_id)` sama dengan `120000`, menuju keluaran *Hasil Tindakan*. Aturan kedua, yaitu `Number($json.rule_level)` lebih kecil dari `10`, menuju keluaran *Catat Saja*. Opsi *Fallback Output* bernilai *Extra Output*, sehingga setiap alert yang tidak cocok dengan kedua aturan tersebut diarahkan ke keluaran *Fallback*. [Ganti tangkapan layar Gambar 4.31 dan Gambar 4.32 setelah aturan kedua dan node *Record Alert (tanpa Telegram)* ditambahkan.] Daftar rule yang layak dikirim ke Telegram tidak perlu ditulis ulang di n8n, karena pemilihan tersebut sudah dilakukan oleh `<rule_id>` pada blok `<integration>` Wazuh (Tabel 3.19). Dengan cara ini, daftar rule cukup dirawat di satu tempat saja.
+Node *Switch* menggunakan dua aturan. Aturan pertama, yaitu `String($json.rule_id)` sama dengan `120000`, menuju keluaran *Hasil Tindakan*. Aturan kedua, yaitu `Number($json.rule_level)` lebih kecil dari `10`, menuju keluaran *Catat Saja*. Opsi *Fallback Output* bernilai *Extra Output*, sehingga setiap alert yang tidak cocok dengan kedua aturan tersebut diarahkan ke keluaran *Fallback*. Daftar rule yang layak dikirim ke Telegram tidak perlu ditulis ulang di n8n, karena pemilihan tersebut sudah dilakukan oleh `<rule_id>` pada blok `<integration>` Wazuh (Tabel 3.19). Dengan cara ini, daftar rule cukup dirawat di satu tempat saja.
 
 ![Webhook workflow 1](gambar-bab4/n8n-wf1-webhook.png)
 
@@ -1222,7 +1232,7 @@ Node *Edit Fields* menyiapkan empat parameter, yaitu `action` (block atau unbloc
 
 Gambar 4.42. Permintaan token pada node *HTTP Request*.
 
-Node *HTTP Request* mengirim POST ke `/security/user/authenticate` pada Wazuh API di alamat Tailscale 100.107.159.126 port 55000. Permintaan ini menggunakan *Basic Auth* dengan akun API Wazuh dan menghasilkan token sesi (JWT). Opsi *Ignore SSL Issues* diaktifkan karena Wazuh API menggunakan sertifikat yang ditandatangani sendiri. Lalu lintasnya tetap terenkripsi oleh terowongan Tailscale, tetapi identitas sertifikat server tidak diverifikasi, dan hal ini dicatat sebagai keterbatasan.
+Node *HTTP Request* mengirim POST ke `/security/user/authenticate` pada Wazuh API di alamat Tailscale EC2 Wazuh port 55000 (alamat IP disamarkan pada gambar). Permintaan ini menggunakan *Basic Auth* dengan akun API Wazuh dan menghasilkan token sesi (JWT). Opsi *Ignore SSL Issues* diaktifkan karena Wazuh API menggunakan sertifikat yang ditandatangani sendiri. Lalu lintasnya tetap terenkripsi oleh terowongan Tailscale, tetapi identitas sertifikat server tidak diverifikasi, dan hal ini dicatat sebagai keterbatasan.
 
 ![HTTP Request1 Active Response](gambar-bab4/n8n-wf2-http-ar.png)
 
@@ -1375,21 +1385,37 @@ Setiap skenario diuji dengan mengikuti prosedur pada Subbab 3.2.5. Hasil dari se
 
 Pada skenario yang dilakukan dari browser, perangkat penyerang dikenali melalui *cookie* `sv_did` (Subbab 3.2.3). *Cookie* ini diterbitkan oleh *middleware* pada respons pertama kepada setiap klien yang belum membawanya, lalu dikirim kembali oleh browser pada setiap permintaan berikutnya, sehingga perangkat tetap dikenali walaupun IP-nya berganti. Isi *cookie* berupa UUID acak beserta tanda tangan HMAC-SHA256, sedangkan log dan dasbor hanya menampilkan `device_ref`, yaitu 12 karakter pertama dari *hash* SHA-256, misalnya `ff5cebc7e630` untuk Firefox penguji. Karena *cookie* juga diterbitkan kepada klien yang tidak menyimpannya, seperti curl, pembatasan perangkat akibat serangan dari skrip tetap tercatat di dasbor tetapi tidak pernah berlaku, karena permintaan berikutnya datang tanpa *cookie* dan dianggap sebagai perangkat baru. Selain perangkat, akun pelanggan dikenali melalui *cookie* `customer_session_token` yang hanya ada setelah pelanggan login dan menjadi dasar pembatasan akun, sedangkan IP tidak dibawa oleh browser melainkan dibaca Nginx dari koneksi. Penjelasan ini berlaku untuk seluruh skenario sehingga tidak diulang pada setiap subbab.
 
-Identitas yang dibawa browser penguji ditunjukkan pada Gambar 4.51. Pada Firefox yang sedang login, tersimpan *cookie* `sv_did` dan `customer_session_token`, keduanya `HttpOnly` dan `Secure` dengan `SameSite=Lax` (Gambar 4.51a). Adapun *cookie* `g_state` berasal dari layanan masuk dengan Google dan tidak digunakan oleh sistem keamanan. Kedua *cookie* tersebut ikut terkirim pada header `Cookie` di setiap permintaan ke situs (Gambar 4.51b), sehingga server dapat mengenali perangkat dan akun yang sama walaupun IP berganti. Sebaliknya, Chromium pada komputer yang sama menyimpan `sv_did` dengan nilai yang berbeda (Gambar 4.51c), sehingga dianggap sebagai perangkat lain. Hal inilah yang menyebabkan browser lain melalui VPN dapat membuka situs pada skenario yang membatasi perangkat.
+Identitas yang dibawa browser penguji serta pencocokannya pada log server ditunjukkan pada Gambar 4.51. Agar keterkaitan nilai antarpanel tetap dapat diverifikasi tanpa membuka nilai utuhnya, separuh awal UUID `sv_did` dibiarkan terlihat sedangkan separuh akhir UUID dan seluruh tanda tangan HMAC disamarkan. Pada Firefox yang sedang login, tersimpan *cookie* `sv_did` berawalan `9c555ff2-2ad6-490e-...` dan `customer_session_token`, keduanya `HttpOnly` dan `Secure` dengan `SameSite=Lax` (Gambar 4.51a). Adapun *cookie* `g_state` berasal dari layanan masuk dengan Google dan tidak digunakan oleh sistem keamanan. Nilai `sv_did` berawalan `9c555ff2-2ad6-490e-...` tersebut cocok dengan catatan lokal dan ikut terkirim pada header `Cookie` di setiap permintaan Firefox ke situs (Gambar 4.51b). Sebaliknya, Chromium pada komputer yang sama menyimpan `sv_did` berawalan `f282a50b-02c5-47d8-...` (Gambar 4.51c) dan membawa *cookie* tersebut pada header `Cookie` permintaannya sendiri (Gambar 4.51d).
+
+Untuk membuktikan bahwa `device_ref` yang dicatat server benar-benar berasal dari *cookie* `sv_did` kedua browser tersebut, peneliti menghitung *hash* SHA-256 atas teks `ref:` yang diikuti bagian UUID sebelum tanda titik secara lokal di Kali Linux (Gambar 4.51e). Hasil perhitungan menunjukkan `device_ref` `c9f2f50d42de` untuk Firefox (`9c555ff2-2ad6-490e-...`) dan `34de59d41654` untuk Chromium (`f282a50b-02c5-47d8-...`). Selanjutnya, kedua browser melakukan satu kali percobaan masuk yang gagal (`user_login_failed`, kode HTTP 401, rule 110300 tanpa pemblokiran IP) pada 11 Desember 2026 pukul 14.45 WIB dari IP penguji 114.10.78.91. Keluaran `security_events.log` pada EC2 App (Gambar 4.51f) memperlihatkan kedua kejadian tercatat dari IP yang sama, yaitu 114.10.78.91, tetapi membawa `device_ref` yang cocok dengan perhitungan lokal masing-masing, yaitu `34de59d41654` untuk Chromium (`req-mxioli9f-c85hp`) dan `c9f2f50d42de` untuk Firefox (`req-mxiom097-brkgo`). Perbedaan `device_ref` Firefox pada pembuktian ini (`c9f2f50d42de`) dibandingkan pengujian S01 (`ff5cebc7e630`) terjadi karena *cookie* `sv_did` pada Firefox sempat dihapus saat verifikasi perbaikan atribut `Secure` (temuan nomor 20 pada Tabel 4.5).
+
+Mekanisme ini menjelaskan perilaku pembatasan akses setelah serangan terjadi. Apabila suatu skenario memicu pemblokiran IP dan pembatasan perangkat sekaligus, browser yang sama tetap ditolak dengan kode 403 oleh *middleware* (rule 111102) meskipun penyerang mengaktifkan VPN atau berganti jaringan Wi-Fi, karena pergantian jaringan hanya mengubah IP sementara browser tersebut tetap mengirim *cookie* `sv_did` yang sama. Dengan demikian, sebelum masa pembatasan 30 menit berakhir, situs hanya dapat diakses kembali apabila penguji mengganti jaringan sekaligus menggunakan browser lain yang memiliki penyimpanan *cookie* berbeda.
 
 ![Cookie Firefox](gambar-bab4/identitas-firefox-cookie.png)
 
-(a) Firefox (Developer Tools → Storage → Cookies): *cookie* `sv_did` dan `customer_session_token` beserta atributnya, keduanya `HttpOnly` dan `Secure`; nilai *cookie* disamarkan.
+(a) Firefox (Developer Tools → Storage → Cookies): *cookie* `sv_did` berawalan `9c555ff2-2ad6-490e-...` dan `customer_session_token` beserta atributnya, keduanya `HttpOnly` dan `Secure`; separuh akhir `sv_did`, tanda tangan HMAC, *cookie* lain, dan IP Tailscale disamarkan.
 
 ![Header Cookie Firefox](gambar-bab4/identitas-firefox-header.png)
 
-(b) Header `Cookie` pada permintaan halaman utama membawa `sv_did` dan `customer_session_token`; nilai disamarkan.
+(b) Header `Cookie` pada permintaan halaman utama di Firefox (2.28 waktu Kali, setara 14.28 WIB) membawa `sv_did` berawalan `9c555ff2-2ad6-490e-...` yang cocok dengan catatan *notepad* di sebelah kiri; bagian sensitif selebihnya disamarkan.
 
 ![Cookie Chromium](gambar-bab4/identitas-chromium-cookie.png)
 
-(c) Chromium (Developer Tools → Application → Cookies) menyimpan `sv_did` dengan nilai berbeda dari Firefox, dengan atribut `HttpOnly` dan `Secure` yang sama; nilai disamarkan.
+(c) Chromium (Developer Tools → Application → Cookies) menyimpan `sv_did` berawalan `f282a50b-02c5-47d8-...` yang berbeda dari Firefox, dengan atribut `HttpOnly` dan `Secure` yang sama; bagian sensitif selebihnya disamarkan.
 
-Gambar 4.51. Identitas yang dibawa browser penguji.
+![Header Cookie Chromium](gambar-bab4/identitas-chromium-header.png)
+
+(d) Header `Cookie` pada permintaan `/account` di Chromium (2.27 waktu Kali, setara 14.27 WIB) membawa `sv_did` berawalan `f282a50b-02c5-47d8-...` yang cocok dengan catatan *notepad* di sebelah kiri; email pribadi, *cookie* lain, dan IP Tailscale disamarkan.
+
+![Perhitungan device_ref di Kali Linux](gambar-bab4/identitas-hash-kali.png)
+
+(e) Perhitungan *hash* SHA-256 lokal atas `ref:<UUID>` di Kali Linux menghasilkan `device_ref` `c9f2f50d42de` untuk Firefox (`9c555ff2-2ad6-490e-...`) dan `34de59d41654` untuk Chromium (`f282a50b-02c5-47d8-...`); separuh akhir UUID disamarkan.
+
+![Pencocokan device_ref di log server](gambar-bab4/identitas-log-server.png)
+
+(f) Keluaran `security_events.log` di EC2 App pada 11 Desember 2026 pukul 07.45 UTC (14.45 WIB) mencatat IP penguji 114.10.78.91 dengan `device_ref` `34de59d41654` untuk Chromium dan `c9f2f50d42de` untuk Firefox.
+
+Gambar 4.51. Identitas yang dibawa browser penguji dan pencocokannya dengan log server.
 
 ### 4.6.1 S01 SQL Injection
 
@@ -1483,11 +1509,11 @@ Akar masalah dari SQL injection adalah tercampurnya data dengan perintah SQL. Pa
 
 #### a. Tujuan dan kondisi awal
 
-Pengujian ini bertujuan untuk memeriksa apakah perubahan file penting oleh penyerang yang telah memperoleh akses ke server dapat terdeteksi, apakah akun yang digunakan dapat dikenali, dan apakah administrator menerima notifikasi. Sebelum pengujian, dibuat akun uji pengelola2 dengan kunci SSH sendiri dan hak `sudo` pada EC2 aplikasi untuk mensimulasikan akses penyerang, sehingga perubahan yang dilakukannya dapat dibedakan dari perubahan oleh administrator yang menggunakan akun ubuntu. Keberadaan akun tersebut ditunjukkan pada Gambar 4.52a. FIM berjalan dalam mode *whodata* dengan cakupan sesuai Tabel 3.17, dan salinan cadangan dari file yang akan diubah disimpan di luar folder yang dipantau.
+Pengujian ini bertujuan untuk memeriksa apakah perubahan file penting oleh penyerang yang telah memperoleh akses ke server dapat terdeteksi, apakah akun yang digunakan dapat dikenali, dan apakah administrator menerima notifikasi. Sebelum pengujian, dibuat akun uji pengelola2 dengan kunci SSH sendiri dan hak `sudo` pada EC2 aplikasi untuk mensimulasikan akses penyerang, sehingga perubahan yang dilakukannya dapat dibedakan dari perubahan oleh administrator yang menggunakan akun ubuntu. Keberadaan akun tersebut ditunjukkan pada Gambar 4.53a. FIM berjalan dalam mode *whodata* dengan cakupan sesuai Tabel 3.17, dan salinan cadangan dari file yang akan diubah disimpan di luar folder yang dipantau.
 
 #### b. Pelaksanaan
 
-Penguji berperan sebagai penyerang dan masuk ke EC2 aplikasi melalui SSH sebagai pengelola2. Pada varian pertama (V1), penguji membuat halaman tiruan promosi judi online berupa file `index.html` di laptopnya (Gambar 4.52b), lalu pengelola2 mengunggahnya ke EC2 aplikasi melalui SSH dengan `scp` (Gambar 4.52c), kemudian menambahkan blok `location = /` pada file konfigurasi Nginx `/etc/nginx/sites-available/ecommerce-skripsi` sehingga halaman utama menampilkan halaman tersebut, lalu memuat ulang Nginx. Adapun pada varian kedua (V2), pengelola2 mengganti nilai kunci Midtrans pada `.env` dengan kunci uji milik pelaku. Setelah setiap varian dijalankan, administrator memulihkan file dari cadangan. Pencabutan akses diperagakan satu kali dengan mengunci akun pengelola2, sedangkan pada ulangan lain akun tersebut tetap aktif agar dapat dipakai kembali. Selain itu, administrator menjalankan *deploy* sah dengan `git pull` yang hanya mengubah folder kode sumber untuk memastikan cakupan FIM tidak menimbulkan alert palsu.
+Penguji berperan sebagai penyerang dan masuk ke EC2 aplikasi melalui SSH sebagai pengelola2. Pada varian pertama (V1), penguji membuat halaman tiruan promosi judi online berupa file `index.html` di laptopnya (Gambar 4.53b), lalu pengelola2 mengunggahnya ke EC2 aplikasi melalui SSH dengan `scp` (Gambar 4.53c), kemudian menambahkan blok `location = /` pada file konfigurasi Nginx `/etc/nginx/sites-available/ecommerce-skripsi` sehingga halaman utama menampilkan halaman tersebut, lalu memuat ulang Nginx. Adapun pada varian kedua (V2), pengelola2 mengganti nilai kunci Midtrans pada `.env` dengan kunci uji milik pelaku. Setelah setiap varian dijalankan, administrator memulihkan file dari cadangan. Pencabutan akses diperagakan satu kali dengan mengunci akun pengelola2, sedangkan pada ulangan lain akun tersebut tetap aktif agar dapat dipakai kembali. Selain itu, administrator menjalankan *deploy* sah dengan `git pull` yang hanya mengubah folder kode sumber untuk memastikan cakupan FIM tidak menimbulkan alert palsu.
 
 #### c. Hasil
 
@@ -1566,7 +1592,7 @@ Pengujian ini bertujuan untuk memeriksa apakah percobaan kata sandi dengan skrip
 
 #### b. Pelaksanaan
 
-Penguji menyiapkan file kamus kata sandi `kamus.txt` yang berisi lima tebakan (Gambar 4.53a), lalu mencobakan setiap baris pada satu email akun uji dari terminal Kali Linux menggunakan perulangan `curl` tanpa token Turnstile (Gambar 4.53b). Sebelum setiap percobaan, penguji memastikan IP publiknya serta memastikan bahwa halaman toko masih dapat dibuka. Setelah IP diblokir, penguji membuka halaman toko dari browser yang sama dan dari VPN dengan IP lain. Di antara percobaan, blokir dibiarkan berakhir dengan sendirinya atau penguji menggunakan IP lain, karena buka blokir manual ketika *timer* blokir masih berjalan membuat blokir berikutnya diabaikan (Tabel 4.5 nomor 6).
+Penguji menyiapkan file kamus kata sandi `kamus.txt` yang berisi lima tebakan (Gambar 4.54a), lalu mencobakan setiap baris pada satu email akun uji dari terminal Kali Linux menggunakan perulangan `curl` tanpa token Turnstile (Gambar 4.54b). Sebelum setiap percobaan, penguji memastikan IP publiknya serta memastikan bahwa halaman toko masih dapat dibuka. Setelah IP diblokir, penguji membuka halaman toko dari browser yang sama dan dari VPN dengan IP lain. Di antara percobaan, blokir dibiarkan berakhir dengan sendirinya atau penguji menggunakan IP lain, karena buka blokir manual ketika *timer* blokir masih berjalan membuat blokir berikutnya diabaikan (Tabel 4.5 nomor 6).
 
 #### c. Hasil
 
@@ -1639,7 +1665,7 @@ Pengujian ini bertujuan untuk memeriksa apakah percobaan daftar kredensial denga
 
 #### b. Pelaksanaan
 
-Penguji menyiapkan daftar kredensial `kamus2.txt` yang berisi empat pasangan email dan kata sandi dengan email yang berbeda-beda (Gambar 4.54a). Setiap baris kemudian dicobakan dari terminal Kali Linux menggunakan perulangan `curl` tanpa token Turnstile, sehingga setiap permintaan menyasar akun yang berbeda (Gambar 4.54b). Sebelum serangan, penguji memastikan IP publiknya serta memastikan bahwa halaman toko masih dapat dibuka. Setelah IP diblokir, penguji membuka kembali halaman toko dari IP yang sama, lalu dari browser melalui VPN dengan IP lain. Seperti pada S03, blokir dibiarkan berakhir dengan sendirinya di antara percobaan.
+Penguji menyiapkan daftar kredensial `kamus2.txt` yang berisi empat pasangan email dan kata sandi dengan email yang berbeda-beda (Gambar 4.55a). Setiap baris kemudian dicobakan dari terminal Kali Linux menggunakan perulangan `curl` tanpa token Turnstile, sehingga setiap permintaan menyasar akun yang berbeda (Gambar 4.55b). Sebelum serangan, penguji memastikan IP publiknya serta memastikan bahwa halaman toko masih dapat dibuka. Setelah IP diblokir, penguji membuka kembali halaman toko dari IP yang sama, lalu dari browser melalui VPN dengan IP lain. Seperti pada S03, blokir dibiarkan berakhir dengan sendirinya di antara percobaan.
 
 #### c. Hasil
 
@@ -1713,7 +1739,7 @@ Pengujian ini bertujuan untuk memeriksa apakah akun B dapat melihat detail pesan
 
 #### b. Pelaksanaan
 
-Akun A (ADITYA) login di browser Chromium dan membuka riwayat pesanannya untuk memperoleh kode pesanan `ORD-D35GNH9M` (Gambar 4.55a). Akun B kemudian login di browser Firefox, lalu menjalankan skrip pada *console* browser yang meminta detail pesanan tersebut melalui `/api/user/orders/<kode>` paling banyak lima kali dengan jeda 1,5 detik. Skrip berhenti ketika jawaban bukan lagi 404 (Gambar 4.55b). Setelah respons otomatis terjadi, penguji mencoba membuka toko dari IP yang sama menggunakan Firefox, lalu dari browser yang sama melalui VPN, dan dari browser lain (Chromium) melalui VPN lokasi berbeda. Terakhir, penguji mencoba login ke akun B dari komputer lain pada jaringan yang berbeda.
+Akun A (ADITYA) login di browser Chromium dan membuka riwayat pesanannya untuk memperoleh kode pesanan `ORD-D35GNH9M` (Gambar 4.56a). Akun B kemudian login di browser Firefox, lalu menjalankan skrip pada *console* browser yang meminta detail pesanan tersebut melalui `/api/user/orders/<kode>` paling banyak lima kali dengan jeda 1,5 detik. Skrip berhenti ketika jawaban bukan lagi 404 (Gambar 4.56b). Setelah respons otomatis terjadi, penguji mencoba membuka toko dari IP yang sama menggunakan Firefox, lalu dari browser yang sama melalui VPN, dan dari browser lain (Chromium) melalui VPN lokasi berbeda. Terakhir, penguji mencoba login ke akun B dari komputer lain pada jaringan yang berbeda.
 
 #### c. Hasil
 
@@ -2328,70 +2354,160 @@ Setelah kedua layanan Wazuh dihentikan, penguji menjalankan S01 sampai S10 masin
 
 #### c. Hasil
 
-Perbandingan apa yang dialami penyerang dan apa yang tampak pada web di kedua kondisi ditunjukkan pada Tabel 4.19 dan Gambar 4.64. Kolom Wazuh aktif diambil dari hasil Subbab 4.6.1 sampai Subbab 4.6.10.
+Perbandingan apa yang dialami penyerang dan apa yang tampak pada web di kedua kondisi ditunjukkan pada Tabel 4.19 dan Gambar 4.64, sedangkan bukti ketiadaan alert, notifikasi Telegram, dan blokir IP pada kedua sesi pengujian ditunjukkan pada Gambar 4.65. Kolom Wazuh aktif diambil dari hasil Subbab 4.6.1 sampai Subbab 4.6.10.
 
 Tabel 4.19. Dampak serangan saat Wazuh aktif dan nonaktif.
 
 | Skenario | Wazuh aktif | Wazuh nonaktif (diharapkan) | Hasil teramati saat nonaktif |
 |---|---|---|---|
-| S01 SQL injection | Permintaan pertama ditolak 400, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Setiap permintaan ditolak 400 tanpa kebocoran data. Pembatasan perangkat oleh aplikasi tetap berlaku, tetapi IP tidak diblokir sehingga situs tetap terbuka dari browser lain pada IP yang sama dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | [isi] |
-| S02 *Web defacement* | Halaman toko berubah, tetapi perubahan terdeteksi beserta akun pelakunya dan Telegram terkirim, sehingga halaman segera dipulihkan | Halaman toko berubah dan terus tampil kepada pengunjung tanpa diketahui administrator | [isi] |
-| S03 *Brute force* | Login ditolak aplikasi, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Login tetap ditolak aplikasi, tetapi situs tetap terbuka bagi penyerang dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | Kelima login skrip dijawab 403 oleh aplikasi karena tidak membawa token Turnstile, tetapi IP penguji tidak diblokir sehingga halaman toko tetap terbuka pada pukul 00.50 WIB dan skrip dapat diulang terus; alert dan Telegram: [isi] |
-| S04 *Credential stuffing* | Login ditolak aplikasi, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Login tetap ditolak aplikasi, tetapi situs tetap terbuka bagi penyerang dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | [isi] |
-| S05 BOLA | Pesanan milik orang lain ditolak 404, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Tetap ditolak 404. Pembatasan perangkat dan akun oleh aplikasi tetap berlaku, tetapi IP tidak diblokir sehingga situs tetap terbuka dari browser lain pada IP yang sama dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | [isi] |
-| S06 *Checkout abuse* | Pesanan tanpa token Turnstile ditolak, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Pesanan tanpa token Turnstile tetap ditolak, tetapi situs tetap terbuka bagi penyerang dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | [isi] |
-| S07 *Voucher abuse* | Diskon palsu ditolak dan harga dihitung server, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Diskon palsu tetap ditolak. Pembatasan perangkat dan akun oleh aplikasi tetap berlaku, tetapi IP tidak diblokir sehingga situs tetap terbuka dari browser lain pada IP yang sama dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | [isi] |
-| S08 XSS | Permintaan ditolak 400, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Setiap permintaan ditolak 400. Pembatasan perangkat oleh aplikasi tetap berlaku, tetapi IP tidak diblokir sehingga situs tetap terbuka dari browser lain pada IP yang sama dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | [isi] |
-| S09 Manipulasi *webhook* | Ditolak 403 dan status pesanan tidak berubah, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Tetap ditolak 403 dan status pesanan tidak berubah, tetapi situs tetap terbuka bagi penyerang dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | [isi] |
-| S10 *Reset password abuse* | Token palsu ditolak, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Token palsu tetap ditolak. Pembatasan perangkat oleh aplikasi tetap berlaku, tetapi IP tidak diblokir sehingga situs tetap terbuka dari browser lain pada IP yang sama dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | Ketiga token tebakan (pukul 00.55, 00.56, dan 00.57 WIB) ditolak dengan pesan tautan tidak valid. Setelah token ketiga, perangkat penguji tetap dibatasi aplikasi pukul 00.57 sampai 01.27 WIB walaupun Wazuh nonaktif, tetapi IP penguji tidak diblokir; alert dan Telegram: [isi] |
+| S01 SQL injection | Permintaan pertama ditolak 400, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Setiap permintaan ditolak 400 tanpa kebocoran data. Pembatasan perangkat oleh aplikasi tetap berlaku, tetapi IP tidak diblokir sehingga situs tetap terbuka dari browser lain pada IP yang sama dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | Pada 14 Desember 2026 pukul 14.39–14.41 WIB dari IP 103.213.128.8, permintaan di Firefox dijawab 400 (`req-mxmyp9ro-ne33z`) dan perangkat `c9f2f50d42de` tetap dibatasi aplikasi pukul 14.39 sampai 15.09 WIB, tetapi IP tidak diblokir sehingga Chromium pada IP yang sama tetap membuka halaman toko (200); tidak ada alert pada Wazuh Dashboard (kosong pukul 14.32–15.53 WIB), tidak ada pesan Telegram, dan tidak ada blokir pada IP Response |
+| S02 *Web defacement* | Halaman toko berubah, tetapi perubahan terdeteksi beserta akun pelakunya dan Telegram terkirim, sehingga halaman segera dipulihkan | Halaman toko berubah dan terus tampil kepada pengunjung tanpa diketahui administrator | Pada 14 Desember 2026 pukul 14.55 WIB (`07:55:20 UTC`), perubahan konfigurasi Nginx oleh `pengelola2` membuat halaman utama menampilkan halaman tiruan SLOTGACOR777 (pukul 14.56 WIB) tanpa notifikasi Telegram (pesan terakhir tetap pukul 01.06 WIB); konfigurasi segera dipulihkan kembali sebelum Wazuh diaktifkan |
+| S03 *Brute force* | Login ditolak aplikasi, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Login tetap ditolak aplikasi, tetapi situs tetap terbuka bagi penyerang dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | Kelima login skrip dijawab 403 oleh aplikasi karena tidak membawa token Turnstile, tetapi IP penguji tidak diblokir sehingga halaman toko tetap terbuka pada pukul 00.50 WIB dan skrip dapat diulang terus; tidak ada alert pada Wazuh Dashboard (kosong pukul 00.46–01.06 WIB), tidak ada pesan Telegram, dan tidak ada blokir pada IP Response |
+| S04 *Credential stuffing* | Login ditolak aplikasi, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Login tetap ditolak aplikasi, tetapi situs tetap terbuka bagi penyerang dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | Pada 14 Desember 2026 pukul 15.05 WIB dari IP 103.213.128.8, keempat baris `kamus2.txt` dijawab 403 oleh aplikasi karena tidak membawa token Turnstile, tetapi IP tidak diblokir sehingga `curl -sI` langsung dijawab 200 OK dan halaman toko tetap terbuka di browser pukul 15.07 WIB; tidak ada alert pada Wazuh Dashboard (kosong pukul 14.32–15.53 WIB), tidak ada pesan Telegram, dan tidak ada blokir pada IP Response |
+| S05 BOLA | Pesanan milik orang lain ditolak 404, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Tetap ditolak 404. Pembatasan perangkat dan akun oleh aplikasi tetap berlaku, tetapi IP tidak diblokir sehingga situs tetap terbuka dari browser lain pada IP yang sama dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | Pada 14 Desember 2026 pukul 15.09 WIB dari IP 103.213.128.8, tiga permintaan pertama ke pesanan `ORD-T4GUB4GV` milik akun lain dijawab 404, percobaan ke-4 dijawab 401 (sesi dicabut), lalu perangkat `c9f2f50d42de` dan akun `c9841dc5` tetap dibatasi aplikasi pukul 15.09 sampai 15.39 WIB (login dari browser lain pukul 15.11 WIB juga ditolak). Namun IP tidak diblokir sehingga Chromium pada IP sama tetap membuka toko (200); tidak ada alert pada Wazuh Dashboard (kosong pukul 14.32–15.53 WIB), tidak ada pesan Telegram, dan tidak ada blokir pada IP Response |
+| S06 *Checkout abuse* | Pesanan tanpa token Turnstile ditolak, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Pesanan tanpa token Turnstile tetap ditolak, tetapi situs tetap terbuka bagi penyerang dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | Pada 14 Desember 2026 pukul 15.18 WIB dari IP 103.213.128.8, ketiga permintaan `POST /api/orders` tanpa token Turnstile dijawab 400 oleh aplikasi tanpa membentuk pesanan, tetapi IP tidak diblokir sehingga `curl -sI` langsung dijawab 200 OK dan halaman toko tetap terbuka di browser pukul 15.19 WIB; tidak ada alert pada Wazuh Dashboard (kosong pukul 14.32–15.53 WIB), tidak ada pesan Telegram, dan tidak ada blokir pada IP Response |
+| S07 *Voucher abuse* | Diskon palsu ditolak dan harga dihitung server, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Diskon palsu tetap ditolak. Pembatasan perangkat dan akun oleh aplikasi tetap berlaku, tetapi IP tidak diblokir sehingga situs tetap terbuka dari browser lain pada IP yang sama dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | Pada 14 Desember 2026 pukul 15.26 WIB dari IP 103.213.128.8, permintaan dengan `discount_amount: 199000` dijawab 400 (*Data pesanan tidak valid.*), dan aplikasi tetap membatasi akun `c9841dc5` serta perangkat `c9f2f50d42de` pukul 15.26 sampai 15.56 WIB. Namun IP tidak diblokir sehingga Chromium pada IP yang sama tetap membuka halaman toko (200) pukul 15.27 WIB; tidak ada alert pada Wazuh Dashboard (kosong pukul 14.32–15.53 WIB), tidak ada pesan Telegram, dan tidak ada blokir pada IP Response |
+| S08 XSS | Permintaan ditolak 400, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Setiap permintaan ditolak 400. Pembatasan perangkat oleh aplikasi tetap berlaku, tetapi IP tidak diblokir sehingga situs tetap terbuka dari browser lain pada IP yang sama dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | Pada 14 Desember 2026 pukul 15.28 WIB dari IP 103.213.128.8, payload `<script>alert('XSS-UJI')</script>` pada Firefox dijawab 400 (`req-mxn0gcjp-jcba3`) tanpa pop-up dan perangkat `c9f2f50d42de` tetap dibatasi aplikasi pukul 15.28 sampai 15.58 WIB, tetapi IP tidak diblokir sehingga Chromium pada IP yang sama tetap membuka toko (200) pukul 15.29 WIB; tidak ada alert pada Wazuh Dashboard (kosong pukul 14.32–15.53 WIB), tidak ada pesan Telegram, dan tidak ada blokir pada IP Response |
+| S09 Manipulasi *webhook* | Ditolak 403 dan status pesanan tidak berubah, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Tetap ditolak 403 dan status pesanan tidak berubah, tetapi situs tetap terbuka bagi penyerang dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | Pada 14 Desember 2026 pukul 14.36 WIB dari IP 103.213.128.8, *webhook* bertanda tangan palsu untuk `ORD-D35GNH9M` ditolak 403 (*Invalid signature key*, `req-mxmylyzk-h1xhx`) dan status pesanan pada basis data tidak berubah, tetapi IP tidak diblokir sehingga pemeriksaan `curl -sI` langsung dijawab 200 OK; tidak ada alert pada Wazuh Dashboard (kosong pukul 14.32–15.53 WIB), tidak ada pesan Telegram, dan tidak ada blokir pada IP Response |
+| S10 *Reset password abuse* | Token palsu ditolak, lalu IP penyerang diblokir sehingga seluruh situs menjawab 403 selama 30 menit; Telegram terkirim | Token palsu tetap ditolak. Pembatasan perangkat oleh aplikasi tetap berlaku, tetapi IP tidak diblokir sehingga situs tetap terbuka dari browser lain pada IP yang sama dan percobaan dapat diulang terus; tidak ada alert maupun Telegram | Ketiga token tebakan (pukul 00.55, 00.56, dan 00.57 WIB) ditolak dengan pesan tautan tidak valid. Setelah token ketiga, perangkat penguji tetap dibatasi aplikasi pukul 00.57 sampai 01.27 WIB walaupun Wazuh nonaktif, tetapi IP penguji tidak diblokir; tidak ada alert pada Wazuh Dashboard (kosong pukul 00.46–01.06 WIB), tidak ada pesan Telegram, dan tidak ada blokir pada IP Response |
 
 ![wazuhoff-stop-manager](gambar-bab4/wazuhoff-stop-manager.png)
 
-(a) Layanan `wazuh-manager` dihentikan pada EC2 Wazuh.
+(a) Layanan `wazuh-manager` dihentikan pada EC2 Wazuh (sesi 11 Desember 2026).
 
 ![wazuhoff-stop-agent](gambar-bab4/wazuhoff-stop-agent.png)
 
-(b) Layanan `wazuh-agent` dihentikan pada EC2 aplikasi.
+(b) Layanan `wazuh-agent` dihentikan pada EC2 aplikasi (sesi 11 Desember 2026).
 
-[Sisipkan tangkapan layar: (c) layar penyerang S01 saat Wazuh nonaktif, yaitu permintaan ditolak 400 tetapi halaman toko tetap terbuka, dibandingkan dengan halaman 403 saat Wazuh aktif; (d) halaman toko yang berubah pada S02 dan tetap tampil tanpa notifikasi.]
+![wazuhoff-stop-sesi2](gambar-bab4/wazuhoff-stop-sesi2.png)
+
+(c) Layanan `wazuh-agent` dan `wazuh-manager` dihentikan pada sesi lanjutan 14 Desember 2026 pukul 07.32 UTC (14.32 WIB); IP Tailscale pada baris *Last login* disamarkan.
+
+![wazuhoff-s01-400](gambar-bab4/wazuhoff-s01-400.png)
+
+(d) S01: permintaan payload SQL pada Firefox pukul 2.41 waktu Kali (14.41 WIB) tetap ditolak 400 oleh aplikasi (`req-mxmyp9ro-ne33z`); IP Tailscale pada bilah atas disamarkan.
+
+![wazuhoff-s01-device-ban](gambar-bab4/wazuhoff-s01-device-ban.png)
+
+(e) S01: perangkat `c9f2f50d42de` tetap dibatasi aplikasi pukul 14.39 sampai 15.09 WIB walaupun Wazuh nonaktif.
+
+![wazuhoff-s01-toko-terbuka](gambar-bab4/wazuhoff-s01-toko-terbuka.png)
+
+(f) S01: halaman utama toko tetap terbuka (200) pada Chromium di IP yang sama pukul 2.41 waktu Kali (14.41 WIB) karena IP tidak diblokir Nginx; IP Tailscale disamarkan.
+
+![wazuhoff-s02-defaced](gambar-bab4/wazuhoff-s02-defaced.png)
+
+(g) S02: halaman utama toko berubah menjadi halaman tiruan SLOTGACOR777 pukul 2.56 waktu Kali (14.56 WIB) tanpa ada pesan Telegram yang masuk; IP Tailscale disamarkan.
 
 ![wazuhoff-s03-curl](gambar-bab4/wazuhoff-s03-curl.png)
 
-(e) S03: kelima login skrip dijawab 403 oleh aplikasi karena tidak membawa token Turnstile.
+(h) S03: kelima login skrip dijawab 403 oleh aplikasi karena tidak membawa token Turnstile.
 
 ![wazuhoff-s03-toko-terbuka](gambar-bab4/wazuhoff-s03-toko-terbuka.png)
 
-(f) S03: halaman toko tetap terbuka bagi penyerang pada pukul 00.50 WIB karena IP tidak diblokir.
+(i) S03: halaman toko tetap terbuka bagi penyerang pada pukul 00.50 WIB karena IP tidak diblokir.
+
+![wazuhoff-s04-curl](gambar-bab4/wazuhoff-s04-curl.png)
+
+(j) S04: keempat permintaan skrip dari `kamus2.txt` pukul 3.05 waktu Kali (15.05 WIB) dijawab 403 oleh aplikasi, tetapi `curl -sI` langsung dijawab 200 OK karena IP tidak diblokir; IP Tailscale disamarkan.
+
+![wazuhoff-s05-console](gambar-bab4/wazuhoff-s05-console.png)
+
+(k) S05: tiga permintaan ke pesanan `ORD-T4GUB4GV` milik akun lain dijawab 404 dan percobaan ke-4 dijawab 401 pada pukul 15.09 WIB; alamat email pribadi dan IP Tailscale disamarkan.
+
+![wazuhoff-s05-ban](gambar-bab4/wazuhoff-s05-ban.png)
+
+(l) S05: aplikasi tetap membatasi akun `c9841dc5` dan perangkat `c9f2f50d42de` pukul 15.09 sampai 15.39 WIB walaupun Wazuh nonaktif; alamat email pribadi disamarkan.
+
+![wazuhoff-s05-login-ditolak](gambar-bab4/wazuhoff-s05-login-ditolak.png)
+
+(m) S05: percobaan login ke akun yang dibatasi dari browser lain pada pukul 15.11 WIB tetap ditolak oleh aplikasi; alamat email pribadi disamarkan.
+
+![wazuhoff-s05-toko-terbuka](gambar-bab4/wazuhoff-s05-toko-terbuka.png)
+
+(n) S05: halaman utama toko tetap terbuka (200) pada Chromium di IP yang sama pukul 3.10 waktu Kali (15.10 WIB) karena IP tidak diblokir Nginx; IP Tailscale disamarkan.
+
+![wazuhoff-s06-curl](gambar-bab4/wazuhoff-s06-curl.png)
+
+(o) S06: ketiga permintaan `POST /api/orders` tanpa token Turnstile pukul 3.18 waktu Kali (15.18 WIB) dijawab 400 oleh aplikasi, tetapi `curl -sI` langsung dijawab 200 OK; IP Tailscale disamarkan.
+
+![wazuhoff-s07-console](gambar-bab4/wazuhoff-s07-console.png)
+
+(p) S07: permintaan dengan `discount_amount: 199000` pukul 3.26 waktu Kali (15.26 WIB) dijawab 400 (*Data pesanan tidak valid.*) oleh aplikasi; IP Tailscale disamarkan.
+
+![wazuhoff-s07-ban](gambar-bab4/wazuhoff-s07-ban.png)
+
+(q) S07: aplikasi tetap membatasi akun `c9841dc5` dan perangkat `c9f2f50d42de` pukul 15.26 sampai 15.56 WIB; alamat email pribadi disamarkan.
+
+![wazuhoff-s07-toko-terbuka](gambar-bab4/wazuhoff-s07-toko-terbuka.png)
+
+(r) S07: halaman utama toko tetap terbuka (200) pada Chromium di IP yang sama pukul 3.27 waktu Kali (15.27 WIB) karena IP tidak diblokir Nginx; IP Tailscale disamarkan.
+
+![wazuhoff-s08-400](gambar-bab4/wazuhoff-s08-400.png)
+
+(s) S08: payload `<script>alert('XSS-UJI')</script>` pada Firefox pukul 3.28 waktu Kali (15.28 WIB) dijawab 400 (`req-mxn0gcjp-jcba3`) tanpa pop-up; IP Tailscale disamarkan.
+
+![wazuhoff-s08-toko-terbuka](gambar-bab4/wazuhoff-s08-toko-terbuka.png)
+
+(t) S08: halaman utama toko tetap terbuka (200) pada Chromium di IP yang sama pukul 3.29 waktu Kali (15.29 WIB) karena IP tidak diblokir Nginx; IP Tailscale disamarkan.
+
+![wazuhoff-s09-curl](gambar-bab4/wazuhoff-s09-curl.png)
+
+(u) S09: *webhook* bertanda tangan palsu dari IP 103.213.128.8 pukul 14.36 WIB dijawab 403 (*Invalid signature key*), tetapi permintaan berikutnya ke halaman utama langsung dijawab 200 OK; IP Tailscale dan nilai *cookie* `sv_did` disamarkan.
 
 ![wazuhoff-s10-token-1](gambar-bab4/wazuhoff-s10-token-1.png)
 
-(g) S10: token tebakan pertama ditolak pada pukul 00.55 WIB.
+(v) S10: token tebakan pertama ditolak pada pukul 00.55 WIB.
 
 ![wazuhoff-s10-token-2](gambar-bab4/wazuhoff-s10-token-2.png)
 
-(h) S10: token tebakan kedua ditolak pada pukul 00.56 WIB.
+(w) S10: token tebakan kedua ditolak pada pukul 00.56 WIB.
 
 ![wazuhoff-s10-token-3](gambar-bab4/wazuhoff-s10-token-3.png)
 
-(i) S10: token tebakan ketiga ditolak pada pukul 00.57 WIB.
+(x) S10: token tebakan ketiga ditolak pada pukul 00.57 WIB.
 
 ![wazuhoff-s10-device-ban](gambar-bab4/wazuhoff-s10-device-ban.png)
 
-(j) S10: perangkat penguji tetap dibatasi aplikasi pada pukul 00.57 WIB walaupun Wazuh nonaktif.
-
-[Sisipkan tangkapan layar: (k) skenario S04 sampai S09 saat Wazuh nonaktif; (l) Wazuh Dashboard, IP Response, dan Telegram yang kosong pada rentang waktu pengujian.]
+(y) S10: perangkat penguji tetap dibatasi aplikasi pada pukul 00.57 WIB walaupun Wazuh nonaktif.
 
 Gambar 4.64. Bukti pengujian pada kondisi Wazuh nonaktif.
 
+![Wazuh Dashboard kosong 11 Des](gambar-bab4/wazuhoff-kosong-wazuh-11des.png)
+
+(a) Wazuh Dashboard pada sesi 11 Desember 2026: kejadian berhenti pada `Wazuh agent stopped` pukul 00.46.19 WIB dan baru berlanjut pada `Wazuh agent started` pukul 01.06.19 WIB tanpa satu pun alert S03 maupun S10 di antaranya.
+
+![Telegram kosong 11 Des](gambar-bab4/wazuhoff-kosong-telegram-11des.png)
+
+(b) Telegram pada sesi 11 Desember 2026: pesan melompat dari pukul 00.03 WIB langsung ke pukul 10.13 WIB tanpa notifikasi selama rentang pengujian 00.46–01.06 WIB.
+
+![IP Response kosong 11 Des](gambar-bab4/wazuhoff-kosong-ip-11des.png)
+
+(c) Riwayat IP Response pada sesi 11 Desember 2026: catatan melompat dari pukul 00.34 WIB langsung ke pukul 10.13 WIB tanpa ada pemblokiran IP selama 00.46–01.06 WIB.
+
+![Wazuh Dashboard kosong 14 Des](gambar-bab4/wazuhoff-kosong-wazuh-14des.png)
+
+(d) Wazuh Dashboard pada sesi 14 Desember 2026: kejadian berhenti pada `Wazuh agent stopped` pukul 14.32.25 WIB dan baru berlanjut pada `Wazuh server started` pukul 15.53.36 WIB serta `Wazuh agent started` pukul 15.53.41 WIB tanpa satu pun alert S01, S02, maupun S04 sampai S09 di antaranya.
+
+![Telegram kosong 14 Des](gambar-bab4/wazuhoff-kosong-telegram-14des.png)
+
+(e) Telegram pada sesi 14 Desember 2026: pesan terakhir tetap pukul 01.06 WIB hingga pukul 16.02 WIB, tanpa notifikasi selama rentang pengujian 14.32–15.30 WIB.
+
+![IP Response kosong 14 Des](gambar-bab4/wazuhoff-kosong-ip-14des.png)
+
+(f) Riwayat IP Response pada sesi 14 Desember 2026 hingga pukul 16.03 WIB: tidak ada baris pemblokiran baru terhadap IP penguji 103.213.128.8 selama rentang pengujian 14.32–15.30 WIB.
+
+Gambar 4.65. Bukti ketiadaan alert Wazuh, notifikasi Telegram, dan blokir IP pada kedua sesi pengujian kondisi Wazuh nonaktif.
+
 #### d. Pembahasan
 
-Hasil pengujian pada kondisi nonaktif menunjukkan bahwa mematikan Wazuh tidak membuat serangan berhasil menembus aplikasi, karena pencegahan setiap serangan berada pada aplikasi itu sendiri, seperti *query* terparameter Prisma, *output encoding* React, Turnstile, pemeriksaan pemilik pesanan, dan verifikasi tanda tangan *webhook*. Namun, tanpa Wazuh tidak ada pihak yang mengetahui serangan tersebut, sehingga penyerang dapat terus mencoba dari IP yang sama. Hal yang berbeda terjadi pada S02, karena perubahan file melalui SSH tidak melewati aplikasi. Perubahan tersebut tetap berhasil pada kedua kondisi, tetapi hanya dapat diketahui melalui FIM Wazuh, sehingga pada kondisi nonaktif serangan S02 berhasil tanpa diketahui siapa pun. Perbandingan kedua kondisi secara menyeluruh dibahas pada Subbab 4.8. [isi: uraian hasil, termasuk hasil yang tidak sesuai harapan bila ada.]
+Hasil pengujian pada kondisi nonaktif menunjukkan bahwa mematikan Wazuh tidak membuat serangan berhasil menembus aplikasi, karena pencegahan setiap serangan berada pada aplikasi itu sendiri, seperti *query* terparameter Prisma, *output encoding* React, Turnstile, pemeriksaan pemilik pesanan, dan verifikasi tanda tangan *webhook*. Namun, tanpa Wazuh tidak ada pihak yang mengetahui serangan tersebut, sehingga penyerang dapat terus mencoba dari IP yang sama. Hal yang berbeda terjadi pada S02, karena perubahan file melalui SSH tidak melewati aplikasi. Perubahan tersebut tetap berhasil pada kedua kondisi, tetapi hanya dapat diketahui melalui FIM Wazuh, sehingga pada kondisi nonaktif serangan S02 berhasil tanpa diketahui siapa pun. Pengujian dilaksanakan dalam dua sesi, yaitu pada 11 Desember 2026 pukul 00.46–01.06 WIB (S03 dan S10) serta 14 Desember 2026 pukul 14.32–15.53 WIB (S01, S02, dan S04 sampai S09). Seluruh hasil teramati pada Tabel 4.19 sesuai dengan perilaku yang diharapkan: kontrol pencegahan pada aplikasi tetap menolak sembilan skenario berbasis HTTP (S01 dan S03 sampai S10), termasuk pembatasan perangkat dan akun pada S01, S05, S07, S08, serta S10 yang tetap berjalan tanpa Wazuh (terbukti dari penolakan login akun B di browser lain pada S05). Namun, karena jalur pemantauan terputus, tidak ada satu pun alert, pesan Telegram, maupun blokir IP baru yang terbit pada kedua rentang waktu tersebut (Gambar 4.65), sehingga browser lain pada IP yang sama tetap membuka toko (200) dan perubahan tampilan pada S02 berlangsung tanpa diketahui administrator. Perbandingan kedua kondisi secara menyeluruh dibahas pada Subbab 4.8.
 
 ## 4.7 Evaluasi Efektivitas Pertahanan
 
 Angka pada Tabel 4.20 sampai Tabel 4.22 diambil dari halaman Laporan Efektivitas (Gambar 4.50) beserta berkas CSV hasil ekspornya. Hasil dari seluruh skenario dirangkum pada Tabel 4.20. Kolom FP, TN, *precision*, dan FPR hanya diisi pada baris SN dan Total, karena aktivitas normal hanya diwakili oleh SN, sedangkan baris S01 sampai S10 hanya berisi percobaan serangan. Keberhasilan pengendalian bisnis dinilai secara terpisah, sedangkan perhitungan deteksi hanya menggunakan rule sasaran yang memang diwajibkan terbit.
 
-Tabel 4.20. Rekap deteksi per skenario pada versi [isi].
+Tabel 4.20. Rekap deteksi per skenario pada versi V1.
 
 | Skenario | TP | FN | FP | TN | *Detection rate* | *Precision* | FPR |
 |---|---|---|---|---|---|---|---|
@@ -2429,20 +2545,32 @@ Tabel 4.22. Rekap waktu deteksi, respons, dan notifikasi.
 | MTTR | [isi] | [isi] detik | [isi] detik |
 | Latensi notifikasi | [isi] | [isi] detik | [isi] detik |
 
-Adapun pemakaian sumber daya pada kedua server ditunjukkan pada Tabel 4.23.
+Adapun pemakaian sumber daya pada kedua server diukur pada 14 Desember 2026 selama masing-masing lima menit (60 sampel dengan jeda lima detik) menggunakan `vmstat` dan `/proc/meminfo`, yaitu pada kondisi diam (pukul 00.30–00.35 WIB), lalu lintas normal berupa satu pembelian SN penuh beserta penelusuran katalog (pukul 00.57–01.02 WIB), serta pengujian serangan *brute force* S03 berulang dari IP penguji 114.10.77.85 (pukul 01.05–01.10 WIB). Hasil pengukuran tersebut ditunjukkan pada Tabel 4.23 dan Gambar 4.66.
 
 Tabel 4.23. Pemakaian CPU dan RAM.
 
 | Server | Kondisi | CPU rata-rata | RAM rata-rata |
 |---|---|---|---|
-| EC2 aplikasi | Diam | [isi]% | [isi] MiB |
-| EC2 aplikasi | Lalu lintas normal | [isi]% | [isi] MiB |
-| EC2 aplikasi | Pengujian | [isi]% | [isi] MiB |
-| EC2 Wazuh | Diam | [isi]% | [isi] MiB |
-| EC2 Wazuh | Lalu lintas normal | [isi]% | [isi] MiB |
-| EC2 Wazuh | Pengujian | [isi]% | [isi] MiB |
+| EC2 aplikasi | Diam | 0,2% | 472 MiB |
+| EC2 aplikasi | Lalu lintas normal | 1,5% | 507 MiB |
+| EC2 aplikasi | Pengujian | 0,4% | 522 MiB |
+| EC2 Wazuh | Diam | 1,3% | 2.678 MiB |
+| EC2 Wazuh | Lalu lintas normal | 1,5% | 2.654 MiB |
+| EC2 Wazuh | Pengujian | 2,8% | 2.678 MiB |
 
-[isi: satu paragraf yang membaca angka pada keempat tabel di atas, termasuk skenario dengan hasil terendah dan penyebabnya.]
+![Pengukuran CPU dan RAM EC2](gambar-bab4/sumber-daya-ec2.png)
+
+(a) Keluaran pengukuran CPU dan RAM selama masing-masing lima menit pada EC2 Wazuh (`ip-172-31-23-40`, atas) dan EC2 aplikasi (`ip-172-31-14-94`, bawah) untuk kondisi diam, lalu lintas normal, dan pengujian.
+
+![Beban serangan S03 dari Kali Linux](gambar-bab4/sumber-daya-beban-kali.png)
+
+(b) Beban pengujian *brute force* S03 dari IP penguji 114.10.77.85 pada Kali Linux (pukul 13.11 waktu Kali, setara 01.11 WIB) yang seluruh permintaannya dijawab 403; IP Tailscale pada bilah atas disamarkan.
+
+Gambar 4.66. Bukti pengukuran pemakaian CPU dan RAM pada kedua server EC2.
+
+Pada Tabel 4.23, pemakaian CPU kedua instans tetap berada jauh di bawah ambang dasar (*baseline*) kredit CPU tipe t3, yaitu 10% untuk t3.micro dan 20% untuk t3.medium. Pada EC2 aplikasi, CPU rata-rata saat pengujian (0,4%) justru lebih rendah daripada saat lalu lintas normal (1,5%). Hal ini terjadi karena setelah percobaan awal memicu blokir IP, ratusan permintaan berikutnya dari 114.10.77.85 langsung ditolak Nginx dengan kode 403 tanpa diteruskan ke Next.js maupun basis data RDS, sedangkan pada lalu lintas normal aplikasi memproses halaman katalog, *checkout*, dan transaksi Midtrans Sandbox. Adapun pemakaian RAM EC2 aplikasi meningkat tipis dari 472 MiB (diam) menjadi 522 MiB (pengujian), atau sekitar separuh dari kapasitas 1 GiB. Pada EC2 Wazuh, pemakaian CPU meningkat dari 1,3% (diam) menjadi 2,8% (pengujian) akibat pengolahan log, penerbitan alert, dan pengiriman integrasi, sedangkan pemakaian RAM stabil pada kisaran 2.654–2.678 MiB dari kapasitas 4 GiB karena Wazuh Indexer memang mengalokasikan memori besar sejak kondisi diam.
+
+[isi: satu paragraf yang membaca angka pada Tabel 4.20 sampai Tabel 4.22, termasuk skenario dengan hasil terendah dan penyebabnya.]
 
 ## 4.8 Perbandingan Kondisi Wazuh Aktif dan Nonaktif
 

@@ -57,6 +57,110 @@ Pengujian Wazuh mati dilakukan **11 Desember 2026 pukul ±00.45–01.00 WIB**.
 2. **Telegram** → buka chat bot notifikasi → gulir ke pesan sekitar jam itu. Screenshot yang memperlihatkan **tidak ada pesan** antara pesan terakhir sebelum 00.45 dan pesan pertama sesudah 01.00.
 3. **IP Response** → Riwayat Respons: tidak ada baris *block* antara 00.45 dan 01.00. Screenshot.
 
+### 1.4 Pembuktian utuh identitas yang dibawa browser (`sv_did`) — untuk penjelasan ke dosen
+
+Bagian ini menjawab pertanyaan dosen: *"Identitas apa saja yang dibawa browser, dan bagaimana membuktikan `device_ref` di server memang berasal dari cookie browser tersebut?"*
+
+Ringkasan konsep yang perlu dipegang (lihat juga Lampiran C dan D di `15-PANDUAN-UJI-10-SKENARIO.md`):
+
+| Hal yang dicek | Lokasi | Apa yang dibuktikan |
+|---|---|---|
+| DevTools → **Storage/Application → Cookies** | Browser di Kali Linux | Browser **menyimpan** `sv_did` secara lokal; browser lain (Chromium vs Firefox) menyimpan nilai yang berbeda |
+| DevTools → **Network → Request Headers → `Cookie`** | Browser di Kali Linux | Browser **benar-benar membawa/mengirim** `sv_did` (dan `customer_session_token` jika login) pada setiap request HTTP |
+| Hitung SHA-256 lokal (`ref:<UUID>`) | Terminal Kali Linux | Nilai `sv_did` di browser secara matematis menghasilkan kode `device_ref` 12 karakter yang persis sama dengan di server |
+| `security_events.log` + Dasbor **Device & Account Ban** | EC2 App + Browser Admin | Server memverifikasi tanda tangan cookie, mencatat `device_ref`, dan tetap mengenali browser yang sama saat IP berubah lewat VPN |
+
+> **Penting:** jangan tunjukkan nilai penuh `sv_did`, `customer_session_token`, email pribadi, atau IP Tailscale tanpa sensor di naskah/laporan. Yang aman ditampilkan adalah nama cookie, atribut (`HttpOnly`, `Secure`, `SameSite`), dan `device_ref` 12 karakter.
+
+#### Langkah A — Buktikan browser menyimpan **dan mengirim** cookie (di Browser Kali Linux)
+
+1. Buka **Firefox** dan **Chromium** di Kali Linux → kunjungi `https://saladinshop.duckdns.org/`.
+2. Tekan **F12** di masing-masing browser:
+   - **Firefox:** buka tab **Storage** → **Cookies** → `https://saladinshop.duckdns.org`.
+   - **Chromium:** buka tab **Application** → **Storage** → **Cookies** → `https://saladinshop.duckdns.org`.
+   - Pastikan baris `sv_did` ada dengan `HttpOnly = true` (✓) dan `Secure = true` (✓), serta nilai `sv_did` Firefox berbeda dari Chromium.
+   - Salin bagian **UUID sebelum tanda titik** saja ke catatan lokal sementara (misalnya `~/identitasbrowser/sv_did`), jangan ikutkan `.tanda_tangan` di belakangnya.
+3. Masih dengan DevTools terbuka, pindah ke tab **Network**, lalu tekan **F5** (muat ulang halaman).
+4. Klik baris request halaman utama (`saladinshop.duckdns.org`, tipe `document`/`html`, status `200`).
+5. Buka bagian **Headers → Request Headers → `Cookie:`**:
+   - Harus terlihat `sv_did=...` (dan `customer_session_token=...` kalau sedang login). **Ini bukti bahwa browser memang membawa cookie tersebut ke server**, bukan cuma menyimpannya.
+   - Pada **Response Headers**, perhatikan bahwa **`Set-Cookie: sv_did=...` tidak muncul lagi** (karena server mengenali `sv_did` yang valid dari request), dan catat `x-request-id` bila perlu dicocokkan.
+6. **Screenshot** tab Cookies dan tab Network Request Headers di kedua browser (jika masuk naskah, sensor nilai cookie/token, email pribadi, dan IP Tailscale di panel atas).
+
+#### Langkah B — Hitung `device_ref` lokal dari UUID browser (di Terminal Kali Linux)
+
+Langkah ini membuktikan secara matematis bahwa `device_ref` di log server berasal dari cookie `sv_did` di browser lu (meniru fungsi `deviceReference` di `src/lib/device-id.ts`).
+
+Buka terminal **Kali Linux**, lalu jalankan perintah ini (ganti `<UUID_SEBELUM_TITIK>` dengan UUID Firefox atau Chromium dari Langkah A):
+
+```bash
+printf 'ref:%s' '<UUID_SEBELUM_TITIK>' | sha256sum | cut -c1-12
+```
+
+Atau jika ingin menghitung sekaligus untuk Firefox dan Chromium:
+
+```bash
+printf 'firefox  device_ref = '; printf 'ref:%s' '<UUID_FIREFOX>'  | sha256sum | cut -c1-12
+printf 'chromium device_ref = '; printf 'ref:%s' '<UUID_CHROMIUM>' | sha256sum | cut -c1-12
+```
+
+**Yang harus terlihat:** keluaran 12 karakter heksa untuk masing-masing browser (berbeda antara Firefox dan Chromium). Screenshot keluaran terminal ini (aman karena yang tampil hanya hash 12 karakter; kalau perintahnya ikut terlihat di screenshot, pastikan hanya UUID tanpa tanda tangan atau disensor bila perlu).
+
+#### Langkah C — Cocokkan `device_ref` di log EC2 App dan dasbor admin
+
+> **Catatan penting:** kunjungan normal (HTTP `200`) sengaja **tidak** ditulis ke `security_events.log` agar log hanya berisi kejadian keamanan. Karena itu, `device_ref` baru hasil Langkah B hanya muncul di log setelah browser itu memicu minimal satu kejadian keamanan.
+
+Ada **tiga cara** mencocokkan di server (pakai **Cara 1** kalau mau mencocokkan `device_ref` baru **tanpa memblokir IP**):
+
+- **Cara 1 — Cocokkan `device_ref` baru TANPA memblokir IP (1× gagal login per browser):**
+  1. Di **Firefox**, buka `https://saladinshop.duckdns.org/login` (jika masih login, keluar dulu atau buka tab login), isi email sembarang (mis. `uji-ref@example.com`) dan password sembarang, centang Turnstile, lalu klik **Masuk** **1 kali saja** (dijawab `401` `"Email atau password salah."`).
+  2. Ulangi **1 kali saja** di **Chromium**.
+     - *Kenapa aman & tidak memblokir IP:* 1× gagal login dari form browser menulis `user_login_failed` (`device_ref` ikut tercatat) yang hanya memicu **rule 110300 (level 5)**. Rule ini tidak masuk `<active-response>` (tidak blokir IP), tidak masuk `<integration>` (tidak ke Telegram dan tidak mengubah angka Laporan Efektivitas), dan tidak memicu *device ban*.
+  3. SSH ke **EC2 App**, lalu jalankan perintah ini (ganti nilai pada `TARGETS` dengan `device_ref` 12 karakter hasil Langkah B):
+     ```bash
+     cd ~/ecommerce-security && python3 - <<'PY'
+     import json
+     TARGETS = {"<DEV_REF_FIREFOX>": "Firefox", "<DEV_REF_CHROMIUM>": "Chromium"}
+     with open("runtime-logs/security_events.log", encoding="utf-8") as f:
+         for line in f:
+             try:
+                 ev = json.loads(line)
+             except ValueError:
+                 continue
+             ref = ev.get("device_ref")
+             if ref in TARGETS:
+                 print(
+                     TARGETS[ref],
+                     ev.get("created_at"),
+                     ev.get("event_type"),
+                     f"ip={ev.get('ip_address')}",
+                     f"device_ref={ref}",
+                     f"status={ev.get('status_code')}",
+                     f"req={ev.get('request_id')}",
+                     sep=" | ",
+                 )
+     PY
+     ```
+     **Yang harus terlihat:** muncul 1 baris `user_login_failed` untuk `Firefox` dan 1 baris untuk `Chromium`, dengan IP yang sama tetapi `device_ref` berbeda dan **persis sama** dengan keluaran `sha256sum` di Langkah B. Di Dasbor Admin → **Security Events** kejadian ini juga terlihat, sedangkan **IP Response** tetap tidak memblokir IP penguji.
+
+- **Cara 2 — Pakai bukti S01 resmi yang sudah tercatat (hanya baca log lama, tanpa mengirim request baru):**
+  1. SSH ke **EC2 App**, jalankan skrip yang sama seperti Cara 1 dengan `TARGETS = {"ff5cebc7e630": "Firefox-S01"}` (`ff5cebc7e630` adalah `device_ref` Firefox pada uji S01 resmi sebelum cookie di-reset di Tahap 1.1).
+     **Yang harus terlihat:** baris `sql_injection_attempt` dan `device_banned` pada IP awal `114.10.78.65`, lalu baris `banned_device_request` dengan **`device_ref` yang sama (`ff5cebc7e630`) tetapi `ip` berbeda (`91.242.241.58`, VPN Singapura)**.
+  2. Cocokkan di dasbor admin → **Device & Account Ban** → tab **Riwayat** (sudah ada di `skripsi/gambar-bab4/s01-device-ban.png` dan `s01-unblock-device.png`).
+
+- **Cara 3 — Demo *live* ban perangkat + ganti IP VPN (pakai IP uji khusus, JANGAN pakai IP dasbor admin):**
+  1. Pastikan IP browser di Kali saat ini **berbeda** dari IP yang dipakai membuka dasbor admin (mis. pakai VPN lokasi A atau hotspot HP). Catat IP publik di tab baru: `https://checkip.amazonaws.com`.
+  2. Di **Firefox** (yang `device_ref`-nya sudah dihitung di Langkah B), picu satu kejadian S01: buka `https://saladinshop.duckdns.org/products?q=1 UNION SELECT password FROM users` → harus dijawab `400`.
+  3. Ganti VPN di Kali ke lokasi B (IP baru, cookie `sv_did` Firefox **jangan** dihapus), lalu buka `https://saladinshop.duckdns.org/` → harus dijawab `403` JSON `"Akses perangkat ini dibatasi sementara..."`.
+  4. Di **EC2 App**, jalankan skrip Python di Cara 1 memakai `device_ref` Firefox hasil Langkah B.
+     **Yang harus terlihat:** `sql_injection_attempt` + `device_banned` pada IP lokasi A, diikuti `banned_device_request` pada IP lokasi B dengan **`device_ref` yang persis sama**.
+  5. Buka **Chromium** (yang `sv_did` dan `device_ref`-nya berbeda) lewat VPN lokasi C → toko tetap terbuka (`200`).
+  6. Pulihkan perangkat uji di dasbor admin → **Device & Account Ban → BUKA** (blokir IP lokasi A dan B akan habis otomatis setelah 30 menit).
+
+#### Kalimat ringkas siap pakai untuk menjawab dosen
+
+> *"Sistem saya tidak melakukan *browser fingerprinting* dan tidak membaca MAC address. Identitas yang dibawa browser ada dua: pertama `sv_did`, yaitu *signed cookie* (`UUID.HMAC-SHA256`, `HttpOnly`, `Secure`, `SameSite=Lax`) yang diterbitkan middleware untuk mengenali profil browser; kedua `customer_session_token` untuk akun pelanggan yang sedang login. Alamat IP bukan dibawa browser, melainkan dibaca Nginx dari koneksi jaringan. Pembuktiannya berantai: di DevTools Storage terlihat `sv_did` tersimpan dengan nilai berbeda antar-browser, di tab Network Request Headers terlihat `sv_did` benar-benar dikirim kembali di header `Cookie`, hash SHA-256 dari UUID cookie itu cocok persis dengan kolom `device_ref` di `security_events.log` dan dasbor, dan ketika browser yang sama berpindah IP lewat VPN, log mencatat IP baru dengan `device_ref` yang sama serta langsung menolak permintaan dengan HTTP 403. Keterbatasannya juga saya tulis terbuka: jika cookie dihapus atau memakai browser/jendela privat lain, server menerbitkan identitas perangkat baru."*
+
 ---
 
 ## Tahap 2 — Bekukan versi sistem (wajib sebelum ulangan)
