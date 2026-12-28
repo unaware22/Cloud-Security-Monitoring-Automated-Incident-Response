@@ -67,6 +67,15 @@ export function buildIpControlExternalId(
     .digest('hex');
 }
 
+function isPrivateVpcOrLoopbackIpv4(value: string): boolean {
+  if (net.isIP(value) !== 4) return false;
+  const [first, second] = value.split('.').map(Number);
+  if (first === 10 || first === 127) return true;
+  if (first === 172 && second >= 16 && second <= 31) return true;
+  if (first === 192 && second === 168) return true;
+  return false;
+}
+
 export function getIpControlConfiguration(): {
   webhookUrl: string;
   webhookToken: string;
@@ -78,7 +87,10 @@ export function getIpControlConfiguration(): {
 
   try {
     const parsed = new URL(webhookUrl);
-    if (parsed.protocol !== 'https:') return null;
+    const isHttps = parsed.protocol === 'https:';
+    const isPrivateVpcHttp =
+      parsed.protocol === 'http:' && isPrivateVpcOrLoopbackIpv4(parsed.hostname);
+    if (!isHttps && !isPrivateVpcHttp) return null;
   } catch {
     return null;
   }

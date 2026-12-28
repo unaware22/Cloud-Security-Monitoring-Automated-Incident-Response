@@ -1,19 +1,40 @@
-// Converts the revised Bab 1-3 markdown into a Word document.
-// Usage: node build.js <input.md> <output.docx>
+// Converts the thesis markdown into a Word document formatted to the
+// Universitas Pancasila Faculty of Engineering (Informatics Engineering / NCS)
+// thesis guidelines (A4, margins 3-3-2.5-2.5 cm, Roman front matter,
+// Arabic body with bottom-center on chapter first pages and top-right on subsequent pages).
+// Usage: node build.js <input.md> <output.docx> [--no-frontmatter]
 const fs = require('fs');
 const path = require('path');
 const {
   Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, Table, TableRow,
-  TableCell, WidthType, PageOrientation, ShadingType, ImageRun, PageBreak, BorderStyle, VerticalAlign, TableLayoutType,
+  TableCell, WidthType, PageOrientation, ShadingType, ImageRun, PageBreak, BorderStyle,
+  VerticalAlign, TableLayoutType, Header, Footer, PageNumber, NumberFormat,
 } = require('docx');
+const {
+  META, UP_PAGE_PORTRAIT, TEXT_WIDTH, buildFrontMatterSections,
+} = require('./frontmatter-up');
 
-const [input, output] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const noFrontMatter = args.includes('--no-frontmatter');
+const posArgs = args.filter((a) => !a.startsWith('--'));
+const [input, output] = posArgs;
 const baseDir = path.dirname(input);
 const lines = fs.readFileSync(input, 'utf8').split(/\r?\n/);
 
 const FONT = 'Times New Roman';
-const TEXT_WIDTH = 7937; // A4 21 cm minus 4 cm left and 3 cm right margins, in DXA
+const LINE_10 = 240;
 const LINE_15 = 360;
+
+// Pre-scan tables, figures, and appendices for Daftar Tabel / Gambar / Lampiran (Lampiran A12)
+const stripMd = (s) => s.replace(/[*`]/g, '').trim();
+const tablesList = [];
+const figuresList = [];
+const appendicesList = [];
+for (const l of lines) {
+  if (/^Tabel \d+\.\d+\./.test(l)) tablesList.push(stripMd(l));
+  else if (/^Gambar \d+\.\d+\./.test(l)) figuresList.push(stripMd(l));
+  else if (/^## Lampiran \d+\./.test(l)) appendicesList.push(stripMd(l.replace(/^##\s+/, '')));
+}
 
 function inlineRuns(text, base = {}) {
   const runs = [];
@@ -34,6 +55,9 @@ function inlineRuns(text, base = {}) {
 
 function pngSize(file) {
   const buf = fs.readFileSync(file);
+  if (buf.length < 24 || buf.readUInt32BE(0) !== 0x89504e47) {
+    throw new Error(`File bukan PNG valid (cek format/magic bytes): ${file}`);
+  }
   return { buf, width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
 }
 
@@ -41,35 +65,34 @@ function splitRow(line) {
   return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
 }
 
-function buildTable(rows) {
+function buildTable(rows, landscapeMode = false) {
   const header = rows[0];
   const body = rows.slice(2);
   const n = header.length;
   const plain = (s) => (s || '').replace(/[*`]/g, '');
   const all = [header, ...body];
-  const CHAR = 100; // approx. DXA per character at 10 pt plus cell padding allowance
-  const PAD = 220; // left+right cell margins
-  // Minimum: the longest single word must fit on one line.
+  const tblWidth = landscapeMode ? 14004 : TEXT_WIDTH; // landscape 29.7 - 2.5 - 2.5 = 24.7 cm
+  const CHAR = 100;
+  const PAD = 200;
   const minW = header.map((_, i) => Math.min(
     Math.max(...all.map((r) => Math.max(...plain(r[i]).split(/[\s_/]+/).map((w) => w.length)))),
     20,
   ) * CHAR + PAD);
-  // Desired: proportional to the average amount of text in the column.
   const want = header.map((_, i) => {
     const avg = all.reduce((s, r) => s + plain(r[i]).length, 0) / all.length;
     return Math.max(avg, 4);
   });
   let widths = minW.slice();
-  let spare = TEXT_WIDTH - widths.reduce((a, b) => a + b, 0);
+  let spare = tblWidth - widths.reduce((a, b) => a + b, 0);
   if (spare > 0) {
     const sumWant = want.reduce((a, b) => a + b, 0);
     widths = widths.map((w, i) => w + (spare * want[i]) / sumWant);
   } else {
     const sumMin = minW.reduce((a, b) => a + b, 0);
-    widths = minW.map((w) => (w / sumMin) * TEXT_WIDTH);
+    widths = minW.map((w) => (w / sumMin) * tblWidth);
   }
   widths = widths.map(Math.floor);
-  widths[n - 1] += TEXT_WIDTH - widths.reduce((a, b) => a + b, 0);
+  widths[n - 1] += tblWidth - widths.reduce((a, b) => a + b, 0);
 
   const line = { style: BorderStyle.SINGLE, size: 4, color: '000000' };
   const mkRow = (cells, isHeader) => new TableRow({
@@ -79,41 +102,52 @@ function buildTable(rows) {
       width: { size: widths[i], type: WidthType.DXA },
       verticalAlign: isHeader ? VerticalAlign.CENTER : VerticalAlign.TOP,
       shading: isHeader ? { type: ShadingType.CLEAR, color: 'auto', fill: 'D9D9D9' } : undefined,
-      margins: { top: 60, bottom: 60, left: 110, right: 110 },
+      margins: { top: 60, bottom: 60, left: 100, right: 100 },
       children: [new Paragraph({
         alignment: isHeader ? AlignmentType.CENTER : AlignmentType.LEFT,
-        spacing: { line: 240, before: 0, after: 0 },
+        spacing: { line: LINE_10, before: 0, after: 0 },
         children: inlineRuns(cells[i] || '', { font: FONT, size: 20, bold: isHeader || undefined }),
       })],
     })),
   });
   return new Table({
-    width: { size: TEXT_WIDTH, type: WidthType.DXA },
+    width: { size: tblWidth, type: WidthType.DXA },
     columnWidths: widths,
+    alignment: AlignmentType.CENTER,
     layout: TableLayoutType.FIXED,
     borders: { top: line, bottom: line, left: line, right: line, insideHorizontal: line, insideVertical: line },
     rows: [mkRow(header, true), ...body.map((r) => mkRow(r, false))],
   });
 }
 
+// Each chapter (# ...) and each landscape block gets its own Word section so
+// FT UP page numbering works natively:
+// - First page of each chapter: bottom-center (2,0 cm)
+// - Subsequent pages of each chapter: top-right (1,5 cm)
 let children = [];
-// Pages are grouped into sections so a wide figure can sit on a landscape page:
-// lines <!-- landscape --> and <!-- /landscape --> open and close one.
-const sectionList = [];
+const bodySections = [];
 let landscape = false;
+let isChapterStart = true;
 let total = 0;
-function closeSection() {
-  if (children.length) sectionList.push({ landscape, children });
-  total += children.length;
-  children = [];
+
+function closeSection(nextChapterStart = false) {
+  if (children.length) {
+    bodySections.push({ landscape, isChapterStart, children });
+    total += children.length;
+    children = [];
+  }
+  isChapterStart = nextChapterStart;
 }
+
 let firstChapter = true;
 let inRefs = false;
+let inLampiran = false;
+let firstLampiranItem = true;
 
 for (let i = 0; i < lines.length; i++) {
   const line = lines[i];
   if (line.trim() === '<!-- landscape -->' || line.trim() === '<!-- /landscape -->') {
-    closeSection();
+    closeSection(false);
     landscape = line.trim() === '<!-- landscape -->';
     continue;
   }
@@ -129,7 +163,7 @@ for (let i = 0; i < lines.length; i++) {
         alignment: AlignmentType.LEFT,
         keepLines: true,
         shading: { type: ShadingType.CLEAR, color: 'auto', fill: 'F2F2F2' },
-        spacing: { before: k === 0 ? 120 : 0, after: k === code.length - 1 ? 160 : 0, line: 240 },
+        spacing: { before: k === 0 ? 120 : 0, after: k === code.length - 1 ? 160 : 0, line: LINE_10 },
         children: [new TextRun({ text: c.replace(/\t/g, '    ') || ' ', font: 'Consolas', size: 16 })],
       }));
     });
@@ -140,7 +174,7 @@ for (let i = 0; i < lines.length; i++) {
     const rows = [];
     while (i < lines.length && lines[i].startsWith('|')) rows.push(splitRow(lines[i++]));
     i--;
-    children.push(buildTable(rows));
+    children.push(buildTable(rows, landscape));
     children.push(new Paragraph({ spacing: { after: 120 }, children: [] }));
     continue;
   }
@@ -148,27 +182,57 @@ for (let i = 0; i < lines.length; i++) {
   const h = line.match(/^(#{1,4}) (.*)$/);
   if (h) {
     const level = h[1].length;
-    const text = h[2];
+    const text = h[2].trim();
     if (level === 1) {
-      inRefs = /DAFTAR PUSTAKA/i.test(text);
-      const [bab, ...rest] = text.split('. ');
-      if (!firstChapter) children.push(new Paragraph({ children: [new PageBreak()] }));
+      if (!firstChapter) closeSection(true);
       firstChapter = false;
-      children.push(new Paragraph({
-        heading: HeadingLevel.HEADING_1,
-        alignment: AlignmentType.CENTER,
-        children: [new TextRun({ text: rest.length ? bab : text })],
-      }));
+      inRefs = /DAFTAR PUSTAKA/i.test(text);
+      inLampiran = /^LAMPIRAN/i.test(text);
+      firstLampiranItem = true;
+      // Format Judul Bab FT UP (Hal. 13): huruf kapital, tengah, bold, tanpa garis bawah,
+      // tanpa titik akhir, jarak judul bab ke teks = 2 baris 1,5 spasi (after: 360)
+      const [bab, ...rest] = text.split('. ');
       if (rest.length) {
         children.push(new Paragraph({
           heading: HeadingLevel.HEADING_1,
           alignment: AlignmentType.CENTER,
-          children: [new TextRun({ text: rest.join('. ') })],
+          keepNext: true,
+          spacing: { before: 0, after: 360, line: LINE_15 },
+          children: [
+            new TextRun({ text: bab.toUpperCase(), font: FONT, size: 28, bold: true }),
+            new TextRun({ text: rest.join('. ').replace(/\.$/, '').toUpperCase(), font: FONT, size: 28, bold: true, break: 1 }),
+          ],
+        }));
+      } else {
+        children.push(new Paragraph({
+          heading: HeadingLevel.HEADING_1,
+          alignment: AlignmentType.CENTER,
+          spacing: { before: 0, after: 360, line: LINE_15 },
+          children: [new TextRun({ text: text.replace(/\.$/, '').toUpperCase(), font: FONT, size: 28, bold: true })],
         }));
       }
-    } else {
-      const map = { 2: HeadingLevel.HEADING_2, 3: HeadingLevel.HEADING_3, 4: HeadingLevel.HEADING_4 };
+    } else if (level === 2 && inLampiran && /^Lampiran \d+\./.test(text)) {
+      // Format Lampiran FT UP (Hal. 15): sudut kanan atas (right-aligned), TNR 12 pt, Title Case
+      if (!firstLampiranItem) children.push(new Paragraph({ children: [new PageBreak()] }));
+      firstLampiranItem = false;
+      children.push(new Paragraph({
+        heading: HeadingLevel.HEADING_2,
+        alignment: AlignmentType.RIGHT,
+        keepNext: true,
+        spacing: { before: 0, after: 240, line: LINE_15 },
+        children: inlineRuns(text, { font: FONT, size: 24, bold: true }),
+      }));
+    } else if (level === 2 || level === 3) {
+      const map = { 2: HeadingLevel.HEADING_2, 3: HeadingLevel.HEADING_3 };
       children.push(new Paragraph({ heading: map[level], children: inlineRuns(text) }));
+    } else {
+      // Level 4 ("a. Tujuan dan kondisi awal", dst.): tidak dimasukkan Heading 4 agar TOC <= 3 tingkat (Hal. 13)
+      children.push(new Paragraph({
+        alignment: AlignmentType.LEFT,
+        keepNext: true,
+        spacing: { before: 200, after: 80, line: LINE_15 },
+        children: inlineRuns(text, { font: FONT, size: 24, bold: true, italics: true }),
+      }));
     }
     continue;
   }
@@ -178,15 +242,15 @@ for (let i = 0; i < lines.length; i++) {
     const file = path.resolve(baseDir, img[1]);
     if (fs.existsSync(file)) {
       const { buf, width, height } = pngSize(file);
-      // Fit inside the text block: at most the text width (529 px) and about 21 cm of height,
-      // so a tall or rotated figure still fits on one page with its caption.
-      const maxW = landscape ? 890 : 529;
-      const maxH = landscape ? 470 : 790;
+      // Area teks A4 margin 3-3-2.5-2.5 = 15,5 cm (586 px) x 24,2 cm (~800 px max tinggi gambar + caption)
+      const maxW = landscape ? 930 : 580;
+      const maxH = landscape ? 490 : 760;
       let w = Math.min(width, maxW);
       if ((height * w) / width > maxH) w = Math.floor((width * maxH) / height);
       children.push(new Paragraph({
         alignment: AlignmentType.CENTER,
         keepNext: true,
+        spacing: { before: 120, after: 60 },
         children: [new ImageRun({ type: 'png', data: buf, transformation: { width: w, height: Math.round((height * w) / width) } })],
       }));
     } else {
@@ -199,18 +263,19 @@ for (let i = 0; i < lines.length; i++) {
   if (/^\([a-z]\) /.test(line)) {
     children.push(new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { before: 40, after: 160, line: 240 },
+      spacing: { before: 40, after: 160, line: LINE_10 },
       children: inlineRuns(line, { font: FONT, size: 20 }),
     }));
     continue;
   }
 
+  // Judul Tabel (di atas tabel, center, 1,5 spasi) & Judul Gambar (di bawah gambar, center, 1,5 spasi)
   if (/^(Tabel|Gambar) \d+\.\d+\./.test(line)) {
     const isTable = line.startsWith('Tabel');
     children.push(new Paragraph({
       alignment: AlignmentType.CENTER,
       keepNext: isTable,
-      spacing: { before: 120, after: 120, line: 240 },
+      spacing: { before: isTable ? 240 : 100, after: isTable ? 120 : 240, line: LINE_10 },
       children: inlineRuns(line, { font: FONT, size: 22 }),
     }));
     continue;
@@ -220,17 +285,16 @@ for (let i = 0; i < lines.length; i++) {
     children.push(new Paragraph({
       alignment: AlignmentType.LEFT,
       indent: { left: 567, hanging: 567 },
-      spacing: { line: 240, after: 160 },
+      spacing: { line: LINE_10, after: 140 },
       children: inlineRuns(line),
     }));
     continue;
   }
 
-  // Placeholder notes for the author ("[Sisipkan ...]", "[isi: ...]") are highlighted so they are easy to find.
   if (/^\[(Sisipkan|isi|Catatan)/.test(line)) {
     children.push(new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { before: 120, after: 120, line: 240 },
+      spacing: { before: 120, after: 120, line: LINE_10 },
       children: inlineRuns(line, { font: FONT, size: 22, italics: true, highlight: 'yellow' }),
     }));
     continue;
@@ -248,6 +312,7 @@ for (let i = 0; i < lines.length; i++) {
     continue;
   }
 
+  // Paragraf biasa: TNR 12 pt, spasi 1,5, rata kiri-kanan, alinea baru menjorok 5 ketikan (~1,27 cm = 720 DXA)
   children.push(new Paragraph({
     alignment: AlignmentType.JUSTIFIED,
     indent: { firstLine: 720 },
@@ -256,43 +321,84 @@ for (let i = 0; i < lines.length; i++) {
   }));
 }
 
-closeSection();
+closeSection(false);
+
+const topRightHeader = () => new Header({
+  children: [new Paragraph({
+    alignment: AlignmentType.RIGHT,
+    children: [new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 24 })],
+  })],
+});
+
+const bottomCenterFooter = () => new Footer({
+  children: [new Paragraph({
+    alignment: AlignmentType.CENTER,
+    children: [new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 24 })],
+  })],
+});
+
+const blankHeader = () => new Header({ children: [new Paragraph({ children: [] })] });
+const blankFooter = () => new Footer({ children: [new Paragraph({ children: [] })] });
 
 const headingStyle = (size) => ({
   run: { font: FONT, size, bold: true, color: '000000' },
   paragraph: { spacing: { before: 240, after: 120, line: LINE_15 }, keepNext: true },
 });
 
+const logoPath = path.resolve(baseDir, 'logo-up.png');
+const pageMapPath = path.resolve(__dirname, 'page-numbers.json');
+const pageMap = fs.existsSync(pageMapPath)
+  ? JSON.parse(fs.readFileSync(pageMapPath, 'utf8'))
+  : null;
+const frontSections = noFrontMatter
+  ? []
+  : buildFrontMatterSections({ logoPath, tablesList, figuresList, appendicesList, pageMap });
+
+const docBodySections = bodySections.map((sec, idx) => {
+  const pageSpec = sec.landscape
+    ? {
+        size: { width: 11906, height: 16838, orientation: PageOrientation.LANDSCAPE },
+        // Sisi jilid di tepi atas saat lanskap (3,0 cm), tepi lain 2,5 cm
+        margin: { top: 1701, left: 1417, bottom: 1417, right: 1417, header: 850, footer: 1134 },
+      }
+    : { ...UP_PAGE_PORTRAIT };
+
+  if (idx === 0) {
+    // Mulai nomor halaman Latin = 1 pada halaman pertama BAB I
+    pageSpec.pageNumbers = { start: 1, formatType: NumberFormat.DECIMAL };
+  }
+
+  return {
+    properties: {
+      ...(sec.isChapterStart ? { titlePage: true } : {}),
+      page: pageSpec,
+    },
+    headers: sec.isChapterStart
+      ? { first: blankHeader(), default: topRightHeader() }
+      : { default: topRightHeader() },
+    footers: sec.isChapterStart
+      ? { first: bottomCenterFooter(), default: blankFooter() }
+      : { default: blankFooter() },
+    children: sec.children,
+  };
+});
+
 const doc = new Document({
-  creator: 'SALADINSHOP',
-  title: 'Naskah Bab I-III (revisi)',
+  creator: META.nama,
+  title: META.judulIDTitle,
+  features: { updateFields: true },
   styles: {
     default: {
       document: { run: { font: FONT, size: 24 } },
       heading1: headingStyle(28),
       heading2: headingStyle(24),
       heading3: headingStyle(24),
-      heading4: { run: { font: FONT, size: 24, bold: true, italics: true, color: '000000' }, paragraph: { spacing: { before: 200, after: 80, line: LINE_15 }, keepNext: true } },
     },
   },
-  sections: sectionList.map((sec) => ({
-    properties: {
-      page: sec.landscape
-        ? {
-            // Bound along the top edge of the landscape page, so that edge keeps the 4 cm margin.
-            size: { width: 11906, height: 16838, orientation: PageOrientation.LANDSCAPE },
-            margin: { top: 2268, left: 1701, bottom: 1701, right: 1701 },
-          }
-        : {
-            size: { width: 11906, height: 16838 },
-            margin: { top: 2268, left: 2268, bottom: 1701, right: 1701 },
-          },
-    },
-    children: sec.children,
-  })),
+  sections: [...frontSections, ...docBodySections],
 });
 
 Packer.toBuffer(doc).then((buf) => {
   fs.writeFileSync(output, buf);
-  console.log(`wrote ${output} (${total} blocks, ${sectionList.length} sections)`);
+  console.log(`wrote ${output} (${total} body blocks, ${frontSections.length} front + ${docBodySections.length} body sections, ${tablesList.length} tables, ${figuresList.length} figures, ${appendicesList.length} appendices)`);
 });

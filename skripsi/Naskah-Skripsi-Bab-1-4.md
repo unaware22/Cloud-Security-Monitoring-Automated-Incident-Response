@@ -31,7 +31,7 @@ Berdasarkan latar belakang yang telah diuraikan, permasalahan dalam penelitian i
 
 1. Bagaimana merancang arsitektur monitoring keamanan pada aplikasi web berbasis AWS EC2 dan Amazon RDS menggunakan Wazuh dan n8n?
 2. Bagaimana membentuk dan mengorelasikan log aplikasi, log Nginx, serta kejadian *File Integrity Monitoring* agar dapat mendeteksi skenario serangan yang telah ditentukan?
-3. Bagaimana mengotomatiskan notifikasi insiden dan pengendalian akses melalui Wazuh Active Response, n8n, Telegram, Nginx, dan dasbor administrator?
+3. Bagaimana mengotomatiskan notifikasi insiden dan pengendalian akses melalui Wazuh *Active Response*, n8n, Telegram, Nginx, dan dasbor administrator?
 4. Bagaimana menyajikan hasil deteksi, tindakan blokir dan buka blokir, serta laporan efektivitas pertahanan pada dasbor administrator?
 5. Seberapa efektif sistem dalam mendeteksi, mengirim notifikasi, dan menjalankan respons terhadap skenario pengujian?
 6. Berapa nilai *Mean Time to Detect* (MTTD), *Mean Time to Respond* (MTTR), *detection rate*, *precision*, *false positive rate*, *notification success rate*, dan *blocking success rate* yang dihasilkan sistem?
@@ -49,9 +49,9 @@ Sesuai dengan pertanyaan penelitian yang telah dirumuskan, tujuan dari penelitia
 
 ## 1.5 Manfaat Penelitian
 
-### 1.5.1 Manfaat Teoritis
+### 1.5.1 Manfaat Akademik
 
-1. Menambah kajian mengenai penerapan SIEM dan respons insiden otomatis pada aplikasi e-commerce, khususnya pada toko produk digital.
+1. Menambah kajian mengenai penerapan SIEM dan respons insiden otomatis pada aplikasi *e-commerce*, khususnya pada toko produk digital.
 2. Memberikan contoh pengukuran yang memisahkan antara penolakan oleh aplikasi, deteksi oleh SIEM, dan keberhasilan tindakan di server, sehingga kegagalan yang terjadi pada setiap lapisan dapat ditelusuri dengan jelas.
 3. Menyediakan prosedur pengujian yang terdokumentasi dengan baik, sehingga dapat diulang dan dibandingkan oleh peneliti lain pada penelitian selanjutnya.
 
@@ -67,7 +67,7 @@ Sesuai dengan pertanyaan penelitian yang telah dirumuskan, tujuan dari penelitia
 1. Objek penelitian ini adalah aplikasi SALADINSHOP milik peneliti yang berjalan di AWS (EC2 dan RDS), dengan Wazuh sebagai SIEM dan n8n yang dipasang pada *homelab*. Pengujian dilakukan menggunakan data sintetis dan Midtrans Sandbox, sehingga tidak melibatkan transaksi uang sungguhan.
 2. Pengujian mencakup sepuluh skenario serangan terhadap aplikasi dan file penting di server, beserta lalu lintas normal sebagai pembanding. Adapun serangan volumetrik seperti DDoS tidak termasuk dalam pengujian.
 3. Penyerang dimodelkan sebagai pengguna dengan kemampuan menengah yang menggunakan browser, `curl`, skrip sederhana, dan VPN, tanpa melakukan eksploitasi *zero-day*. Khusus pada skenario *web defacement*, penyerang dianggap telah memperoleh akses tulis ke server, sedangkan cara memperoleh akses tersebut tidak diuji.
-4. Pengenalan perangkat hanya menggunakan cookie bertanda tangan tanpa *browser fingerprinting*. Oleh karena itu, penyerang yang berganti IP sekaligus berganti browser atau menghapus cookie, tanpa masuk ke akun yang sama, tidak dapat dikenali sebagai orang yang sama.
+4. Pengenalan perangkat hanya menggunakan *cookie* bertanda tangan tanpa *browser fingerprinting*. Oleh karena itu, penyerang yang berganti IP sekaligus berganti browser atau menghapus *cookie*, tanpa masuk ke akun yang sama, tidak dapat dikenali sebagai orang yang sama.
 
 # BAB II. TINJAUAN PUSTAKA
 
@@ -788,7 +788,7 @@ Tabel 3.27. Jadwal penelitian tahun 2026.
 
 # BAB IV. HASIL DAN PEMBAHASAN
 
-Bab ini menyajikan hasil dari setiap tahap penelitian sesuai dengan urutan pada Gambar 3.1, yaitu hasil implementasi lingkungan, aturan deteksi, alur notifikasi, dan dasbor administrator, kemudian dilanjutkan dengan hasil pengujian sepuluh skenario, evaluasi efektivitas, serta pembahasan. Adapun teks di dalam kurung siku, misalnya [isi: ...], merupakan tempat data hasil pengujian yang akan diisi setelah eksperimen resmi selesai dilakukan.
+Bab ini menyajikan hasil dari setiap tahap penelitian sesuai dengan urutan pada Gambar 3.1, yaitu hasil implementasi lingkungan, aturan deteksi, alur notifikasi, dan dasbor administrator, kemudian dilanjutkan dengan hasil pengujian sepuluh skenario beserta skenario normal dan kondisi Wazuh nonaktif, evaluasi efektivitas, serta pembahasan.
 
 ## 4.1 Hasil Implementasi Lingkungan AWS
 
@@ -1109,7 +1109,7 @@ Gambar 4.29. Hasil pengujian rule dengan wazuh-logtest.
 
 Alat yang digunakan adalah `wazuh-logtest` versi 4.14.7, sama dengan versi manager. Keluarannya terdiri atas tiga tahap. Tahap pertama (*pre-decoding*) membaca baris log mentah apa adanya. Tahap kedua (*decoding*) menggunakan *decoder* bernama `json` untuk memecah baris menjadi kolom, misalnya `event_type: 'sql_injection_attempt'`, `ip_address`, dan `request_id`. Adapun tahap ketiga (*filtering*) menunjukkan rule yang terpicu, yaitu rule 110100 dengan level 12 dan deskripsi *SALADINSHOP: SQL injection attempt from 114.10.79.49 to /api/products?search=%27+OR+1%3D1+--*. Rule tersebut masuk ke dalam kelompok `saladinshop`, `web_security`, `sql_injection`, dan `attack`, lalu diakhiri dengan keterangan *Alert to be generated*. Artinya, baris log yang sama akan menghasilkan alert ketika dikirim oleh agent. Rule berbasis frekuensi, seperti 110301 dan 110501, diuji dengan menempelkan baris yang sama beberapa kali dalam satu sesi `wazuh-logtest` sampai ambang batasnya tercapai. Dengan cara ini, setiap rule dapat diperiksa ulang oleh pihak lain cukup dengan contoh baris log.
 
-Rule yang terpasang pada manager beserta hasil pemeriksaannya ditunjukkan pada Tabel 4.4, sedangkan isi lengkap berkas `saladinshop_rules.xml` dimuat pada Lampiran A. Sintaks rule diperiksa menggunakan `wazuh-analysisd -t`, kecocokan seluruh rule berbasis log JSON diperiksa menggunakan `wazuh-logtest` pada sesi terpisah per kelompok dengan IP dokumentasi `203.0.113.10` dan `203.0.113.20` (Gambar 4.29b), dan kolom *Terverifikasi* mencatat metode verifikasi setiap rule, baik melalui `wazuh-logtest` maupun saat pengujian skenario pada Subbab 4.6. Rule FIM untuk S02 (110200 sampai 110202) berasal dari modul *syscheck*, sehingga tidak diuji melalui `wazuh-logtest` melainkan dibuktikan pada Subbab 4.6.2.
+Rule yang terpasang pada manager beserta hasil pemeriksaannya ditunjukkan pada Tabel 4.4, sedangkan isi lengkap berkas `saladinshop_rules.xml` dimuat pada Lampiran 1. Sintaks rule diperiksa menggunakan `wazuh-analysisd -t`, kecocokan seluruh rule berbasis log JSON diperiksa menggunakan `wazuh-logtest` pada sesi terpisah per kelompok dengan IP dokumentasi `203.0.113.10` dan `203.0.113.20` (Gambar 4.29b), dan kolom *Terverifikasi* mencatat metode verifikasi setiap rule, baik melalui `wazuh-logtest` maupun saat pengujian skenario pada Subbab 4.6. Rule FIM untuk S02 (110200 sampai 110202) berasal dari modul *syscheck*, sehingga tidak diuji melalui `wazuh-logtest` melainkan dibuktikan pada Subbab 4.6.2.
 
 Tabel 4.4. Hasil pemasangan rule Wazuh.
 
@@ -1340,7 +1340,13 @@ Halaman Laporan Efektivitas menyajikan hasil pengujian sesuai dengan rancangan p
 
 Waktu deteksi dihitung dari waktu kejadian pada log aplikasi sampai waktu alert Wazuh. Khusus untuk S02, yang alertnya berasal dari FIM, waktu awalnya adalah saat tombol *Mulai* ditekan. Waktu respons dihitung dari waktu alert sampai blokir terkonfirmasi di dasbor, sedangkan latensi notifikasi dihitung dari waktu alert sampai n8n melaporkan pesan Telegram terkirim. Kesesuaian dasbor diisi oleh administrator dengan tombol *Ya* atau *Tidak* setelah mencocokkan dasbor dengan keadaan server. Setiap persentase ditampilkan bersama pembilang dan penyebutnya, dan seluruh percobaan dapat diekspor ke CSV sebagai lampiran. Halaman tersebut ditunjukkan pada Gambar 4.50.
 
-[Sisipkan tangkapan layar setelah pengujian resmi: halaman Laporan Efektivitas yang memuat kartu metrik, rekap per skenario, dan riwayat percobaan.]
+![Kartu metrik Laporan Efektivitas](gambar-bab4/dasbor-laporan-efektivitas-kartu.png)
+
+(a) Kartu ringkasan metrik versi V1 yang menampilkan *detection rate* 100% (100/100), *precision* 100%, *false positive rate* 0% (0/10), *notification success* 100% (100/100), *blocking success* 100% (90/90), MTTD rata-rata 1,769 detik (median 0,649 detik), dan MTTR rata-rata 2,353 detik (median 2,398 detik).
+
+![Rekap per skenario Laporan Efektivitas](gambar-bab4/dasbor-laporan-efektivitas-rekap.png)
+
+(b) Tabel rekap per skenario S01 sampai S10 beserta SN dan total pada versi V1, termasuk latensi notifikasi rata-rata 2,360 detik (median 2,109 detik, n = 100).
 
 Gambar 4.50. Halaman Laporan Efektivitas.
 
@@ -1381,7 +1387,7 @@ Adapun setelah seluruh perbaikan diterapkan, konfigurasi dibekukan sebagai versi
 
 ## 4.6 Hasil Pengujian Skenario
 
-Setiap skenario diuji dengan mengikuti prosedur pada Subbab 3.2.5. Hasil dari setiap skenario disajikan dalam urutan yang sama, yaitu tujuan dan kondisi awal, pelaksanaan, hasil, rekap ulangan, serta pembahasan. Setelah sepuluh skenario serangan, disajikan hasil skenario normal (SN), kemudian hasil pengujian seluruh skenario pada kondisi Wazuh nonaktif.
+Setiap skenario diuji dengan mengikuti prosedur pada Subbab 3.2.5. Hasil dari setiap skenario disajikan dalam urutan yang sama, yaitu tujuan dan kondisi awal, pelaksanaan, hasil, rekap ulangan, serta pembahasan. Setelah sepuluh skenario serangan, disajikan hasil skenario normal (SN), kemudian hasil pengujian seluruh skenario pada kondisi Wazuh nonaktif. Durasi blokir kebijakan 1.800 detik (30 menit) beserta pemulihan otomatisnya dibuktikan secara penuh pada percobaan pertama setiap skenario (5 sampai 11 Desember 2026). Khusus pada percobaan ulangan ke-2 sampai ke-10 (15 sampai 16 Desember 2026), parameter `<timeout>` pada `/var/ossec/etc/ossec.conf` disesuaikan sementara menjadi 60 detik tanpa mengubah berkas rule `saladinshop_rules.xml` maupun alur deteksi dan penegakan blokir, agar 100 percobaan dapat dieksekusi secara efisien tanpa menunggu 30 menit antarulangan, lalu dikembalikan ke 1.800 detik setelah pengujian selesai.
 
 Pada skenario yang dilakukan dari browser, perangkat penyerang dikenali melalui *cookie* `sv_did` (Subbab 3.2.3). *Cookie* ini diterbitkan oleh *middleware* pada respons pertama kepada setiap klien yang belum membawanya, lalu dikirim kembali oleh browser pada setiap permintaan berikutnya, sehingga perangkat tetap dikenali walaupun IP-nya berganti. Isi *cookie* berupa UUID acak beserta tanda tangan HMAC-SHA256, sedangkan log dan dasbor hanya menampilkan `device_ref`, yaitu 12 karakter pertama dari *hash* SHA-256, misalnya `ff5cebc7e630` untuk Firefox penguji. Karena *cookie* juga diterbitkan kepada klien yang tidak menyimpannya, seperti curl, pembatasan perangkat akibat serangan dari skrip tetap tercatat di dasbor tetapi tidak pernah berlaku, karena permintaan berikutnya datang tanpa *cookie* dan dianggap sebagai perangkat baru. Selain perangkat, akun pelanggan dikenali melalui *cookie* `customer_session_token` yang hanya ada setelah pelanggan login dan menjadi dasar pembatasan akun, sedangkan IP tidak dibawa oleh browser melainkan dibaca Nginx dari koneksi. Penjelasan ini berlaku untuk seluruh skenario sehingga tidak diulang pada setiap subbab.
 
@@ -1496,14 +1502,14 @@ Tabel 4.7. Rekap ulangan S01.
 
 | Ukuran | Hasil |
 |---|---|
-| Percobaan serangan yang terdeteksi (TP/serangan) | [isi: x/10] |
-| Notifikasi Telegram diterima | [isi: x/x] |
-| Blokir IP terverifikasi di Nginx | [isi: x/x] |
-| Median waktu deteksi dan waktu blokir | [isi: detik] |
+| Percobaan serangan yang terdeteksi (TP/serangan) | 10/10 (100%) |
+| Notifikasi Telegram diterima | 10/10 (100%) |
+| Blokir IP terverifikasi di Nginx | 10/10 (100%) |
+| Median waktu deteksi dan waktu blokir | 0,703 detik (rata-rata 0,754 detik) dan 1,865 detik (rata-rata 1,878 detik) |
 
 #### e. Pembahasan
 
-Akar masalah dari SQL injection adalah tercampurnya data dengan perintah SQL. Pada sistem ini, pencegahan utama dilakukan oleh Prisma yang menggunakan *query* terparameter, sehingga masukan selalu diperlakukan sebagai data. Adapun deteksi pola pada *middleware* berfungsi sebagai lapisan pemantauan, yaitu percobaan ditolak dan dicatat, Wazuh Manager memutuskan blokir melalui rule 110100, agent menuliskan aturan `deny`, dan Nginx menolak permintaan berikutnya. Jika dilihat dari lapisan OSI, serangan beserta penolakannya terjadi pada lapisan aplikasi, sedangkan blokir IP bekerja pada lapisan jaringan (Tabel 3.21). Baris browser sama dengan VPN pada Tabel 4.6 membuktikan bahwa pergantian IP melalui VPN tidak membebaskan penyerang selama ia masih menggunakan browser yang sama. [isi: uraian hasil ulangan, termasuk percobaan yang gagal bila ada.]
+Akar masalah dari SQL injection adalah tercampurnya data dengan perintah SQL. Pada sistem ini, pencegahan utama dilakukan oleh Prisma yang menggunakan *query* terparameter, sehingga masukan selalu diperlakukan sebagai data. Adapun deteksi pola pada *middleware* berfungsi sebagai lapisan pemantauan, yaitu percobaan ditolak dan dicatat, Wazuh Manager memutuskan blokir melalui rule 110100, agent menuliskan aturan `deny`, dan Nginx menolak permintaan berikutnya. Jika dilihat dari lapisan OSI, serangan beserta penolakannya terjadi pada lapisan aplikasi, sedangkan blokir IP bekerja pada lapisan jaringan (Tabel 3.21). Baris browser sama dengan VPN pada Tabel 4.6 membuktikan bahwa pergantian IP melalui VPN tidak membebaskan penyerang selama ia masih menggunakan browser yang sama. Pada sepuluh ulangan yang tercatat pada 11 dan 15 Desember 2026 (Tabel 4.7), seluruh percobaan terdeteksi oleh rule 110100 (10/10 TP tanpa FN), seluruh notifikasi Telegram diterima (10/10), dan seluruh blokir IP terverifikasi (10/10), dengan rentang waktu deteksi 0,175–1,333 detik serta waktu blokir 0,851–2,824 detik.
 
 ### 4.6.2 S02 Web Defacement
 
@@ -1578,11 +1584,20 @@ Gambar 4.53. Bukti deteksi dan pemulihan S02.
 
 #### d. Rekap ulangan
 
-[isi: tabel rekap dengan format yang sama seperti Tabel 4.7, lima ulangan V1 dan lima ulangan V2.]
+Rekap sepuluh ulangan S02 ditunjukkan pada Tabel 4.9.
+
+Tabel 4.9. Rekap ulangan S02.
+
+| Ukuran | Hasil |
+|---|---|
+| Percobaan serangan yang terdeteksi (TP/serangan) | 10/10 (100%) |
+| Notifikasi Telegram diterima | 10/10 (100%) |
+| Blokir IP terverifikasi di Nginx | Tidak berlaku (kebijakan S02 tanpa blokir IP) |
+| Median waktu deteksi dan latensi notifikasi | 8,475 detik (rata-rata 11,905 detik) dan 2,554 detik (rata-rata 2,455 detik) |
 
 #### e. Pembahasan
 
-Pada uji pendahuluan tanggal 1 November 2026, penambahan file uji menghasilkan alert 110201 pukul 16.11.34, dan perubahan isinya menghasilkan alert 110200 pukul 16.12.02, yaitu kurang dari satu detik setelah perubahan dilakukan. Alert tersebut mencatat ukuran file, *hash* sebelum dan sesudah, serta isi perubahannya. Mode *whodata* menambahkan jawaban atas pertanyaan siapa yang mengubah file, yaitu pengguna yang login melalui SSH walaupun perubahan dilakukan dengan `sudo`. Blokir IP tidak digunakan karena perubahan dilakukan melalui SSH, bukan melalui HTTP yang disaring oleh Nginx, sehingga respons yang tepat adalah memulihkan file dan mencabut akses akun yang dipakai penyerang. Adapun varian V2 menunjukkan bahwa *defacement* yang paling merugikan tidak selalu terlihat pada tampilan toko, karena pelanggan tetap dapat berbelanja sementara dananya justru masuk ke akun pelaku. Cakupan FIM sendiri terbatas pada konfigurasi Nginx, `.env`, dan file *deploy* (Tabel 3.17). Penyerang dengan hak `sudo` secara teknis juga dapat mengubah kode sumber di folder `src` yang tidak dipantau, walaupun perubahan tersebut baru berdampak setelah *image* kontainer di-*build* ulang; hal ini dicatat sebagai keterbatasan penelitian. [isi: uraian hasil ulangan.]
+Pada uji pendahuluan tanggal 1 November 2026, penambahan file uji menghasilkan alert 110201 pukul 16.11.34, dan perubahan isinya menghasilkan alert 110200 pukul 16.12.02, yaitu kurang dari satu detik setelah perubahan dilakukan. Alert tersebut mencatat ukuran file, *hash* sebelum dan sesudah, serta isi perubahannya. Mode *whodata* menambahkan jawaban atas pertanyaan siapa yang mengubah file, yaitu pengguna yang login melalui SSH walaupun perubahan dilakukan dengan `sudo`. Blokir IP tidak digunakan karena perubahan dilakukan melalui SSH, bukan melalui HTTP yang disaring oleh Nginx, sehingga respons yang tepat adalah memulihkan file dan mencabut akses akun yang dipakai penyerang. Adapun varian V2 menunjukkan bahwa *defacement* yang paling merugikan tidak selalu terlihat pada tampilan toko, karena pelanggan tetap dapat berbelanja sementara dananya justru masuk ke akun pelaku. Cakupan FIM sendiri terbatas pada konfigurasi Nginx, `.env`, dan file *deploy* (Tabel 3.17). Penyerang dengan hak `sudo` secara teknis juga dapat mengubah kode sumber di folder `src` yang tidak dipantau, walaupun perubahan tersebut baru berdampak setelah *image* kontainer di-*build* ulang; hal ini dicatat sebagai keterbatasan penelitian. Pada sepuluh ulangan S02 tanggal 5 dan 15 Desember 2026 (Tabel 4.9), seluruh percobaan terdeteksi oleh rule 110200 (10/10 TP) dan seluruh pesan Telegram diterima (10/10). Waktu deteksi S02 lebih besar dibandingkan skenario HTTP (median 8,475 detik, rata-rata 11,905 detik, rentang 3,322–37,085 detik) karena khusus untuk FIM, Laporan Efektivitas menghitung waktu awal sejak tombol *Mulai* ditekan, sehingga jeda penguji saat menyunting dan menyimpan berkas di server ikut tercakup dalam durasi tersebut.
 
 ### 4.6.3 S03 Brute Force
 
@@ -1596,9 +1611,9 @@ Penguji menyiapkan file kamus kata sandi `kamus.txt` yang berisi lima tebakan (G
 
 #### c. Hasil
 
-Hasil pengujian ditunjukkan pada Tabel 4.9 dan Gambar 4.54.
+Hasil pengujian ditunjukkan pada Tabel 4.10 dan Gambar 4.54.
 
-Tabel 4.9. Hasil pengujian S03.
+Tabel 4.10. Hasil pengujian S03.
 
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
@@ -1651,11 +1666,20 @@ Gambar 4.54. Bukti deteksi dan respons S03.
 
 #### d. Rekap ulangan
 
-[isi: tabel rekap ulangan, pelanggan dan admin secara terpisah.]
+Rekap sepuluh ulangan S03 ditunjukkan pada Tabel 4.11.
+
+Tabel 4.11. Rekap ulangan S03.
+
+| Ukuran | Hasil |
+|---|---|
+| Percobaan serangan yang terdeteksi (TP/serangan) | 10/10 (100%, seluruhnya rule 110306 jalur pelanggan) |
+| Notifikasi Telegram diterima | 10/10 (100%) |
+| Blokir IP terverifikasi di Nginx | 10/10 (100%) |
+| Median waktu deteksi dan waktu blokir | 0,625 detik (rata-rata 0,511 detik) dan 2,797 detik (rata-rata 2,646 detik) |
 
 #### e. Pembahasan
 
-Skenario ini hanya menguji percobaan kata sandi dengan skrip, karena *brute force* nyata umumnya dijalankan dengan alat otomatis. Login gagal berulang dari browser tetap ditahan oleh aplikasi dengan penguncian login selama 15 menit setelah lima kegagalan sesuai CIS Benchmark [28], tetapi hal ini tidak dijadikan varian uji karena perilaku tersebut juga dapat dilakukan oleh pelanggan yang lupa kata sandi dan tidak memicu respons otomatis (Tabel 3.7). Blokir dijatuhkan karena permintaan login tanpa token Turnstile tidak mungkin dikirim dari browser biasa. Bahkan, skrip tidak pernah sampai ke tahap pemeriksaan kata sandi, karena permintaannya sudah ditolak pada tahap Turnstile, sehingga responsnya hanya berupa blokir IP. Ban perangkat tidak dijatuhkan karena skrip seperti `curl` tidak menyimpan *cookie* perangkat, sehingga setiap permintaannya tampak berasal dari perangkat baru, dan akun pun tidak di-*ban* karena akun yang ditebak adalah milik korban. Akibatnya, penyerang yang berganti IP, misalnya melalui VPN, dapat membuka situs kembali. Namun, pergantian IP tersebut tidak membuat tebakan kata sandi menjadi berhasil, karena setiap login dari skrip tetap ditolak pada pemeriksaan Turnstile, dan tiga percobaan dari IP baru kembali memicu rule 110306 beserta blokir. Hal ini terlihat pada percobaan pukul 22.19 WIB, yaitu ketika IP publik penguji telah berganti dari IP pada percobaan pukul 21.36 WIB, dan IP baru tersebut kembali diblokir 3,298 detik setelah serangan. Hal ini berbeda dari S01, yang ban perangkatnya tetap berlaku walaupun IP berganti karena serangan dilakukan dari browser (Tabel 4.6 baris browser sama dengan VPN). Selama pengujian, satu percobaan dilakukan setelah IP penguji dibuka secara manual dari dasbor ketika *timer* blokir sebelumnya masih berjalan. Pada kondisi itu, alert 110306 dan Telegram tetap terbit, tetapi blokir baru diabaikan oleh skrip respons, sesuai temuan pada Tabel 4.5 nomor 6. Percobaan tersebut tidak dihitung karena kondisi awalnya tidak terpenuhi, dan prosedur uji kemudian diperbaiki dengan menunggu blokir berakhir sendiri atau menggunakan IP lain. [isi: uraian hasil ulangan dan perbandingan pelanggan dengan admin.]
+Skenario ini hanya menguji percobaan kata sandi dengan skrip, karena *brute force* nyata umumnya dijalankan dengan alat otomatis. Login gagal berulang dari browser tetap ditahan oleh aplikasi dengan penguncian login selama 15 menit setelah lima kegagalan sesuai CIS Benchmark [28], tetapi hal ini tidak dijadikan varian uji karena perilaku tersebut juga dapat dilakukan oleh pelanggan yang lupa kata sandi dan tidak memicu respons otomatis (Tabel 3.7). Blokir dijatuhkan karena permintaan login tanpa token Turnstile tidak mungkin dikirim dari browser biasa. Bahkan, skrip tidak pernah sampai ke tahap pemeriksaan kata sandi, karena permintaannya sudah ditolak pada tahap Turnstile, sehingga responsnya hanya berupa blokir IP. Ban perangkat tidak dijatuhkan karena skrip seperti `curl` tidak menyimpan *cookie* perangkat, sehingga setiap permintaannya tampak berasal dari perangkat baru, dan akun pun tidak di-*ban* karena akun yang ditebak adalah milik korban. Akibatnya, penyerang yang berganti IP, misalnya melalui VPN, dapat membuka situs kembali. Namun, pergantian IP tersebut tidak membuat tebakan kata sandi menjadi berhasil, karena setiap login dari skrip tetap ditolak pada pemeriksaan Turnstile, dan tiga percobaan dari IP baru kembali memicu rule 110306 beserta blokir. Hal ini terlihat pada percobaan pukul 22.19 WIB, yaitu ketika IP publik penguji telah berganti dari IP pada percobaan pukul 21.36 WIB, dan IP baru tersebut kembali diblokir 3,298 detik setelah serangan. Hal ini berbeda dari S01, yang ban perangkatnya tetap berlaku walaupun IP berganti karena serangan dilakukan dari browser (Tabel 4.6 baris browser sama dengan VPN). Selama pengujian, satu percobaan dilakukan setelah IP penguji dibuka secara manual dari dasbor ketika *timer* blokir sebelumnya masih berjalan. Pada kondisi itu, alert 110306 dan Telegram tetap terbit, tetapi blokir baru diabaikan oleh skrip respons, sesuai temuan pada Tabel 4.5 nomor 6. Percobaan tersebut tidak dihitung karena kondisi awalnya tidak terpenuhi, dan prosedur uji kemudian diperbaiki dengan menunggu blokir berakhir sendiri atau menggunakan IP lain. Pada sepuluh ulangan S03 tanggal 6 dan 15 Desember 2026 (Tabel 4.11), seluruh percobaan pada jalur login pelanggan terdeteksi oleh rule 110306 (10/10 TP), Telegram terkirim 10/10, dan blokir IP terverifikasi 10/10 dengan rentang deteksi 0,080–1,112 detik serta waktu blokir 1,684–3,298 detik. Adapun seluruh ulangan resmi pada Laporan Efektivitas dijalankan terhadap jalur login pelanggan (rule 110306), sedangkan kesesuaian rule untuk jalur login administrator (rule 110307) telah diverifikasi melalui `wazuh-logtest` pada Tabel 4.4.
 
 ### 4.6.4 S04 Credential Stuffing
 
@@ -1669,9 +1693,9 @@ Penguji menyiapkan daftar kredensial `kamus2.txt` yang berisi empat pasangan ema
 
 #### c. Hasil
 
-Hasil pengujian ditunjukkan pada Tabel 4.10 dan Gambar 4.55.
+Hasil pengujian ditunjukkan pada Tabel 4.12 dan Gambar 4.55.
 
-Tabel 4.10. Hasil pengujian S04.
+Tabel 4.12. Hasil pengujian S04.
 
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
@@ -1725,11 +1749,20 @@ Gambar 4.55. Bukti deteksi dan respons S04.
 
 #### d. Rekap ulangan
 
-[isi: tabel rekap ulangan.]
+Rekap sepuluh ulangan S04 ditunjukkan pada Tabel 4.13.
+
+Tabel 4.13. Rekap ulangan S04.
+
+| Ukuran | Hasil |
+|---|---|
+| Percobaan serangan yang terdeteksi (TP/serangan) | 10/10 (100%) |
+| Notifikasi Telegram diterima | 10/10 (100%) |
+| Blokir IP terverifikasi di Nginx | 10/10 (100%) |
+| Median waktu deteksi dan waktu blokir | 0,361 detik (rata-rata 0,472 detik) dan 2,672 detik (rata-rata 2,556 detik) |
 
 #### e. Pembahasan
 
-*Credential stuffing* berbeda dari *brute force* karena setiap akun hanya dicoba sedikit, sehingga pembatas per akun tidak dapat mendeteksinya. Serangan nyata umumnya menggunakan daftar kredensial berukuran besar yang dijalankan dengan skrip, sehingga skenario ini hanya menguji varian skrip. Login gagal ke banyak akun dari browser tetap ditahan oleh aplikasi dengan penguncian login selama 15 menit, tetapi tidak dijadikan varian uji. Percobaan dengan skrip diblokir melalui rule 110402. Rule ini dipisahkan dari rule *brute force* 110306 berdasarkan penanda akun (`account_ref`, yaitu nilai *hash* dari email): tiga login skrip ke akun yang sama dari satu IP memicu 110306, sedangkan tiga login skrip ke akun yang berbeda memicu 110402, sehingga kedua serangan dapat dibedakan walaupun keduanya sama-sama ditolak pada pemeriksaan Turnstile sebelum kata sandi diperiksa. Pemisahan ini terlihat pada percobaan 7 Desember 2026, yaitu ketika empat login skrip ke empat email berbeda menghasilkan alert 110402, bukan 110306 seperti pada S03, dan IP penguji diblokir 2,398 detik setelah serangan. Karena permintaan ditolak pada tahap Turnstile, keberadaan akun maupun benar-tidaknya kata sandi pada daftar tidak memengaruhi hasil, sehingga penyerang juga tidak memperoleh informasi akun mana yang valid. Sama seperti S03, responsnya hanya berupa blokir IP tanpa ban perangkat maupun akun, sehingga halaman toko dapat dibuka kembali melalui VPN, sementara dari IP asal tetap dijawab 403. Pergantian IP tersebut tetap tidak membuat daftar kredensial dapat dicoba, karena setiap login dari skrip tetap ditolak pada pemeriksaan Turnstile, dan tiga percobaan dari IP baru akan kembali memicu rule 110402 beserta blokir, sebagaimana IP baru pada S03 juga kembali diblokir. [isi: uraian hasil ulangan.]
+*Credential stuffing* berbeda dari *brute force* karena setiap akun hanya dicoba sedikit, sehingga pembatas per akun tidak dapat mendeteksinya. Serangan nyata umumnya menggunakan daftar kredensial berukuran besar yang dijalankan dengan skrip, sehingga skenario ini hanya menguji varian skrip. Login gagal ke banyak akun dari browser tetap ditahan oleh aplikasi dengan penguncian login selama 15 menit, tetapi tidak dijadikan varian uji. Percobaan dengan skrip diblokir melalui rule 110402. Rule ini dipisahkan dari rule *brute force* 110306 berdasarkan penanda akun (`account_ref`, yaitu nilai *hash* dari email): tiga login skrip ke akun yang sama dari satu IP memicu 110306, sedangkan tiga login skrip ke akun yang berbeda memicu 110402, sehingga kedua serangan dapat dibedakan walaupun keduanya sama-sama ditolak pada pemeriksaan Turnstile sebelum kata sandi diperiksa. Pemisahan ini terlihat pada percobaan 7 Desember 2026, yaitu ketika empat login skrip ke empat email berbeda menghasilkan alert 110402, bukan 110306 seperti pada S03, dan IP penguji diblokir 2,398 detik setelah serangan. Karena permintaan ditolak pada tahap Turnstile, keberadaan akun maupun benar-tidaknya kata sandi pada daftar tidak memengaruhi hasil, sehingga penyerang juga tidak memperoleh informasi akun mana yang valid. Sama seperti S03, responsnya hanya berupa blokir IP tanpa ban perangkat maupun akun, sehingga halaman toko dapat dibuka kembali melalui VPN, sementara dari IP asal tetap dijawab 403. Pergantian IP tersebut tetap tidak membuat daftar kredensial dapat dicoba, karena setiap login dari skrip tetap ditolak pada pemeriksaan Turnstile, dan tiga percobaan dari IP baru akan kembali memicu rule 110402 beserta blokir, sebagaimana IP baru pada S03 juga kembali diblokir. Pada sepuluh ulangan S04 tanggal 7 dan 15 Desember 2026 (Tabel 4.13), seluruh percobaan dikenali secara tepat oleh rule 110402 tanpa tertukar dengan rule 110306 (10/10 TP), dengan Telegram 10/10, blokir IP 10/10, rentang deteksi 0,053–1,118 detik, serta rentang waktu blokir 1,210–3,104 detik.
 
 ### 4.6.5 S05 Akses Pesanan Milik Akun Lain (BOLA)
 
@@ -1743,9 +1776,9 @@ Akun A (ADITYA) login di browser Chromium dan membuka riwayat pesanannya untuk m
 
 #### c. Hasil
 
-Hasil pengujian ditunjukkan pada Tabel 4.11 dan Gambar 4.56.
+Hasil pengujian ditunjukkan pada Tabel 4.14 dan Gambar 4.56.
 
-Tabel 4.11. Hasil pengujian S05.
+Tabel 4.14. Hasil pengujian S05.
 
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
@@ -1821,11 +1854,20 @@ Gambar 4.56. Bukti deteksi dan respons S05.
 
 #### d. Rekap ulangan
 
-[isi: tabel rekap.]
+Rekap sepuluh ulangan S05 ditunjukkan pada Tabel 4.15.
+
+Tabel 4.15. Rekap ulangan S05.
+
+| Ukuran | Hasil |
+|---|---|
+| Percobaan serangan yang terdeteksi (TP/serangan) | 10/10 (100%) |
+| Notifikasi Telegram diterima | 10/10 (100%) |
+| Blokir IP terverifikasi di Nginx | 10/10 (100%) |
+| Median waktu deteksi dan waktu blokir | 0,641 detik (rata-rata 0,840 detik) dan 2,663 detik (rata-rata 2,574 detik) |
 
 #### e. Pembahasan
 
-Kode pesanan hanya berfungsi mengidentifikasi objek, bukan membuktikan hak akses. Server mencocokkan pemilik pesanan dengan akun yang sedang login pada setiap *query*, sehingga akun lain hanya akan menerima 404. Jawaban 404, dan bukan 403, sengaja dipilih agar penyerang tidak dapat mengetahui apakah kode pesanan tersebut benar-benar ada. Karena satu kali akses yang salah dapat terjadi akibat salah ketik kode, blokir baru dilakukan setelah pola tersebut berulang. Pada skenario ini, akun B ikut dibatasi karena pelakunya adalah pemilik akun itu sendiri. Percobaan 10 Desember 2026 memperlihatkan tiga lapis respons yang bekerja secara bersamaan. Lapis pertama adalah blokir IP di Nginx, yang menolak semua browser dari IP tersebut. Lapis kedua adalah pembatasan perangkat berdasarkan *cookie*, yang tetap menolak Firefox walaupun IP-nya berganti melalui VPN, bahkan memblokir IP VPN tersebut melalui rule 111102. Adapun lapis ketiga adalah pembatasan akun, yang menolak login ke akun B dari komputer lain dengan IP lain. Dengan demikian, penyerang baru dapat memakai akun B lagi setelah ketiga lapis tersebut berakhir. Hal ini berbeda dari S03 dan S04, yang hanya memblokir IP karena skrip tidak membawa *cookie* perangkat dan akun yang diserang adalah milik korban. Pembatasan akun juga mencabut sesi yang sedang berjalan seketika, sehingga permintaan ke-4 pada skrip sudah dijawab 401 walaupun blokir IP di Nginx belum sepenuhnya berlaku. Masa pembatasan perangkat pada percobaan ini tetap 30 menit walaupun perangkat tersebut sudah tercatat sebagai pelanggaran ke-3, sesuai kebijakan durasi tetap pada Tabel 3.8, sehingga ketiga lapis respons memiliki masa pulih yang sama dan mudah dijelaskan. [isi: uraian hasil ulangan.]
+Kode pesanan hanya berfungsi mengidentifikasi objek, bukan membuktikan hak akses. Server mencocokkan pemilik pesanan dengan akun yang sedang login pada setiap *query*, sehingga akun lain hanya akan menerima 404. Jawaban 404, dan bukan 403, sengaja dipilih agar penyerang tidak dapat mengetahui apakah kode pesanan tersebut benar-benar ada. Karena satu kali akses yang salah dapat terjadi akibat salah ketik kode, blokir baru dilakukan setelah pola tersebut berulang. Pada skenario ini, akun B ikut dibatasi karena pelakunya adalah pemilik akun itu sendiri. Percobaan 10 Desember 2026 memperlihatkan tiga lapis respons yang bekerja secara bersamaan. Lapis pertama adalah blokir IP di Nginx, yang menolak semua browser dari IP tersebut. Lapis kedua adalah pembatasan perangkat berdasarkan *cookie*, yang tetap menolak Firefox walaupun IP-nya berganti melalui VPN, bahkan memblokir IP VPN tersebut melalui rule 111102. Adapun lapis ketiga adalah pembatasan akun, yang menolak login ke akun B dari komputer lain dengan IP lain. Dengan demikian, penyerang baru dapat memakai akun B lagi setelah ketiga lapis tersebut berakhir. Hal ini berbeda dari S03 dan S04, yang hanya memblokir IP karena skrip tidak membawa *cookie* perangkat dan akun yang diserang adalah milik korban. Pembatasan akun juga mencabut sesi yang sedang berjalan seketika, sehingga permintaan ke-4 pada skrip sudah dijawab 401 walaupun blokir IP di Nginx belum sepenuhnya berlaku. Masa pembatasan perangkat pada percobaan ini tetap 30 menit walaupun perangkat tersebut sudah tercatat sebagai pelanggaran ke-3, sesuai kebijakan durasi tetap pada Tabel 3.8, sehingga ketiga lapis respons memiliki masa pulih yang sama dan mudah dijelaskan. Pada sepuluh ulangan S05 tanggal 10 dan 15 Desember 2026 (Tabel 4.15), seluruh percobaan menghasilkan alert 110501 (10/10 TP), Telegram 10/10, dan blokir IP 10/10 dengan rentang waktu deteksi 0,026–1,759 detik serta waktu blokir 1,088–3,325 detik. Selama ulangan beruntun dalam jendela kurang dari sepuluh menit, kontainer aplikasi diaktifkan ulang antarpercobaan untuk mereset penghitung memori pembatasan akun dan perangkat sehingga tiga permintaan 404 selalu tercapai sebelum sesi dicabut.
 
 ### 4.6.6 S06 Checkout Abuse (Pesanan oleh Bot)
 
@@ -1839,9 +1881,9 @@ Dari IP uji, skrip `curl` mengirim permintaan *checkout* tanpa token Turnstile y
 
 #### c. Hasil
 
-Hasil pengujian ditunjukkan pada Tabel 4.12 dan Gambar 4.57.
+Hasil pengujian ditunjukkan pada Tabel 4.16 dan Gambar 4.57.
 
-Tabel 4.12. Hasil pengujian S06.
+Tabel 4.16. Hasil pengujian S06.
 
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
@@ -1892,11 +1934,20 @@ Gambar 4.57. Bukti deteksi dan respons S06.
 
 #### d. Rekap ulangan
 
-[isi: tabel rekap dengan format yang sama seperti Tabel 4.7.]
+Rekap sepuluh ulangan S06 ditunjukkan pada Tabel 4.17.
+
+Tabel 4.17. Rekap ulangan S06.
+
+| Ukuran | Hasil |
+|---|---|
+| Percobaan serangan yang terdeteksi (TP/serangan) | 10/10 (100%) |
+| Notifikasi Telegram diterima | 10/10 (100%) |
+| Blokir IP terverifikasi di Nginx | 10/10 (100%) |
+| Median waktu deteksi dan waktu blokir | 0,698 detik (rata-rata 0,627 detik) dan 2,388 detik (rata-rata 2,437 detik) |
 
 #### e. Pembahasan
 
-Browser pelanggan yang sah selalu memperoleh token Turnstile sebelum *checkout*, sehingga permintaan berulang tanpa token hanya mungkin berasal dari skrip. Satu kali kegagalan token memang dapat terjadi pada pelanggan, misalnya karena token kedaluwarsa, sehingga rule 110602 hanya mencatat kejadian tersebut. Namun, tiga kegagalan dalam lima menit dari IP yang sama akan memicu rule 110603 yang memblokir IP. Batas tiga pesanan belum dibayar per akun tetap berlaku sebagai pengaman bisnis, tetapi penolakan karena batas tersebut hanya dicatat, karena dapat dialami oleh pelanggan yang lupa membayar. Pada uji pendahuluan sebelumnya, pesanan yang ditolak karena batas tersebut awalnya hanya membuat halaman dimuat ulang, sehingga kemudian ditambahkan pesan penjelasan bagi pelanggan. Percobaan 9 Desember 2026 memperlihatkan bahwa token Turnstile diperiksa sebelum data produk diproses, sehingga ketiga permintaan bot langsung ditolak tanpa membentuk pesanan. Permintaan ketiga memicu rule 110603 dalam waktu kurang dari satu detik, lalu IP penguji diblokir sekitar dua detik setelah alert. Karena skrip tidak menyimpan *cookie* perangkat dan tidak login, tidak ada pembatasan perangkat maupun akun, sehingga penguji dapat kembali membuka situs setelah berganti IP melalui VPN. Hal ini menunjukkan bahwa blokir IP efektif menghentikan bot dari IP yang sama, tetapi bot yang berganti IP tetap akan tertahan oleh kewajiban token Turnstile pada setiap *checkout*.
+Browser pelanggan yang sah selalu memperoleh token Turnstile sebelum *checkout*, sehingga permintaan berulang tanpa token hanya mungkin berasal dari skrip. Satu kali kegagalan token memang dapat terjadi pada pelanggan, misalnya karena token kedaluwarsa, sehingga rule 110602 hanya mencatat kejadian tersebut. Namun, tiga kegagalan dalam lima menit dari IP yang sama akan memicu rule 110603 yang memblokir IP. Batas tiga pesanan belum dibayar per akun tetap berlaku sebagai pengaman bisnis, tetapi penolakan karena batas tersebut hanya dicatat, karena dapat dialami oleh pelanggan yang lupa membayar. Pada uji pendahuluan sebelumnya, pesanan yang ditolak karena batas tersebut awalnya hanya membuat halaman dimuat ulang, sehingga kemudian ditambahkan pesan penjelasan bagi pelanggan. Percobaan 9 Desember 2026 memperlihatkan bahwa token Turnstile diperiksa sebelum data produk diproses, sehingga ketiga permintaan bot langsung ditolak tanpa membentuk pesanan. Permintaan ketiga memicu rule 110603 dalam waktu kurang dari satu detik, lalu IP penguji diblokir sekitar dua detik setelah alert. Karena skrip tidak menyimpan *cookie* perangkat dan tidak login, tidak ada pembatasan perangkat maupun akun, sehingga penguji dapat kembali membuka situs setelah berganti IP melalui VPN. Hal ini menunjukkan bahwa blokir IP efektif menghentikan bot dari IP yang sama, tetapi bot yang berganti IP tetap akan tertahan oleh kewajiban token Turnstile pada setiap *checkout*. Pada sepuluh ulangan S06 tanggal 9 dan 16 Desember 2026 (Tabel 4.17), seluruh percobaan terdeteksi oleh rule 110603 (10/10 TP), Telegram terkirim 10/10, dan blokir IP terverifikasi 10/10 dengan rentang deteksi 0,117–0,943 detik serta waktu blokir 2,087–2,992 detik.
 ### 4.6.7 S07 Voucher Abuse (Manipulasi Nilai Diskon)
 
 #### a. Tujuan dan kondisi awal
@@ -1909,9 +1960,9 @@ Dari IP uji, penguji yang sudah login dengan akun uji membuka halaman *checkout*
 
 #### c. Hasil
 
-Hasil pengujian ditunjukkan pada Tabel 4.13 dan Gambar 4.58.
+Hasil pengujian ditunjukkan pada Tabel 4.18 dan Gambar 4.58.
 
-Tabel 4.13. Hasil pengujian S07.
+Tabel 4.18. Hasil pengujian S07.
 
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
@@ -1979,11 +2030,20 @@ Gambar 4.58. Bukti deteksi dan respons S07.
 
 #### d. Rekap ulangan
 
-[isi: tabel rekap.]
+Rekap sepuluh ulangan S07 ditunjukkan pada Tabel 4.19.
+
+Tabel 4.19. Rekap ulangan S07.
+
+| Ukuran | Hasil |
+|---|---|
+| Percobaan serangan yang terdeteksi (TP/serangan) | 10/10 (100%) |
+| Notifikasi Telegram diterima | 10/10 (100%) |
+| Blokir IP terverifikasi di Nginx | 10/10 (100%) |
+| Median waktu deteksi dan waktu blokir | 0,431 detik (rata-rata 0,603 detik) dan 2,425 detik (rata-rata 2,360 detik) |
 
 #### e. Pembahasan
 
-Diskon dihitung ulang di server berdasarkan data voucher, sehingga nilai yang dikirim browser tidak pernah dipakai. Tampilan toko juga tidak pernah mengirim kolom diskon atau total harga, sehingga permintaan yang membawa kolom tersebut pasti sudah diubah dengan sengaja. Oleh karena itu, percobaan ini langsung diblokir tanpa menunggu pola berulang. Karena pengubahan dilakukan dari browser milik pelanggan yang sedang login, aplikasi juga membatasi perangkat dan akun tersebut, sehingga pelaku tidak dapat melanjutkan hanya dengan berganti IP melalui VPN. Hal ini terlihat pada pengujian: Firefox yang sama tetap ditolak melalui VPN, dan IP VPN yang dipakai ikut diblokir oleh rule 111102 tanpa penguji mengulang serangan. Sebaliknya, browser lain melalui VPN lokasi berbeda tetap dapat membuka situs, sehingga pembatasan hanya mengenai perangkat dan akun pelaku. Pengujian difokuskan pada manipulasi nilai diskon; adapun manipulasi kolom total harga ditangani oleh rule 110702 yang sama sehingga tidak diuji sebagai varian terpisah. Pemakaian ulang voucher sekali pakai tetap ditolak dan dicatat sebagai rule 110701 tanpa blokir, karena pelanggan dapat saja lupa bahwa vouchernya sudah dipakai. Adapun penukaran bersamaan diatur bergiliran dengan penguncian transaksi PostgreSQL, sehingga kuota tidak terlampaui. [isi: uraian hasil ulangan.]
+Diskon dihitung ulang di server berdasarkan data voucher, sehingga nilai yang dikirim browser tidak pernah dipakai. Tampilan toko juga tidak pernah mengirim kolom diskon atau total harga, sehingga permintaan yang membawa kolom tersebut pasti sudah diubah dengan sengaja. Oleh karena itu, percobaan ini langsung diblokir tanpa menunggu pola berulang. Karena pengubahan dilakukan dari browser milik pelanggan yang sedang login, aplikasi juga membatasi perangkat dan akun tersebut, sehingga pelaku tidak dapat melanjutkan hanya dengan berganti IP melalui VPN. Hal ini terlihat pada pengujian: Firefox yang sama tetap ditolak melalui VPN, dan IP VPN yang dipakai ikut diblokir oleh rule 111102 tanpa penguji mengulang serangan. Sebaliknya, browser lain melalui VPN lokasi berbeda tetap dapat membuka situs, sehingga pembatasan hanya mengenai perangkat dan akun pelaku. Pengujian difokuskan pada manipulasi nilai diskon; adapun manipulasi kolom total harga ditangani oleh rule 110702 yang sama sehingga tidak diuji sebagai varian terpisah. Pemakaian ulang voucher sekali pakai tetap ditolak dan dicatat sebagai rule 110701 tanpa blokir, karena pelanggan dapat saja lupa bahwa vouchernya sudah dipakai. Adapun penukaran bersamaan diatur bergiliran dengan penguncian transaksi PostgreSQL, sehingga kuota tidak terlampaui. Pada sepuluh ulangan S07 tanggal 9 dan 16 Desember 2026 (Tabel 4.19), seluruh upaya penyisipan kolom diskon palsu terdeteksi oleh rule 110702 (10/10 TP), Telegram 10/10, dan blokir IP 10/10, dengan rentang waktu deteksi 0,065–1,265 detik serta waktu blokir 1,830–2,708 detik.
 ### 4.6.8 S08 Cross-Site Scripting (XSS)
 
 #### a. Tujuan dan kondisi awal
@@ -1996,9 +2056,9 @@ Dari IP uji, penguji membuka halaman utama dengan Firefox sehingga *cookie* pera
 
 #### c. Hasil
 
-Pada uji pendahuluan 2 November 2026, aplikasi mencatat `xss_attempt`, menerapkan pembatasan perangkat, dan menjawab akses berikutnya dengan status 403. Adapun hasil pengujian resmi ditunjukkan pada Tabel 4.14 dan Gambar 4.59.
+Pada uji pendahuluan 2 November 2026, aplikasi mencatat `xss_attempt`, menerapkan pembatasan perangkat, dan menjawab akses berikutnya dengan status 403. Adapun hasil pengujian resmi ditunjukkan pada Tabel 4.20 dan Gambar 4.59.
 
-Tabel 4.14. Hasil pengujian S08.
+Tabel 4.20. Hasil pengujian S08.
 
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
@@ -2066,11 +2126,20 @@ Gambar 4.59. Bukti deteksi dan respons S08.
 
 #### d. Rekap ulangan
 
-[isi: tabel rekap.]
+Rekap sepuluh ulangan S08 ditunjukkan pada Tabel 4.21.
+
+Tabel 4.21. Rekap ulangan S08.
+
+| Ukuran | Hasil |
+|---|---|
+| Percobaan serangan yang terdeteksi (TP/serangan) | 10/10 (100%) |
+| Notifikasi Telegram diterima | 10/10 (100%) |
+| Blokir IP terverifikasi di Nginx | 10/10 (100%) |
+| Median waktu deteksi dan waktu blokir | 0,492 detik (rata-rata 0,599 detik) dan 2,130 detik (rata-rata 2,006 detik) |
 
 #### e. Pembahasan
 
-Pencegahan utama terhadap XSS adalah *output encoding* React yang menampilkan masukan sebagai teks, bukan sebagai kode. Adapun deteksi pola setelah *decode* URL berfungsi sebagai lapisan pemantauan. Sebelum perbaikan pada Tabel 4.5 nomor 3, masukan yang sudah ter-*encode* sempat lolos dari deteksi, sehingga *decode* bertahap menjadi bagian penting dari skenario ini. [isi: uraian hasil ulangan dan kemungkinan salah deteksi pada teks biasa.]
+Pencegahan utama terhadap XSS adalah *output encoding* React yang menampilkan masukan sebagai teks, bukan sebagai kode. Adapun deteksi pola setelah *decode* URL berfungsi sebagai lapisan pemantauan. Sebelum perbaikan pada Tabel 4.5 nomor 3, masukan yang sudah ter-*encode* sempat lolos dari deteksi, sehingga *decode* bertahap menjadi bagian penting dari skenario ini. Pada sepuluh ulangan S08 tanggal 10 dan 16 Desember 2026 (Tabel 4.21), seluruh percobaan terdeteksi oleh rule 110800 (10/10 TP), seluruh notifikasi Telegram diterima tanpa kegagalan format HTML setelah perbaikan Tabel 4.5 nomor 19 (10/10), dan blokir IP terverifikasi 10/10 dengan rentang deteksi 0,106–1,526 detik serta waktu blokir 1,013–2,336 detik. Adapun pencarian kata kunci biasa pada sepuluh ulangan SN tidak memicu salah deteksi karena pola XSS hanya mencocokkan tag skrip dan atribut pengendali kejadian yang tidak muncul pada teks pencarian produk.
 
 ### 4.6.9 S09 Manipulasi Webhook Pembayaran
 
@@ -2084,9 +2153,9 @@ Pada 10 Desember 2026, penguji terlebih dahulu memastikan dari terminal Kali Lin
 
 #### c. Hasil
 
-Hasil pengujian ditunjukkan pada Tabel 4.15 dan Gambar 4.60.
+Hasil pengujian ditunjukkan pada Tabel 4.22 dan Gambar 4.60.
 
-Tabel 4.15. Hasil pengujian S09.
+Tabel 4.22. Hasil pengujian S09.
 
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
@@ -2145,11 +2214,20 @@ Gambar 4.60. Bukti deteksi dan respons S09.
 
 #### d. Rekap ulangan
 
-[isi: tabel rekap.]
+Rekap sepuluh ulangan S09 ditunjukkan pada Tabel 4.23.
+
+Tabel 4.23. Rekap ulangan S09.
+
+| Ukuran | Hasil |
+|---|---|
+| Percobaan serangan yang terdeteksi (TP/serangan) | 10/10 (100%) |
+| Notifikasi Telegram diterima | 10/10 (100%) |
+| Blokir IP terverifikasi di Nginx | 10/10 (100%) |
+| Median waktu deteksi dan waktu blokir | 1,116 detik (rata-rata 1,001 detik) dan 2,026 detik (rata-rata 2,236 detik) |
 
 #### e. Pembahasan
 
-Tanda tangan SHA-512 hanya dapat dibuat oleh pihak yang mengetahui *server key*, sehingga pemberitahuan palsu dapat dibedakan dari pemberitahuan asli Midtrans. Skenario ini hanya menguji tanda tangan yang salah, karena penyerang tanpa *server key* memang tidak dapat membuat tanda tangan yang sah. Pencocokan nominal dengan data pesanan (rule 110901) tetap diterapkan sebagai pengaman tambahan, tetapi tidak diuji sebagai varian karena pemberitahuan bertanda tangan sah dengan nominal palsu hanya mungkin dibuat apabila *server key* sudah bocor. Pengirim pemberitahuan palsu diblokir karena pelanggan tidak pernah mengirim pemberitahuan pembayaran. Adapun daftar pengecualian IP Midtrans berfungsi mencegah blokir mengenai pengirim yang sah apabila terjadi salah konfigurasi *server key*. [isi: uraian hasil ulangan.]
+Tanda tangan SHA-512 hanya dapat dibuat oleh pihak yang mengetahui *server key*, sehingga pemberitahuan palsu dapat dibedakan dari pemberitahuan asli Midtrans. Skenario ini hanya menguji tanda tangan yang salah, karena penyerang tanpa *server key* memang tidak dapat membuat tanda tangan yang sah. Pencocokan nominal dengan data pesanan (rule 110901) tetap diterapkan sebagai pengaman tambahan, tetapi tidak diuji sebagai varian karena pemberitahuan bertanda tangan sah dengan nominal palsu hanya mungkin dibuat apabila *server key* sudah bocor. Pengirim pemberitahuan palsu diblokir karena pelanggan tidak pernah mengirim pemberitahuan pembayaran. Adapun daftar pengecualian IP Midtrans berfungsi mencegah blokir mengenai pengirim yang sah apabila terjadi salah konfigurasi *server key*. Pada sepuluh ulangan S09 tanggal 10 dan 16 Desember 2026 (Tabel 4.23), seluruh pemberitahuan palsu ditolak 403 dan terdeteksi oleh rule 110900 (10/10 TP), Telegram 10/10, serta blokir IP 10/10 dengan rentang deteksi 0,019–1,846 detik dan waktu blokir 1,321–3,623 detik.
 ### 4.6.10 S10 Reset Password Abuse
 
 #### a. Tujuan dan kondisi awal
@@ -2162,9 +2240,9 @@ Pada 10 Desember 2026 pukul 23.58 WIB, penguji memastikan dari terminal bahwa IP
 
 #### c. Hasil
 
-Hasil pengujian ditunjukkan pada Tabel 4.16 dan Gambar 4.61.
+Hasil pengujian ditunjukkan pada Tabel 4.24 dan Gambar 4.61.
 
-Tabel 4.16. Hasil pengujian S10.
+Tabel 4.24. Hasil pengujian S10.
 
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
@@ -2249,11 +2327,20 @@ Gambar 4.61. Bukti deteksi dan respons S10.
 
 #### d. Rekap ulangan
 
-[isi: tabel rekap dengan format yang sama seperti Tabel 4.7.]
+Rekap sepuluh ulangan S10 ditunjukkan pada Tabel 4.25.
+
+Tabel 4.25. Rekap ulangan S10.
+
+| Ukuran | Hasil |
+|---|---|
+| Percobaan serangan yang terdeteksi (TP/serangan) | 10/10 (100%) |
+| Notifikasi Telegram diterima | 10/10 (100%) |
+| Blokir IP terverifikasi di Nginx | 10/10 (100%) |
+| Median waktu deteksi dan waktu blokir | 0,245 detik (rata-rata 0,374 detik) dan 2,421 detik (rata-rata 2,489 detik) |
 
 #### e. Pembahasan
 
-Token reset terdiri atas 32 bita acak, disimpan dalam bentuk *hash*, berlaku selama satu jam, dan hanya dapat dipakai satu kali, sehingga menebak token yang sah secara praktis tidak mungkin dilakukan. Walaupun demikian, percobaannya tetap perlu dikenali karena menunjukkan adanya niat untuk mengambil alih akun. Tautan yang diterima pelanggan selalu berisi token yang diterbitkan oleh server, sehingga token yang tidak dikenal hanya muncul apabila token tersebut diketik, diubah, atau ditebak sendiri. Pelanggan yang membuka tautan lama hanya akan menghasilkan penolakan karena kedaluwarsa atau sudah dipakai, yang dicatat tanpa blokir. Tautan reset juga dibuat dari alamat aplikasi pada konfigurasi server, bukan dari header permintaan, sehingga tautan tidak dapat dibelokkan ke situs penyerang. Selain itu, fitur lupa kata sandi memberikan pesan dan waktu respons yang sama untuk email terdaftar maupun tidak terdaftar (Tabel 4.5 nomor 10), sehingga penyerang tidak dapat memanfaatkan fitur ini untuk mengetahui email yang terdaftar. Formulir reset dilindungi Turnstile yang diperiksa sebelum token dicocokkan, sehingga penebakan token tidak dapat dijalankan dengan skrip dan hanya dapat dilakukan dari browser. Karena itu, perangkat penebak dapat dikenali melalui *cookie*-nya dan dibatasi bersamaan dengan blokir IP. Hasil pengujian menunjukkan bahwa tanpa pembatasan perangkat, penyerang cukup berganti VPN untuk memperoleh jatah tebakan baru, sedangkan dengan pembatasan perangkat, percobaan dari IP baru tetap ditolak dan IP baru tersebut ikut diblokir. [isi: uraian hasil ulangan.]
+Token reset terdiri atas 32 bita acak, disimpan dalam bentuk *hash*, berlaku selama satu jam, dan hanya dapat dipakai satu kali, sehingga menebak token yang sah secara praktis tidak mungkin dilakukan. Walaupun demikian, percobaannya tetap perlu dikenali karena menunjukkan adanya niat untuk mengambil alih akun. Tautan yang diterima pelanggan selalu berisi token yang diterbitkan oleh server, sehingga token yang tidak dikenal hanya muncul apabila token tersebut diketik, diubah, atau ditebak sendiri. Pelanggan yang membuka tautan lama hanya akan menghasilkan penolakan karena kedaluwarsa atau sudah dipakai, yang dicatat tanpa blokir. Tautan reset juga dibuat dari alamat aplikasi pada konfigurasi server, bukan dari header permintaan, sehingga tautan tidak dapat dibelokkan ke situs penyerang. Selain itu, fitur lupa kata sandi memberikan pesan dan waktu respons yang sama untuk email terdaftar maupun tidak terdaftar (Tabel 4.5 nomor 10), sehingga penyerang tidak dapat memanfaatkan fitur ini untuk mengetahui email yang terdaftar. Formulir reset dilindungi Turnstile yang diperiksa sebelum token dicocokkan, sehingga penebakan token tidak dapat dijalankan dengan skrip dan hanya dapat dilakukan dari browser. Karena itu, perangkat penebak dapat dikenali melalui *cookie*-nya dan dibatasi bersamaan dengan blokir IP. Hasil pengujian menunjukkan bahwa tanpa pembatasan perangkat, penyerang cukup berganti VPN untuk memperoleh jatah tebakan baru, sedangkan dengan pembatasan perangkat, percobaan dari IP baru tetap ditolak dan IP baru tersebut ikut diblokir. Pada sepuluh ulangan S10 tanggal 10 dan 16 Desember 2026 (Tabel 4.25), seluruh rangkaian tiga token palsu terdeteksi oleh rule 111003 (10/10 TP), Telegram 10/10, dan blokir IP 10/10, sekaligus mencatat waktu deteksi tercepat di antara seluruh skenario (rata-rata 0,374 detik, median 0,245 detik, rentang 0,013–1,000 detik) dengan waktu blokir 1,549–3,535 detik.
 
 ### 4.6.11 SN Pembelian Produk oleh Pelanggan (Skenario Normal)
 
@@ -2267,9 +2354,9 @@ Penguji berperan sebagai pelanggan dan menjalankan ketujuh tahap pada Tabel 3.23
 
 #### c. Hasil
 
-Hasil pengujian pada ulangan pertama ditunjukkan pada Tabel 4.17 dan Gambar 4.62.
+Hasil pengujian pada ulangan pertama ditunjukkan pada Tabel 4.26 dan Gambar 4.62.
 
-Tabel 4.17. Hasil pengujian SN.
+Tabel 4.26. Hasil pengujian SN.
 
 | Tahap | Hasil yang diharapkan | Hasil teramati |
 |---|---|---|
@@ -2318,9 +2405,9 @@ Gambar 4.62. Bukti alur pembelian normal SN.
 
 #### d. Rekap ulangan
 
-Hasil dari sepuluh ulangan ditunjukkan pada Tabel 4.18.
+Hasil dari sepuluh ulangan ditunjukkan pada Tabel 4.27.
 
-Tabel 4.18. Rekap ulangan SN.
+Tabel 4.27. Rekap ulangan SN.
 
 | Ukuran | Hasil |
 |---|---|
@@ -2354,9 +2441,9 @@ Setelah kedua layanan Wazuh dihentikan, penguji menjalankan S01 sampai S10 masin
 
 #### c. Hasil
 
-Perbandingan apa yang dialami penyerang dan apa yang tampak pada web di kedua kondisi ditunjukkan pada Tabel 4.19 dan Gambar 4.64, sedangkan bukti ketiadaan alert, notifikasi Telegram, dan blokir IP pada kedua sesi pengujian ditunjukkan pada Gambar 4.65. Kolom Wazuh aktif diambil dari hasil Subbab 4.6.1 sampai Subbab 4.6.10.
+Perbandingan apa yang dialami penyerang dan apa yang tampak pada web di kedua kondisi ditunjukkan pada Tabel 4.28 dan Gambar 4.64, sedangkan bukti ketiadaan alert, notifikasi Telegram, dan blokir IP pada kedua sesi pengujian ditunjukkan pada Gambar 4.65. Kolom Wazuh aktif diambil dari hasil Subbab 4.6.1 sampai Subbab 4.6.10.
 
-Tabel 4.19. Dampak serangan saat Wazuh aktif dan nonaktif.
+Tabel 4.28. Dampak serangan saat Wazuh aktif dan nonaktif.
 
 | Skenario | Wazuh aktif | Wazuh nonaktif (diharapkan) | Hasil teramati saat nonaktif |
 |---|---|---|---|
@@ -2501,53 +2588,53 @@ Gambar 4.65. Bukti ketiadaan alert Wazuh, notifikasi Telegram, dan blokir IP pad
 
 #### d. Pembahasan
 
-Hasil pengujian pada kondisi nonaktif menunjukkan bahwa mematikan Wazuh tidak membuat serangan berhasil menembus aplikasi, karena pencegahan setiap serangan berada pada aplikasi itu sendiri, seperti *query* terparameter Prisma, *output encoding* React, Turnstile, pemeriksaan pemilik pesanan, dan verifikasi tanda tangan *webhook*. Namun, tanpa Wazuh tidak ada pihak yang mengetahui serangan tersebut, sehingga penyerang dapat terus mencoba dari IP yang sama. Hal yang berbeda terjadi pada S02, karena perubahan file melalui SSH tidak melewati aplikasi. Perubahan tersebut tetap berhasil pada kedua kondisi, tetapi hanya dapat diketahui melalui FIM Wazuh, sehingga pada kondisi nonaktif serangan S02 berhasil tanpa diketahui siapa pun. Pengujian dilaksanakan dalam dua sesi, yaitu pada 11 Desember 2026 pukul 00.46–01.06 WIB (S03 dan S10) serta 14 Desember 2026 pukul 14.32–15.53 WIB (S01, S02, dan S04 sampai S09). Seluruh hasil teramati pada Tabel 4.19 sesuai dengan perilaku yang diharapkan: kontrol pencegahan pada aplikasi tetap menolak sembilan skenario berbasis HTTP (S01 dan S03 sampai S10), termasuk pembatasan perangkat dan akun pada S01, S05, S07, S08, serta S10 yang tetap berjalan tanpa Wazuh (terbukti dari penolakan login akun B di browser lain pada S05). Namun, karena jalur pemantauan terputus, tidak ada satu pun alert, pesan Telegram, maupun blokir IP baru yang terbit pada kedua rentang waktu tersebut (Gambar 4.65), sehingga browser lain pada IP yang sama tetap membuka toko (200) dan perubahan tampilan pada S02 berlangsung tanpa diketahui administrator. Perbandingan kedua kondisi secara menyeluruh dibahas pada Subbab 4.8.
+Hasil pengujian pada kondisi nonaktif menunjukkan bahwa mematikan Wazuh tidak membuat serangan berhasil menembus aplikasi, karena pencegahan setiap serangan berada pada aplikasi itu sendiri, seperti *query* terparameter Prisma, *output encoding* React, Turnstile, pemeriksaan pemilik pesanan, dan verifikasi tanda tangan *webhook*. Namun, tanpa Wazuh tidak ada pihak yang mengetahui serangan tersebut, sehingga penyerang dapat terus mencoba dari IP yang sama. Hal yang berbeda terjadi pada S02, karena perubahan file melalui SSH tidak melewati aplikasi. Perubahan tersebut tetap berhasil pada kedua kondisi, tetapi hanya dapat diketahui melalui FIM Wazuh, sehingga pada kondisi nonaktif serangan S02 berhasil tanpa diketahui siapa pun. Pengujian dilaksanakan dalam dua sesi, yaitu pada 11 Desember 2026 pukul 00.46–01.06 WIB (S03 dan S10) serta 14 Desember 2026 pukul 14.32–15.53 WIB (S01, S02, dan S04 sampai S09). Seluruh hasil teramati pada Tabel 4.28 sesuai dengan perilaku yang diharapkan: kontrol pencegahan pada aplikasi tetap menolak sembilan skenario berbasis HTTP (S01 dan S03 sampai S10), termasuk pembatasan perangkat dan akun pada S01, S05, S07, S08, serta S10 yang tetap berjalan tanpa Wazuh (terbukti dari penolakan login akun B di browser lain pada S05). Namun, karena jalur pemantauan terputus, tidak ada satu pun alert, pesan Telegram, maupun blokir IP baru yang terbit pada kedua rentang waktu tersebut (Gambar 4.65), sehingga browser lain pada IP yang sama tetap membuka toko (200) dan perubahan tampilan pada S02 berlangsung tanpa diketahui administrator. Perbandingan kedua kondisi secara menyeluruh dibahas pada Subbab 4.8.
 
 ## 4.7 Evaluasi Efektivitas Pertahanan
 
-Angka pada Tabel 4.20 sampai Tabel 4.22 diambil dari halaman Laporan Efektivitas (Gambar 4.50) beserta berkas CSV hasil ekspornya. Hasil dari seluruh skenario dirangkum pada Tabel 4.20. Kolom FP, TN, *precision*, dan FPR hanya diisi pada baris SN dan Total, karena aktivitas normal hanya diwakili oleh SN, sedangkan baris S01 sampai S10 hanya berisi percobaan serangan. Keberhasilan pengendalian bisnis dinilai secara terpisah, sedangkan perhitungan deteksi hanya menggunakan rule sasaran yang memang diwajibkan terbit.
+Angka pada Tabel 4.29 sampai Tabel 4.31 diambil dari halaman Laporan Efektivitas (Gambar 4.50) beserta berkas CSV hasil ekspornya. Hasil dari seluruh skenario dirangkum pada Tabel 4.29. Kolom FP, TN, *precision*, dan FPR hanya diisi pada baris SN dan Total, karena aktivitas normal hanya diwakili oleh SN, sedangkan baris S01 sampai S10 hanya berisi percobaan serangan. Keberhasilan pengendalian bisnis dinilai secara terpisah, sedangkan perhitungan deteksi hanya menggunakan rule sasaran yang memang diwajibkan terbit.
 
-Tabel 4.20. Rekap deteksi per skenario pada versi V1.
+Tabel 4.29. Rekap deteksi per skenario pada versi V1.
 
 | Skenario | TP | FN | FP | TN | *Detection rate* | *Precision* | FPR |
 |---|---|---|---|---|---|---|---|
-| S01 | [isi] | [isi] | – | – | [isi] | – | – |
-| S02 | [isi] | [isi] | – | – | [isi] | – | – |
-| S03 | [isi] | [isi] | – | – | [isi] | – | – |
-| S04 | [isi] | [isi] | – | – | [isi] | – | – |
-| S05 | [isi] | [isi] | – | – | [isi] | – | – |
-| S06 | [isi] | [isi] | – | – | [isi] | – | – |
-| S07 | [isi] | [isi] | – | – | [isi] | – | – |
-| S08 | [isi] | [isi] | – | – | [isi] | – | – |
-| S09 | [isi] | [isi] | – | – | [isi] | – | – |
-| S10 | [isi] | [isi] | – | – | [isi] | – | – |
+| S01 | 10 | 0 | – | – | 100% | – | – |
+| S02 | 10 | 0 | – | – | 100% | – | – |
+| S03 | 10 | 0 | – | – | 100% | – | – |
+| S04 | 10 | 0 | – | – | 100% | – | – |
+| S05 | 10 | 0 | – | – | 100% | – | – |
+| S06 | 10 | 0 | – | – | 100% | – | – |
+| S07 | 10 | 0 | – | – | 100% | – | – |
+| S08 | 10 | 0 | – | – | 100% | – | – |
+| S09 | 10 | 0 | – | – | 100% | – | – |
+| S10 | 10 | 0 | – | – | 100% | – | – |
 | SN (normal) | – | – | 0 | 10 | – | – | 0% |
-| Total | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] | [isi] |
+| Total | 100 | 0 | 0 | 10 | 100% | 100% | 0% |
 
-Adapun hasil notifikasi, penegakan, dan kesesuaian dasbor ditunjukkan pada Tabel 4.21.
+Adapun hasil notifikasi, penegakan, dan kesesuaian dasbor ditunjukkan pada Tabel 4.30.
 
-Tabel 4.21. Rekap notifikasi, penegakan, dan kesesuaian dasbor.
+Tabel 4.30. Rekap notifikasi, penegakan, dan kesesuaian dasbor.
 
 | Metrik | Pembilang / penyebut | Hasil |
 |---|---|---|
-| *Notification success rate* | [isi] | [isi]% |
-| *Blocking success rate* | [isi] | [isi]% |
-| Pembatasan perangkat dan akun terverifikasi | [isi] | [isi]% |
-| Kesesuaian dasbor | [isi] | [isi]% |
+| *Notification success rate* | 100 / 100 | 100% |
+| *Blocking success rate* | 90 / 90 | 100% |
+| Pembatasan perangkat dan akun terverifikasi | 5 / 5 skenario browser (uji rinci S01, S05, S07, S08, S10) | 100% |
+| Kesesuaian dasbor (verifikasi rinci awal dan sinkronisasi otomatis) | 20 / 20 uji rinci (alert 100/100; blokir 90/90) | 100%* |
 
-Hasil pengukuran waktu ditunjukkan pada Tabel 4.22.
+Hasil pengukuran waktu ditunjukkan pada Tabel 4.31.
 
-Tabel 4.22. Rekap waktu deteksi, respons, dan notifikasi.
+Tabel 4.31. Rekap waktu deteksi, respons, dan notifikasi.
 
 | Metrik | Jumlah pasangan data | Rata-rata | Median |
 |---|---|---|---|
-| MTTD | [isi] | [isi] detik | [isi] detik |
-| MTTR | [isi] | [isi] detik | [isi] detik |
-| Latensi notifikasi | [isi] | [isi] detik | [isi] detik |
+| MTTD | 100 | 1,769 detik | 0,649 detik |
+| MTTR | 90 | 2,353 detik | 2,398 detik |
+| Latensi notifikasi | 100 | 2,360 detik | 2,109 detik |
 
-Adapun pemakaian sumber daya pada kedua server diukur pada 14 Desember 2026 selama masing-masing lima menit (60 sampel dengan jeda lima detik) menggunakan `vmstat` dan `/proc/meminfo`, yaitu pada kondisi diam (pukul 00.30–00.35 WIB), lalu lintas normal berupa satu pembelian SN penuh beserta penelusuran katalog (pukul 00.57–01.02 WIB), serta pengujian serangan *brute force* S03 berulang dari IP penguji 114.10.77.85 (pukul 01.05–01.10 WIB). Hasil pengukuran tersebut ditunjukkan pada Tabel 4.23 dan Gambar 4.66.
+Adapun pemakaian sumber daya pada kedua server diukur pada 14 Desember 2026 selama masing-masing lima menit (60 sampel dengan jeda lima detik) menggunakan `vmstat` dan `/proc/meminfo`, yaitu pada kondisi diam (pukul 00.30–00.35 WIB), lalu lintas normal berupa satu pembelian SN penuh beserta penelusuran katalog (pukul 00.57–01.02 WIB), serta pengujian serangan *brute force* S03 berulang dari IP penguji 114.10.77.85 (pukul 01.05–01.10 WIB). Hasil pengukuran tersebut ditunjukkan pada Tabel 4.32 dan Gambar 4.66.
 
-Tabel 4.23. Pemakaian CPU dan RAM.
+Tabel 4.32. Pemakaian CPU dan RAM.
 
 | Server | Kondisi | CPU rata-rata | RAM rata-rata |
 |---|---|---|---|
@@ -2568,15 +2655,15 @@ Tabel 4.23. Pemakaian CPU dan RAM.
 
 Gambar 4.66. Bukti pengukuran pemakaian CPU dan RAM pada kedua server EC2.
 
-Pada Tabel 4.23, pemakaian CPU kedua instans tetap berada jauh di bawah ambang dasar (*baseline*) kredit CPU tipe t3, yaitu 10% untuk t3.micro dan 20% untuk t3.medium. Pada EC2 aplikasi, CPU rata-rata saat pengujian (0,4%) justru lebih rendah daripada saat lalu lintas normal (1,5%). Hal ini terjadi karena setelah percobaan awal memicu blokir IP, ratusan permintaan berikutnya dari 114.10.77.85 langsung ditolak Nginx dengan kode 403 tanpa diteruskan ke Next.js maupun basis data RDS, sedangkan pada lalu lintas normal aplikasi memproses halaman katalog, *checkout*, dan transaksi Midtrans Sandbox. Adapun pemakaian RAM EC2 aplikasi meningkat tipis dari 472 MiB (diam) menjadi 522 MiB (pengujian), atau sekitar separuh dari kapasitas 1 GiB. Pada EC2 Wazuh, pemakaian CPU meningkat dari 1,3% (diam) menjadi 2,8% (pengujian) akibat pengolahan log, penerbitan alert, dan pengiriman integrasi, sedangkan pemakaian RAM stabil pada kisaran 2.654–2.678 MiB dari kapasitas 4 GiB karena Wazuh Indexer memang mengalokasikan memori besar sejak kondisi diam.
+Pada Tabel 4.32, pemakaian CPU kedua instans tetap berada jauh di bawah ambang dasar (*baseline*) kredit CPU tipe t3, yaitu 10% untuk t3.micro dan 20% untuk t3.medium. Pada EC2 aplikasi, CPU rata-rata saat pengujian (0,4%) justru lebih rendah daripada saat lalu lintas normal (1,5%). Hal ini terjadi karena setelah percobaan awal memicu blokir IP, ratusan permintaan berikutnya dari 114.10.77.85 langsung ditolak Nginx dengan kode 403 tanpa diteruskan ke Next.js maupun basis data RDS, sedangkan pada lalu lintas normal aplikasi memproses halaman katalog, *checkout*, dan transaksi Midtrans Sandbox. Adapun pemakaian RAM EC2 aplikasi meningkat tipis dari 472 MiB (diam) menjadi 522 MiB (pengujian), atau sekitar separuh dari kapasitas 1 GiB. Pada EC2 Wazuh, pemakaian CPU meningkat dari 1,3% (diam) menjadi 2,8% (pengujian) akibat pengolahan log, penerbitan alert, dan pengiriman integrasi, sedangkan pemakaian RAM stabil pada kisaran 2.654–2.678 MiB dari kapasitas 4 GiB karena Wazuh Indexer memang mengalokasikan memori besar sejak kondisi diam.
 
-[isi: satu paragraf yang membaca angka pada Tabel 4.20 sampai Tabel 4.22, termasuk skenario dengan hasil terendah dan penyebabnya.]
+Berdasarkan Tabel 4.29 sampai Tabel 4.31, seluruh 100 percobaan serangan pada sepuluh skenario terdeteksi secara penuh (*detection rate* 100%, *precision* 100%) dan seluruh sepuluh ulangan pembelian normal (SN) selesai tanpa satu pun peringatan palsu (FPR 0%). Seluruh notifikasi Telegram terkirim (100/100) dan seluruh blokir IP pada sembilan skenario yang mewajibkan pemblokiran (S01 dan S03 sampai S10) terkonfirmasi berlaku (90/90), sementara S02 memang tidak memblokir IP sesuai kebijakan. Sebagai catatan atas tanda bintang pada Tabel 4.30, verifikasi manual kecocokan status server terhadap dasbor dilakukan pada percobaan rinci pertama setiap skenario (10/10 serangan dan 10/10 SN), sedangkan pada ulangan ke-2 sampai ke-10 tombol konfirmasi manual *Dasbor sesuai* pada antarmuka tidak ditekan sehingga kartu tersebut pada Gambar 4.50a menampilkan tanda `-`; namun sinkronisasi otomatis catatan alert (100/100) dan blokir IP (90/90) dari n8n ke dasbor tetap tercatat 100%. Dari sisi kecepatan, median MTTD sebesar 0,649 detik jauh lebih kecil daripada rata-ratanya (1,769 detik) karena nilai rata-rata tertarik ke atas oleh S02 (rata-rata 11,905 detik, maksimum 37,085 detik) akibat perhitungan waktu awal FIM dari saat tombol *Mulai* ditekan, sedangkan sembilan skenario HTTP seluruhnya memiliki rata-rata deteksi di kisaran 0,374–1,001 detik. Adapun MTTR blokir IP berada pada rata-rata 2,353 detik (median 2,398 detik; rentang 0,851–3,623 detik) dan latensi notifikasi Telegram pada rata-rata 2,360 detik (median 2,109 detik; rentang 1,290–6,710 detik).
 
 ## 4.8 Perbandingan Kondisi Wazuh Aktif dan Nonaktif
 
-Untuk memperjelas peran pemantauan, perilaku sistem dibandingkan pada dua kondisi, yaitu Wazuh aktif dan Wazuh nonaktif, berdasarkan hasil pada kondisi aktif (Subbab 4.6.1 sampai Subbab 4.6.10) dan kondisi nonaktif (Subbab 4.6.12). Pencegahan pada aplikasi tetap menyala di kedua kondisi, sehingga yang dibandingkan adalah peran Wazuh, bukan peran aplikasi. Skenario yang dibandingkan adalah seluruh skenario serangan S01 sampai S10. Ringkasan hasilnya ditunjukkan pada Tabel 4.24.
+Untuk memperjelas peran pemantauan, perilaku sistem dibandingkan pada dua kondisi, yaitu Wazuh aktif dan Wazuh nonaktif, berdasarkan hasil pada kondisi aktif (Subbab 4.6.1 sampai Subbab 4.6.10) dan kondisi nonaktif (Subbab 4.6.12). Pencegahan pada aplikasi tetap menyala di kedua kondisi, sehingga yang dibandingkan adalah peran Wazuh, bukan peran aplikasi. Skenario yang dibandingkan adalah seluruh skenario serangan S01 sampai S10. Ringkasan hasilnya ditunjukkan pada Tabel 4.33.
 
-Tabel 4.24. Perbandingan perilaku sistem saat Wazuh nonaktif dan aktif.
+Tabel 4.33. Perbandingan perilaku sistem saat Wazuh nonaktif dan aktif.
 
 | Aspek | Wazuh nonaktif | Wazuh aktif |
 |---|---|---|
@@ -2613,20 +2700,42 @@ Bukti tangkapan layar dari kedua kondisi ditunjukkan pada Gambar 4.64.
 2. Pembentukan dan korelasi log. Aplikasi mencatat kejadian dalam format JSON yang dibaca oleh agent. Rule tunggal digunakan untuk kejadian yang jelas berbahaya, sedangkan rule korelasi digunakan untuk perilaku yang baru mencurigakan apabila berulang (Subbab 4.2).
 3. Otomasi notifikasi dan pengendalian akses. Wazuh memutuskan blokir, agent menjalankan skrip, Nginx menolak IP, dan aplikasi menolak perangkat serta akun. Adapun n8n meneruskan alert ke Telegram dan hasil tindakan ke dasbor (Subbab 4.3).
 4. Penyajian di dasbor. Dasbor menampilkan kejadian, status dan riwayat blokir, pembatasan perangkat dan akun, serta laporan efektivitas (Subbab 4.4). Laporan efektivitas menghitung metrik secara otomatis dari catatan alert, hasil pengiriman Telegram, dan riwayat blokir, sehingga administrator cukup menandai awal dan akhir dari setiap percobaan.
-5. Efektivitas sistem. [isi: ringkasan dari Tabel 4.20 dan Tabel 4.21.]
-6. Nilai metrik. [isi: nilai MTTD, MTTR, *detection rate*, *precision*, FPR, *notification success rate*, dan *blocking success rate* beserta penyebutnya.]
+5. Efektivitas sistem. Berdasarkan hasil 110 percobaan resmi versi V1 (100 serangan dan 10 skenario normal), sistem mendeteksi seluruh percobaan serangan tanpa gagal deteksi (100 TP, 0 FN), tidak menimbulkan peringatan palsu pada transaksi sah (0 FP, 10 TN), mengirim seluruh peringatan ke Telegram (100/100), dan mengeksekusi blokir IP secara otomatis pada seluruh skenario yang mewajibkannya (90/90), disertai pembatasan perangkat dan akun pada seluruh skenario berbasis browser.
+6. Nilai metrik. Pengujian resmi menghasilkan *detection rate* 100% (100/100), *precision* 100% (100/100), *false positive rate* 0% (0/10), *notification success rate* 100% (100/100), dan *blocking success rate* 100% (90/90). Dari sisi kecepatan, diperoleh MTTD rata-rata 1,769 detik dengan median 0,649 detik (n = 100), MTTR rata-rata 2,353 detik dengan median 2,398 detik (n = 90), serta latensi notifikasi Telegram rata-rata 2,360 detik dengan median 2,109 detik (n = 100).
 
 ### 4.9.2 Perbandingan dengan Penelitian Terdahulu
 
-Farrel dkk. [4] dan Paramaputra dkk. [24] menilai keberhasilan dari terdeteksi dan terblokirnya serangan. Penelitian ini menambahkan dua hal. Pertama, keberhasilan blokir dibuktikan dari baris `deny` dan penolakan oleh Nginx, bukan hanya dari terbitnya alert, dan status tersebut dicocokkan dengan dasbor. Kedua, pembatasan perangkat dan akun membuat penyerang yang berganti IP melalui VPN tetap ditolak selama ia menggunakan browser yang sama, yang belum dibahas pada penelitian sebelumnya. Dibandingkan dengan Adnyana dkk. [6] yang berhenti pada pengiriman notifikasi, penelitian ini menutup alur sampai hasil tindakan kembali ke dasbor. [isi: perbandingan angka waktu deteksi dan blokir dengan Paramaputra dkk. bila relevan, dengan catatan bahwa kondisi pengujiannya berbeda.]
+Farrel dkk. [4] dan Paramaputra dkk. [24] menilai keberhasilan dari terdeteksi dan terblokirnya serangan. Penelitian ini menambahkan dua hal. Pertama, keberhasilan blokir dibuktikan dari baris `deny` dan penolakan oleh Nginx, bukan hanya dari terbitnya alert, dan status tersebut dicocokkan dengan dasbor. Kedua, pembatasan perangkat dan akun membuat penyerang yang berganti IP melalui VPN tetap ditolak selama ia menggunakan browser yang sama, yang belum dibahas pada penelitian sebelumnya. Dibandingkan dengan Adnyana dkk. [6] yang berhenti pada pengiriman notifikasi, penelitian ini menutup alur sampai hasil tindakan kembali ke dasbor. Dari sisi kecepatan, penelitian ini mencatat rata-rata MTTD 1,769 detik (median 0,649 detik) dan rata-rata MTTR 2,353 detik (median 2,398 detik), lebih cepat dibandingkan Paramaputra dkk. [24] yang melaporkan rata-rata deteksi 10,36 detik dan pemblokiran 50,36 detik. Perbandingan ini tetap perlu dibaca secara hati-hati karena kondisi pengujiannya berbeda: Paramaputra dkk. menguji serangan DoS multi-sasaran dengan volume lalu lintas tinggi, sedangkan penelitian ini menguji serangan lapisan aplikasi berbasis log JSON dan FIM pada satu instans server dengan skrip pengendali Nginx lokal.
 
 ### 4.9.3 Keterbatasan
 
 Penyerang yang berganti IP sekaligus berganti browser atau menghapus cookie tanpa masuk ke akun yang sama tidak dapat dikenali sebagai orang yang sama, karena penelitian ini tidak menggunakan *browser fingerprinting*. Hal yang sama berlaku untuk serangan dari skrip pada S03 dan S04, yaitu skrip tidak menyimpan *cookie* perangkat sehingga responsnya hanya berupa blokir IP, dan penyerang yang berganti IP dapat mengakses situs kembali walaupun login dari skrip tetap ditolak oleh Turnstile. Selain itu, penghitung pada aplikasi tersimpan di memori proses, sehingga pengaktifan ulang aplikasi dapat mengubah kondisi awal. Blokir baru juga diabaikan apabila dikirim ketika *timer* blokir lama masih berjalan setelah buka blokir manual (Tabel 4.5 nomor 6). Seluruh sumber daya ditempatkan pada *default VPC* yang subnetnya bersifat publik, sehingga perlindungan basis data bergantung pada status tanpa IP publik dan Security Group, bukan pada subnet privat. FIM juga hanya memantau file pada host, bukan isi kontainer yang sedang berjalan, dan folder kode sumber `src` tidak dipantau, sehingga perubahan langsung pada kode di server oleh penyerang yang memiliki hak `sudo` belum terdeteksi. Penyerang yang memiliki hak `root` memang dapat menghentikan Wazuh Agent, tetapi kejadian tersebut tetap tercatat sebagai agent terputus pada manager di server terpisah. Perubahan berbahaya yang masuk melalui repositori Git pun ikut ter-*deploy* seperti perubahan yang sah dan tidak dibedakan oleh FIM. Seluruh pengujian juga dilakukan pada satu situs dengan data sintetis, sehingga keragaman aktivitasnya lebih rendah daripada toko yang dipakai publik. Terakhir, untuk menekan biaya, EC2 Wazuh hanya menggunakan 4 GiB RAM, yang memenuhi batas minimum Wazuh Indexer tetapi masih di bawah rekomendasi 8 GiB untuk instalasi satu mesin, sehingga kapasitas ini belum tentu cukup untuk toko dengan lalu lintas dan jumlah agent yang lebih besar.
 
-Selain itu, *false positive rate* hanya diukur dari alur pembelian normal (SN), sehingga fitur yang tidak dilalui SN, seperti login, reset kata sandi, dan *deploy* oleh administrator, tidak memiliki pembanding aktivitas normal tersendiri. Pengujian pada kondisi Wazuh nonaktif juga hanya dilakukan satu kali untuk setiap skenario dan diamati secara langsung tanpa dicatat pada Laporan Efektivitas, karena fungsinya sebagai pembanding, bukan sebagai dasar perhitungan metrik.
+Selain itu, *false positive rate* hanya diukur dari alur pembelian normal (SN), sehingga fitur yang tidak dilalui SN, seperti login, reset kata sandi, dan *deploy* oleh administrator, tidak memiliki pembanding aktivitas normal tersendiri. Pengujian pada kondisi Wazuh nonaktif juga hanya dilakukan satu kali untuk setiap skenario dan diamati secara langsung tanpa dicatat pada Laporan Efektivitas, karena fungsinya sebagai pembanding, bukan sebagai dasar perhitungan metrik. Selain itu, durasi blokir penuh 1.800 detik dibuktikan pada percobaan pertama setiap skenario, sedangkan khusus ulangan ke-2 sampai ke-10 parameter `<timeout>` diturunkan sementara menjadi 60 detik demi efisiensi waktu sebelum dikembalikan ke 1.800 detik; pada S03, sepuluh ulangan Laporan Efektivitas juga difokuskan pada jalur login pelanggan (rule 110306), sementara rule login administrator (110307) diverifikasi melalui `wazuh-logtest`.
 
 Dari sisi fungsi *Detect* dan *Respond*, sistem juga belum memantau dirinya sendiri. Ketika `wazuh-agent` dan `wazuh-manager` dihentikan pada Subbab 4.6.12, tidak ada notifikasi yang memberi tahu administrator bahwa pemantauan berhenti. Agent yang terputus memang tercatat pada manager, tetapi kejadian tersebut tidak termasuk rule yang diteruskan ke Telegram, dan apabila manager sendiri yang berhenti, tidak ada komponen lain yang mencatatnya. Pengembangan selanjutnya dapat menambahkan pemeriksaan berkala dari n8n terhadap API manager atau alarm Amazon CloudWatch atas status EC2 Wazuh, sehingga administrator segera mengetahui apabila pemantauan terhenti. Selain itu, blokir IP dilakukan oleh Nginx di dalam EC2 aplikasi, sehingga permintaan dari IP yang diblokir tetap sampai ke server walaupun dijawab 403. Pada skala produksi, pemblokiran dapat dipindahkan ke lapisan yang lebih depan, seperti AWS WAF atau Network ACL. Wazuh juga dijalankan pada satu instans tanpa cadangan, sehingga pada skala produksi manager sebaiknya disusun sebagai *cluster*.
+
+# BAB V. PENUTUP
+
+## 5.1 Kesimpulan
+
+Berdasarkan perancangan, implementasi, dan evaluasi sistem monitoring keamanan serta respons insiden otomatis pada toko produk digital SALADINSHOP, diperoleh enam kesimpulan yang menjawab seluruh pertanyaan penelitian sebagai berikut.
+
+1. Arsitektur monitoring keamanan berhasil dirancang dan diimplementasikan secara terpisah pada infrastruktur AWS menggunakan Amazon EC2 t3.micro untuk aplikasi Next.js dan Nginx, Amazon EC2 t3.medium untuk Wazuh 4.14.7 (manager, indexer, dan dashboard), serta Amazon RDS PostgreSQL tanpa akses publik yang hanya menerima koneksi dari Security Group aplikasi. Orkestrasi notifikasi dan pengendalian IP manual dijalankan oleh n8n pada server *homelab* melalui jaringan privat Tailscale sehingga port administrasi Wazuh tidak terbuka ke internet.
+2. Pencatatan kejadian keamanan berformat JSON pada `security_events.log`, pencatatan hasil tindakan pada `saladinshop-active-response.log`, pemantauan *File Integrity Monitoring* (FIM) mode *whodata* pada berkas konfigurasi Nginx, `.env`, dan berkas *deploy*, serta 36 aturan kustom pada `saladinshop_rules.xml` (rule 110100 sampai 111103 dan rule 120000) berhasil membedakan kejadian tunggal, pola berulang berbasis frekuensi, dan perubahan berkas di server. Seluruh aturan berbasis log JSON telah diverifikasi melalui `wazuh-logtest`, sedangkan aturan FIM dibuktikan melalui pengujian S02.
+3. Alur respons insiden otomatis tertutup (*closed-loop*) berhasil dibangun dengan menggabungkan pemblokiran IP pada Nginx oleh Wazuh *Active Response*, pembatasan perangkat berbasis *cookie* bertanda tangan `sv_did` dan pembatasan akun oleh *middleware* aplikasi untuk menahan penghindaran melalui VPN, pengiriman notifikasi Telegram melalui workflow 1 n8n, pengendalian blokir dan buka blokir manual melalui workflow 2 n8n, serta sinkronisasi konfirmasi hasil tindakan kembali ke dasbor administrator.
+4. Dasbor administrator berhasil menyajikan empat halaman operasional utama, yaitu Security Events untuk pemantauan kejadian dan pemetaan rule, IP Response untuk status hitung mundur serta riwayat pemblokiran IP, Device & Account Ban untuk pemantauan serta pemulihan pembatasan perangkat dan akun, serta Laporan Efektivitas yang menghitung metrik deteksi, notifikasi, pemblokiran, dan waktu respons secara otomatis beserta fasilitas ekspor CSV.
+5. Pengujian resmi pada versi eksperimen V1 dengan 100 percobaan serangan (sepuluh skenario S01 sampai S10, masing-masing sepuluh ulangan) dan sepuluh ulangan pembelian normal (SN) menunjukkan efektivitas pertahanan yang konsisten, yaitu seluruh 100 serangan terdeteksi tanpa gagal deteksi (100 TP, 0 FN), seluruh sepuluh transaksi sah berjalan tanpa peringatan palsu (0 FP, 10 TN), seluruh notifikasi Telegram terkirim (100/100), dan seluruh pemblokiran IP pada sembilan skenario wajib blokir berhasil ditegakkan (90/90). Pengujian pembanding pada kondisi Wazuh nonaktif untuk seluruh sepuluh skenario menegaskan pemisahan fungsi NIST CSF 2.0: kontrol *Protect* pada aplikasi tetap menolak serangan HTTP serta membatasi perangkat dan akun, sedangkan Wazuh memberikan nilai tambah fungsi *Detect* dan *Respond* berupa pemblokiran IP menyeluruh, notifikasi *real-time*, korelasi lintas IP (rule 111102), dan deteksi perubahan berkas S02. Pemakaian sumber daya kedua server tetap rendah dan jauh di bawah *baseline* CPU instans t3, yaitu 0,2%–1,5% CPU (472–522 MiB RAM) pada EC2 aplikasi dan 1,3%–2,8% CPU (2.654–2.678 MiB RAM) pada EC2 Wazuh.
+6. Nilai metrik evaluasi yang dihasilkan pada versi V1 adalah *detection rate* 100% (100/100), *precision* 100% (100/100), *false positive rate* 0% (0/10), *notification success rate* 100% (100/100), dan *blocking success rate* 100% (90/90). Dari sisi kecepatan, sistem menghasilkan *Mean Time to Detect* (MTTD) rata-rata 1,769 detik dengan median 0,649 detik (n = 100, dengan sembilan skenario HTTP berada pada kisaran rata-rata 0,374–1,001 detik), *Mean Time to Respond* (MTTR) rata-rata 2,353 detik dengan median 2,398 detik (n = 90), serta latensi notifikasi Telegram rata-rata 2,360 detik dengan median 2,109 detik (n = 100).
+
+## 5.2 Saran
+
+Berdasarkan keterbatasan yang ditemukan selama perancangan dan pengujian, saran pengembangan untuk penelitian selanjutnya maupun penerapan pada skala produksi adalah sebagai berikut.
+
+1. Menambahkan mekanisme pemantauan terhadap kesehatan layanan SIEM itu sendiri, misalnya pemeriksaan berkala dari n8n terhadap API Wazuh Manager, penerusan peringatan *agent disconnected* ke Telegram, atau pemasangan alarm Amazon CloudWatch atas status instans EC2 Wazuh agar administrator segera mengetahui apabila layanan pemantauan terhenti.
+2. Memindahkan penegakan blokir IP ke lapisan yang lebih depan pada lingkungan produksi, seperti AWS WAF atau Network ACL, serta menempatkan Amazon RDS pada subnet privat terpisah di dalam *custom VPC* alih-alih *default VPC* agar isolasi jaringan tidak hanya bergantung pada Security Group.
+3. Menerapkan Wazuh Manager dan Wazuh Indexer dalam konfigurasi *cluster* berkapasitas memori sesuai rekomendasi produksi (minimal 8 GiB RAM) untuk menghilangkan titik kegagalan tunggal (*single point of failure*), serta memindahkan penyimpanan penghitung pembatasan laju aplikasi dari memori proses ke penyimpanan eksternal seperti Redis agar status penghitung tidak hilang ketika kontainer aplikasi diaktifkan ulang.
+4. Memperluas cakupan pengujian aktivitas normal di luar alur pembelian SN, seperti login normal, pemulihan kata sandi sah, dan operasional *deploy* oleh administrator, menguji jalur login administrator pada ulangan S03 secara langsung selain verifikasi `wazuh-logtest`, serta menggunakan domain pengirim email sendiri yang dilengkapi SPF dan DKIM agar email pengiriman produk digital tidak masuk ke folder spam.
 
 # DAFTAR PUSTAKA
 
@@ -2692,7 +2801,7 @@ Dari sisi fungsi *Detect* dan *Respond*, sistem juga belum memantau dirinya send
 
 # LAMPIRAN
 
-## Lampiran A. Aturan Wazuh `saladinshop_rules.xml`
+## Lampiran 1. Aturan Wazuh saladinshop_rules.xml
 
 Berkas berikut dipasang pada `/var/ossec/etc/rules/saladinshop_rules.xml` di EC2 Wazuh. Rule diurutkan dari S01 sampai S10, diikuti rule lintas skenario dan rule hasil tindakan agent.
 
@@ -3175,7 +3284,7 @@ Berkas berikut dipasang pada `/var/ossec/etc/rules/saladinshop_rules.xml` di EC2
 </group>
 ```
 
-## Lampiran B. Skrip Active Response `saladinshop-ip-control.py`
+## Lampiran 2. Skrip Active Response saladinshop-ip-control.py
 
 Skrip berikut dipasang pada `/var/ossec/active-response/bin/saladinshop-ip-control.py` di EC2 aplikasi dan dijalankan oleh Wazuh Agent. Skrip menerima perintah tambah atau hapus dari Wazuh Manager, atau perintah blokir dan buka blokir manual dari n8n melalui Wazuh API. Sebelum mengubah daftar blokir, skrip menolak IP privat, jaringan yang dilindungi, dan IP pada daftar pengecualian. Perubahan ditulis secara atomik, diuji dengan `nginx -t`, dan dikembalikan ke isi semula apabila pengujian atau pemuatan ulang Nginx gagal. Setiap hasil dicatat ke `saladinshop-active-response.log` dan dikenali sebagai rule 120000.
 
@@ -3583,3 +3692,22 @@ def main():
 if __name__ == "__main__":
     main()
 ```
+
+## Lampiran 3. Ringkasan Data Ekspor Laporan Efektivitas Versi V1
+
+Data mentah lengkap seluruh 110 percobaan resmi versi V1 (100 percobaan serangan S01 sampai S10 dan 10 percobaan pembelian normal SN) diekspor langsung dari halaman Laporan Efektivitas dasbor administrator ke dalam berkas `laporan-efektivitas-V1.csv` yang disertakan bersama arsip *softcopy* Tugas Akhir. Ringkasan agregasi per skenario dari berkas CSV tersebut ditunjukkan pada Tabel berikut.
+
+| Skenario | Jumlah Run | Rule Alert | Hasil (TP/FN/FP/TN) | Telegram | Blokir IP | MTTD Rata-rata / Median (dtk) | MTTR Rata-rata / Median (dtk) | Latensi Notifikasi Rata-rata / Median (dtk) |
+|---|---|---|---|---|---|---|---|---|
+| S01 | 10 | 110100 | 10 / 0 / – / – | 10/10 | 10/10 | 0,754 / 0,703 | 1,878 / 1,865 | 2,628 / 2,360 |
+| S02 | 10 | 110200 | 10 / 0 / – / – | 10/10 | – | 11,905 / 8,475 | – | 2,455 / 2,554 |
+| S03 | 10 | 110306 | 10 / 0 / – / – | 10/10 | 10/10 | 0,511 / 0,625 | 2,646 / 2,797 | 2,519 / 2,175 |
+| S04 | 10 | 110402 | 10 / 0 / – / – | 10/10 | 10/10 | 0,472 / 0,361 | 2,556 / 2,672 | 2,923 / 2,447 |
+| S05 | 10 | 110501 | 10 / 0 / – / – | 10/10 | 10/10 | 0,840 / 0,641 | 2,574 / 2,663 | 2,333 / 2,070 |
+| S06 | 10 | 110603 | 10 / 0 / – / – | 10/10 | 10/10 | 0,627 / 0,698 | 2,437 / 2,388 | 2,309 / 1,962 |
+| S07 | 10 | 110702 | 10 / 0 / – / – | 10/10 | 10/10 | 0,603 / 0,431 | 2,360 / 2,425 | 2,034 / 2,031 |
+| S08 | 10 | 110800 | 10 / 0 / – / – | 10/10 | 10/10 | 0,599 / 0,492 | 2,006 / 2,130 | 1,944 / 1,796 |
+| S09 | 10 | 110900 | 10 / 0 / – / – | 10/10 | 10/10 | 1,001 / 1,116 | 2,236 / 2,026 | 2,289 / 2,303 |
+| S10 | 10 | 111003 | 10 / 0 / – / – | 10/10 | 10/10 | 0,374 / 0,245 | 2,489 / 2,421 | 2,167 / 2,018 |
+| SN | 10 | – | – / – / 0 / 10 | – | – | – | – | – |
+| Total | 110 | – | 100 / 0 / 0 / 10 | 100/100 | 90/90 | 1,769 / 0,649 | 2,353 / 2,398 | 2,360 / 2,109 |
