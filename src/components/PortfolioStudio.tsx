@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
-import { ArrowUpRight, ChevronLeft, ChevronRight, MoveHorizontal, Play, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowUpRight, MoveHorizontal, Play, Volume2, VolumeX, X } from 'lucide-react';
 import { useBodyScrollLock } from '../lib/scrollLock';
 import {
   formatIdr,
@@ -19,6 +19,7 @@ import {
 } from '../config/studio';
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
+ScrollTrigger.config({ ignoreMobileResize: true });
 
 interface PortfolioStudioProps {
   onSelectChapterOrder: (
@@ -267,12 +268,14 @@ function StageVisualMedia({
   chapter,
   aspectRatio,
   isActive,
+  isNear = false,
   wipePct,
   onWipeChange,
 }: {
   chapter: ShowcaseChapter;
   aspectRatio: VideoAspectRatio;
   isActive: boolean;
+  isNear?: boolean;
   wipePct: number;
   onWipeChange: (next: number) => void;
 }) {
@@ -292,6 +295,9 @@ function StageVisualMedia({
   useEffect(() => {
     const v = videoRef.current;
     if (!v) return;
+    v.defaultMuted = true;
+    v.muted = true;
+    v.playsInline = true;
     if (isActive && hasMatchingVideo) {
       void v.play().catch(() => {});
     } else {
@@ -324,7 +330,7 @@ function StageVisualMedia({
         muted
         loop
         playsInline
-        preload={isActive ? 'auto' : 'none'}
+        preload={isActive ? 'auto' : isNear ? 'metadata' : 'none'}
         className="h-full w-full object-cover"
       />
     );
@@ -620,6 +626,7 @@ export function PortfolioStudio({
   const [lightboxWork, setLightboxWork] = useState<PortfolioWorkItem | null>(null);
   const [lightboxWipe, setLightboxWipe] = useState(48);
   const touchStartXRef = useRef<number | null>(null);
+  const touchStartYRef = useRef<number | null>(null);
 
   useBodyScrollLock(Boolean(lightboxWork));
 
@@ -649,21 +656,92 @@ export function PortfolioStudio({
     return () => window.removeEventListener('keydown', onKey);
   }, [lightboxWork]);
 
-  // 1) Scroll-Driven Interactive "Lima Gaya" Stage (Desktop >= 768px sticky runway; Mobile uses spacious swipe/tap carousel)
+  // 1) Scroll-Driven Interactive "Lima Gaya" Stage (Unified sticky scroll runway on BOTH Mobile & Desktop!)
   useGSAP(
     () => {
       const runway = stylesRunwayRef.current;
       if (!runway) return;
 
-      const mm = gsap.matchMedia();
-      mm.add('(min-width: 768px)', () => {
-        const scrubCfg = {
-          trigger: runway,
-          start: 'top top',
-          end: 'bottom bottom',
-          scrub: 0.55,
-        };
+      const scrubCfg = {
+        trigger: runway,
+        start: 'top top',
+        end: 'bottom bottom',
+        scrub: 0.45,
+      };
 
+      // Core chapter switching & Motion Control auto-wipe driven by vertical scroll on ALL viewports
+      ScrollTrigger.create({
+        trigger: runway,
+        start: 'top top',
+        end: 'bottom bottom',
+        onUpdate: (self) => {
+          const count = SHOWCASE_CHAPTERS.length;
+          const idx = Math.min(count - 1, Math.max(0, Math.floor(self.progress * count)));
+          setActiveIdx((prev) => (prev === idx ? prev : idx));
+
+          if (idx === count - 1 && !userDraggedWipeRef.current) {
+            const localProgress = Math.min(
+              1,
+              Math.max(0, (self.progress - (count - 1) / count) * count),
+            );
+            setWipePct(18 + localProgress * 64);
+          }
+        },
+      });
+
+      gsap.fromTo(
+        '.stage-media-zoom',
+        { scale: 1.1 },
+        { scale: 1.01, ease: 'none', scrollTrigger: scrubCfg },
+      );
+
+      gsap.fromTo(
+        '.stage-ghost-word',
+        { xPercent: 14 },
+        { xPercent: -18, ease: 'none', scrollTrigger: scrubCfg },
+      );
+
+      const mm = gsap.matchMedia();
+
+      // Mobile (< 768px): crisp continuous horizontal scroll bar + gentle tactile card parallax
+      mm.add('(max-width: 767px)', () => {
+        if (stylesMobileBarRef.current) {
+          gsap.fromTo(
+            stylesMobileBarRef.current,
+            { scaleX: 0.05 },
+            { scaleX: 1, ease: 'none', scrollTrigger: { ...scrubCfg, scrub: 0.2 } },
+          );
+        }
+
+        const mobileDeckTl = gsap.timeline({ scrollTrigger: scrubCfg });
+        mobileDeckTl
+          .fromTo(
+            '.stage-center-deck',
+            { scale: 0.97 },
+            { scale: 1.015, duration: 1.4, ease: 'sine.inOut' },
+          )
+          .to('.stage-center-deck', { scale: 0.99, duration: 1.2, ease: 'sine.inOut' })
+          .to('.stage-center-deck', { scale: 1.01, duration: 1.2, ease: 'sine.inOut' })
+          .to('.stage-center-deck', { scale: 1, duration: 1, ease: 'sine.inOut' });
+
+        const mobileOrbitTl = gsap.timeline({ scrollTrigger: { ...scrubCfg, scrub: 0.55 } });
+        mobileOrbitTl
+          .fromTo(
+            '.stage-orbit-left',
+            { xPercent: -36, yPercent: -50, y: 24 },
+            { xPercent: -36, yPercent: -50, y: -24, duration: 4, ease: 'none' },
+            0,
+          )
+          .fromTo(
+            '.stage-orbit-right',
+            { xPercent: 36, yPercent: -50, y: -24 },
+            { xPercent: 36, yPercent: -50, y: 24, duration: 4, ease: 'none' },
+            0,
+          );
+      });
+
+      // Desktop (>= 768px): full vertical chapter rail + sweeping side orbit + ghost numeral
+      mm.add('(min-width: 768px)', () => {
         if (stylesProgressBarRef.current) {
           gsap.fromTo(
             stylesProgressBarRef.current,
@@ -705,12 +783,6 @@ export function PortfolioStudio({
             ease: 'sine.inOut',
           });
 
-        gsap.fromTo(
-          '.stage-media-zoom',
-          { scale: 1.12 },
-          { scale: 1.01, ease: 'none', scrollTrigger: scrubCfg },
-        );
-
         const orbitTl = gsap.timeline({ scrollTrigger: { ...scrubCfg, scrub: 0.7 } });
         orbitTl
           .fromTo(
@@ -745,30 +817,6 @@ export function PortfolioStudio({
           { yPercent: 24, scale: 0.94 },
           { yPercent: -24, scale: 1.06, ease: 'none', scrollTrigger: scrubCfg },
         );
-        gsap.fromTo(
-          '.stage-ghost-word',
-          { xPercent: 14 },
-          { xPercent: -18, ease: 'none', scrollTrigger: scrubCfg },
-        );
-
-        ScrollTrigger.create({
-          trigger: runway,
-          start: 'top top',
-          end: 'bottom bottom',
-          onUpdate: (self) => {
-            const count = SHOWCASE_CHAPTERS.length;
-            const idx = Math.min(count - 1, Math.floor(self.progress * count));
-            setActiveIdx((prev) => (prev === idx ? prev : idx));
-
-            if (idx === count - 1 && !userDraggedWipeRef.current) {
-              const localProgress = Math.min(
-                1,
-                Math.max(0, (self.progress - (count - 1) / count) * count),
-              );
-              setWipePct(18 + localProgress * 64);
-            }
-          },
-        });
       });
 
       return () => mm.revert();
@@ -924,14 +972,11 @@ export function PortfolioStudio({
   const jumpToChapter = (idx: number) => {
     const wrapped = (idx + SHOWCASE_CHAPTERS.length) % SHOWCASE_CHAPTERS.length;
     setActiveIdx(wrapped);
-    if (typeof window !== 'undefined' && window.innerWidth < 768) {
-      return;
-    }
     const runway = stylesRunwayRef.current;
     if (!runway) return;
     const top = runway.getBoundingClientRect().top + window.scrollY;
     const scrollable = Math.max(1, runway.offsetHeight - window.innerHeight);
-    const targetY = top + (wrapped / SHOWCASE_CHAPTERS.length) * scrollable + 16;
+    const targetY = top + ((wrapped + 0.08) / SHOWCASE_CHAPTERS.length) * scrollable;
     if (onScrollToY) {
       onScrollToY(targetY);
     } else {
@@ -942,14 +987,14 @@ export function PortfolioStudio({
   return (
     <>
       {/* ===================================================================== */}
-      {/* SECTION 1 (#karya): "LIMA GAYA" — SPACIOUS MOBILE CAROUSEL + DESKTOP RUNWAY */}
+      {/* SECTION 1 (#karya): "LIMA GAYA" — SCROLL-DRIVEN RUNWAY (MOBILE + DESKTOP) */}
       {/* ===================================================================== */}
       <section
         id="karya"
         ref={stylesRunwayRef}
-        className="relative h-auto scroll-mt-16 overflow-x-clip bg-[#F6F5F1] text-[#141413] md:h-[460vh]"
+        className="relative h-[380svh] scroll-mt-0 overflow-x-clip bg-[#F6F5F1] text-[#141413] md:h-[460vh]"
       >
-        <div className="relative flex w-full flex-col justify-center overflow-hidden py-14 pb-24 md:sticky md:top-0 md:h-[100svh] md:py-0">
+        <div className="sticky top-0 flex h-[100svh] w-full flex-col overflow-hidden pb-[68px] pt-[72px] md:justify-center md:py-0">
           <div
             aria-hidden="true"
             className="stage-ghost-word font-editorial pointer-events-none absolute inset-x-0 bottom-4 whitespace-nowrap text-center text-[clamp(4.5rem,16vw,14rem)] italic leading-none text-[#141413]/[0.03] will-change-transform md:bottom-6"
@@ -964,13 +1009,16 @@ export function PortfolioStudio({
             {activeChapter.index}
           </div>
 
-          <div className="relative z-10 mx-auto flex w-full max-w-[1400px] flex-col px-5 sm:px-8 md:grid md:h-auto md:grid-cols-12 md:items-center md:gap-6 md:px-8 md:py-0 lg:gap-8 lg:px-12">
-            {/* Mobile Compact Chapter Bar + Live Step Progress (< md) */}
-            <div className="md:hidden">
+          <div className="relative z-10 mx-auto flex h-full w-full max-w-[1400px] flex-col justify-between px-5 sm:px-8 md:grid md:h-auto md:grid-cols-12 md:items-center md:gap-6 md:px-8 md:py-0 lg:gap-8 lg:px-12">
+            {/* Mobile Compact Chapter Bar + Continuous Scroll Progress (< md) */}
+            <div className="shrink-0 md:hidden">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono-tabular text-[11px] uppercase tracking-[0.12em] text-[#8A877F]">
-                  Lima gaya
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono-tabular text-[11px] uppercase tracking-[0.12em] text-[#8A877F]">
+                    Lima gaya
+                  </span>
+                  <span className="text-[10px] text-[#8A877F]/80">· Scroll</span>
+                </div>
                 <div className="flex items-center gap-1">
                   {SHOWCASE_CHAPTERS.map((ch, idx) => {
                     const isActive = idx === activeIdx;
@@ -980,7 +1028,7 @@ export function PortfolioStudio({
                         type="button"
                         onClick={() => jumpToChapter(idx)}
                         aria-label={`${ch.index} ${ch.shortLabel}`}
-                        className={`rounded-[8px] px-2.5 py-1 font-mono-tabular text-[11px] transition-colors ${
+                        className={`rounded-[7px] px-2 py-0.5 font-mono-tabular text-[11px] transition-colors ${
                           isActive
                             ? 'bg-[#141413] font-medium text-[#F6F5F1]'
                             : 'text-[#8A877F] hover:text-[#141413]'
@@ -992,14 +1040,11 @@ export function PortfolioStudio({
                   })}
                 </div>
               </div>
-              <div className="mt-3 h-[2px] w-full overflow-hidden rounded-full bg-[#141413]/10">
+              <div className="mt-2 h-[2px] w-full overflow-hidden rounded-full bg-[#141413]/10">
                 <div
                   ref={stylesMobileBarRef}
                   aria-hidden="true"
-                  style={{
-                    transform: `scaleX(${(activeIdx + 1) / SHOWCASE_CHAPTERS.length})`,
-                  }}
-                  className="h-full w-full origin-left bg-[#141413] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  className="h-full w-full origin-left bg-[#141413] will-change-transform"
                 />
               </div>
             </div>
@@ -1042,33 +1087,39 @@ export function PortfolioStudio({
               </div>
             </div>
 
-            {/* Centerpiece Stage — Large Mobile Video + Aesthetic Tappable Before/After Side Previews */}
+            {/* Centerpiece Stage — Scroll-Driven Morphing Frame + Orbiting Side Previews */}
             <div
               onTouchStart={(e) => {
                 if (activeChapter.serviceId === 'motion_control') return;
                 touchStartXRef.current = e.touches[0]?.clientX ?? null;
+                touchStartYRef.current = e.touches[0]?.clientY ?? null;
               }}
               onTouchEnd={(e) => {
                 if (activeChapter.serviceId === 'motion_control') return;
                 const startX = touchStartXRef.current;
+                const startY = touchStartYRef.current;
                 touchStartXRef.current = null;
-                const endX = e.changedTouches[0]?.clientX;
-                if (startX === null || endX === undefined) return;
-                const delta = endX - startX;
-                if (delta < -48) jumpToChapter(activeIdx + 1);
-                if (delta > 48) jumpToChapter(activeIdx - 1);
+                touchStartYRef.current = null;
+                const touch = e.changedTouches[0];
+                if (startX === null || startY === null || !touch) return;
+                const deltaX = touch.clientX - startX;
+                const deltaY = touch.clientY - startY;
+                if (Math.abs(deltaX) > 64 && Math.abs(deltaX) > Math.abs(deltaY) * 1.6) {
+                  if (deltaX < 0) jumpToChapter(activeIdx + 1);
+                  else jumpToChapter(activeIdx - 1);
+                }
               }}
-              className="relative mt-7 flex items-center justify-center md:col-span-6 md:mt-0 md:min-h-[480px] lg:col-span-5"
+              className="relative my-2 flex min-h-0 flex-1 items-center justify-center md:col-span-6 md:my-0 md:min-h-[480px] lg:col-span-5"
             >
-              {/* Aesthetic Previous Style Preview (Tappable on Mobile, Orbiting on Desktop) */}
+              {/* Aesthetic Previous Style Preview (Scroll-Orbiting + Tappable) */}
               <button
                 type="button"
                 onClick={() => jumpToChapter(activeIdx - 1)}
                 aria-label={`Lihat gaya sebelumnya: ${prevChapter.title}`}
-                className={`stage-orbit-left group absolute left-0 top-1/2 z-0 -translate-x-[38%] -translate-y-1/2 overflow-hidden rounded-[16px] border border-[#141413]/12 bg-[#141413] shadow-[0_14px_34px_rgba(20,20,19,0.16)] transition-all duration-500 will-change-transform md:-left-8 md:top-8 md:translate-x-0 md:translate-y-0 md:border-2 md:border-[#F6F5F1] md:shadow-xl ${
+                className={`stage-orbit-left group absolute left-0 top-1/2 z-0 -translate-x-[36%] -translate-y-1/2 overflow-hidden rounded-[14px] border border-[#141413]/12 bg-[#141413] shadow-[0_14px_34px_rgba(20,20,19,0.16)] transition-opacity duration-500 will-change-transform md:-left-8 md:top-8 md:translate-x-0 md:translate-y-0 md:rounded-[16px] md:border-2 md:border-[#F6F5F1] md:shadow-xl ${
                   isChapterLandscape
                     ? 'hidden md:block md:w-32 md:opacity-40'
-                    : 'w-[34vw] max-w-[140px] opacity-85 hover:opacity-100 md:w-36 md:opacity-80'
+                    : 'w-[28vw] max-w-[116px] opacity-80 hover:opacity-100 md:w-36 md:opacity-80'
                 }`}
               >
                 <img
@@ -1082,23 +1133,22 @@ export function PortfolioStudio({
                 />
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#141413]/65 via-[#141413]/25 to-transparent md:hidden"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#141413]/65 via-[#141413]/20 to-transparent md:hidden"
                 />
-                <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-0.5 rounded-full bg-[#141413]/75 px-2 py-0.5 font-mono-tabular text-[10px] text-[#F6F5F1] backdrop-blur-sm md:hidden">
-                  <ChevronLeft className="h-3 w-3" />
+                <span className="pointer-events-none absolute bottom-2 right-2 rounded-full bg-[#141413]/75 px-2 py-0.5 font-mono-tabular text-[10px] text-[#F6F5F1] backdrop-blur-sm md:hidden">
                   {prevChapter.index}
                 </span>
               </button>
 
-              {/* Aesthetic Next Style Preview (Tappable on Mobile, Orbiting on Desktop) */}
+              {/* Aesthetic Next Style Preview (Scroll-Orbiting + Tappable) */}
               <button
                 type="button"
                 onClick={() => jumpToChapter(activeIdx + 1)}
                 aria-label={`Lihat gaya berikutnya: ${nextChapter.title}`}
-                className={`stage-orbit-right group absolute right-0 top-1/2 z-0 translate-x-[38%] -translate-y-1/2 overflow-hidden rounded-[16px] border border-[#141413]/12 bg-[#141413] shadow-[0_14px_34px_rgba(20,20,19,0.16)] transition-all duration-500 will-change-transform md:-right-8 md:bottom-8 md:top-auto md:translate-x-0 md:translate-y-0 md:border-2 md:border-[#F6F5F1] md:shadow-xl ${
+                className={`stage-orbit-right group absolute right-0 top-1/2 z-0 translate-x-[36%] -translate-y-1/2 overflow-hidden rounded-[14px] border border-[#141413]/12 bg-[#141413] shadow-[0_14px_34px_rgba(20,20,19,0.16)] transition-opacity duration-500 will-change-transform md:-right-8 md:bottom-8 md:top-auto md:translate-x-0 md:translate-y-0 md:rounded-[16px] md:border-2 md:border-[#F6F5F1] md:shadow-xl ${
                   isChapterLandscape
                     ? 'hidden md:block md:w-32 md:opacity-40'
-                    : 'w-[34vw] max-w-[140px] opacity-85 hover:opacity-100 md:w-36 md:opacity-80'
+                    : 'w-[28vw] max-w-[116px] opacity-80 hover:opacity-100 md:w-36 md:opacity-80'
                 }`}
               >
                 <img
@@ -1112,24 +1162,24 @@ export function PortfolioStudio({
                 />
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 bg-gradient-to-l from-[#141413]/65 via-[#141413]/25 to-transparent md:hidden"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-l from-[#141413]/65 via-[#141413]/20 to-transparent md:hidden"
                 />
-                <span className="pointer-events-none absolute bottom-2.5 left-2.5 inline-flex items-center gap-0.5 rounded-full bg-[#141413]/75 px-2 py-0.5 font-mono-tabular text-[10px] text-[#F6F5F1] backdrop-blur-sm md:hidden">
+                <span className="pointer-events-none absolute bottom-2 left-2 rounded-full bg-[#141413]/75 px-2 py-0.5 font-mono-tabular text-[10px] text-[#F6F5F1] backdrop-blur-sm md:hidden">
                   {nextChapter.index}
-                  <ChevronRight className="h-3 w-3" />
                 </span>
               </button>
 
-              {/* Morphing Showcase Frame — Generous Mobile Size (76vw) & Smooth 9:16 <-> 16:9 Morph */}
+              {/* Morphing Showcase Frame — Fits Sticky Mobile 100svh Cleanly & Morphs 9:16 <-> 16:9 */}
               <div
-                className={`stage-center-deck relative z-10 overflow-hidden rounded-[22px] bg-[#141413] shadow-[0_24px_60px_rgba(20,20,19,0.22)] ring-1 ring-[#141413]/12 transition-[width,height,aspect-ratio] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform md:rounded-[18px] ${
+                className={`stage-center-deck relative z-10 overflow-hidden rounded-[20px] bg-[#141413] shadow-[0_24px_60px_rgba(20,20,19,0.22)] ring-1 ring-[#141413]/12 transition-[width,height,aspect-ratio] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform md:rounded-[18px] ${
                   isChapterLandscape
-                    ? 'aspect-video w-full max-w-[520px] md:w-[430px] lg:w-[500px]'
-                    : 'aspect-[9/15] w-[76vw] max-w-[320px] md:aspect-[9/14] md:w-[290px] lg:w-[340px]'
+                    ? 'aspect-video w-full max-w-[92vw] max-h-[34svh] md:max-h-none md:w-[430px] lg:w-[500px]'
+                    : 'aspect-[9/14] h-full max-h-[45svh] w-auto max-w-[74vw] md:h-auto md:max-h-none md:w-[290px] lg:w-[340px]'
                 }`}
               >
                 {SHOWCASE_CHAPTERS.map((ch, idx) => {
                   const isActive = idx === activeIdx;
+                  const isNear = Math.abs(idx - activeIdx) <= 1;
                   const isPast = idx < activeIdx;
                   const chRatio = getChapterRatio(ch);
                   return (
@@ -1155,6 +1205,7 @@ export function PortfolioStudio({
                         chapter={ch}
                         aspectRatio={chRatio}
                         isActive={isActive}
+                        isNear={isNear}
                         wipePct={wipePct}
                         onWipeChange={(v) => {
                           userDraggedWipeRef.current = true;
@@ -1167,12 +1218,12 @@ export function PortfolioStudio({
               </div>
             </div>
 
-            {/* Bottom (Mobile, generous mt-8 spacing) / Right (Desktop): Metadata & Actions */}
-            <div className="mt-8 md:col-span-4 md:mt-0 md:pl-2 lg:col-span-5 lg:pl-8">
+            {/* Bottom (Mobile, safe clearance above floating HUD/Chat) / Right (Desktop): Metadata & Actions */}
+            <div className="shrink-0 pt-2 md:col-span-4 md:pt-0 md:pl-2 lg:col-span-5 lg:pl-8">
               <div className="stage-active-meta flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 font-mono-tabular text-[11px] text-[#8A877F] md:gap-3 md:text-xs">
+                <div className="flex items-center gap-2 font-mono-tabular text-[11px] text-[#8A877F] md:gap-3 md:text-xs">
                   <span className="font-medium text-[#141413]">{activeChapter.index}</span>
-                  <span aria-hidden="true" className="h-px w-5 bg-[#141413]/25 md:w-6" />
+                  <span aria-hidden="true" className="h-px w-4 bg-[#141413]/25 md:w-6" />
                   <span>0{SHOWCASE_CHAPTERS.length}</span>
                   <span aria-hidden="true" className="text-[#141413]/25">
                     ·
@@ -1198,7 +1249,7 @@ export function PortfolioStudio({
                         onClick={() =>
                           setChapterRatios((prev) => ({ ...prev, [activeChapter.id]: ratio }))
                         }
-                        className={`rounded-[6px] px-2.5 py-1 ${
+                        className={`rounded-[6px] px-2.5 py-0.5 md:py-1 ${
                           on
                             ? 'bg-[#141413] font-medium text-[#F6F5F1]'
                             : 'text-[#5F5D57] hover:text-[#141413]'
@@ -1211,15 +1262,15 @@ export function PortfolioStudio({
                 </div>
               </div>
 
-              <h2 className="stage-active-meta font-editorial mt-3.5 text-[34px] leading-[1.02] tracking-[-0.02em] text-[#141413] sm:text-4xl md:mt-4 md:text-5xl lg:text-6xl">
+              <h2 className="stage-active-meta font-editorial mt-2 text-[30px] leading-[1.02] tracking-[-0.02em] text-[#141413] sm:text-4xl md:mt-4 md:text-5xl lg:text-6xl">
                 {activeChapter.title}
               </h2>
 
-              <p className="stage-active-meta mt-2.5 max-w-sm text-sm leading-relaxed text-[#5F5D57] md:mt-4 md:text-base">
+              <p className="stage-active-meta mt-1.5 line-clamp-2 max-w-sm text-[13px] leading-snug text-[#5F5D57] md:mt-4 md:line-clamp-none md:text-base md:leading-relaxed">
                 {activeChapter.caption}
               </p>
 
-              <div className="stage-active-meta mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-t border-[#141413]/10 pt-4 md:mt-6 md:gap-x-4 md:pt-5">
+              <div className="stage-active-meta mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-t border-[#141413]/10 pt-2.5 md:mt-6 md:gap-x-4 md:pt-5">
                 <span className="font-mono-tabular text-sm font-medium text-[#141413]">
                   {activeChapter.priceRange}
                 </span>
@@ -1228,7 +1279,7 @@ export function PortfolioStudio({
                 </span>
               </div>
 
-              <div className="stage-active-meta mt-5 grid grid-cols-2 gap-2.5 md:mt-7 md:flex md:flex-wrap md:items-center md:gap-3">
+              <div className="stage-active-meta mt-3 grid grid-cols-2 gap-2.5 md:mt-7 md:flex md:flex-wrap md:items-center md:gap-3">
                 <button
                   type="button"
                   onClick={() =>
@@ -1239,14 +1290,14 @@ export function PortfolioStudio({
                       activeRatio,
                     )
                   }
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[#141413] px-4 text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#2A2A27] md:px-5"
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-[10px] bg-[#141413] px-4 text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#2A2A27] md:h-11 md:px-5"
                 >
                   <span>Pesan Gaya Ini</span>
                   <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                 </button>
                 <a
                   href="#portofolio"
-                  className="inline-flex h-11 items-center justify-center rounded-[10px] border border-[#141413]/18 bg-white/60 px-4 text-xs font-medium text-[#141413] transition-colors hover:bg-white md:bg-transparent md:px-5"
+                  className="inline-flex h-10 items-center justify-center rounded-[10px] border border-[#141413]/18 bg-white/60 px-4 text-xs font-medium text-[#141413] transition-colors hover:bg-white md:h-11 md:bg-transparent md:px-5"
                 >
                   Lihat Portofolio
                 </a>
