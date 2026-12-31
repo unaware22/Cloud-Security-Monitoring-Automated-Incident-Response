@@ -628,9 +628,13 @@ async function runTests(): Promise<void> {
     assert.ok(fs.existsSync(testLogPath), 'security-events.jsonl must be written');
     const lines = fs.readFileSync(testLogPath, 'utf8').trim().split('\n');
     assert.ok(lines.length >= 6);
-    const events = lines.map((l) => JSON.parse(l) as { app: string; event: string; severity: string });
+    const events = lines.map((l) => JSON.parse(l) as Record<string, unknown>);
     assert.ok(events.every((e) => e.app === 'serupai'));
-    const names = new Set(events.map((e) => e.event));
+    assert.ok(
+      events.every((e) => !('timestamp' in e)),
+      'Telemetry must not emit top-level "timestamp" alongside "event_type" (avoids Wazuh Suricata rule 86600 collision)',
+    );
+    const names = new Set(events.map((e) => String(e.event)));
     assert.ok(names.has('csrf_violation'));
     assert.ok(names.has('payment_webhook_unauthorized'));
     assert.ok(names.has('payment_tampering_detected'));

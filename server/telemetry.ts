@@ -167,7 +167,10 @@ export function emitSecurityEvent(input: SecurityEventInput): string {
   const statusCode = input.statusCode ?? 200;
 
   const entry = {
-    // Canonical Wazuh rule fields (matches saladinshop_rules.xml 100%)
+    // Canonical Wazuh rule fields (matches serupai_rules.xml / saladinshop_rules.xml 100%).
+    // IMPORTANT: Do NOT include a top-level `timestamp` key alongside `event_type` —
+    // Wazuh built-in Suricata rule 86600 (level 0) matches any JSON containing both
+    // `timestamp` + `event_type` and would swallow all custom 110xxx rules!
     event_type: canonicalEventType,
     severity: input.severity,
     ip_address: ip,
@@ -180,8 +183,7 @@ export function emitSecurityEvent(input: SecurityEventInput): string {
     device_ref: input.deviceRef ?? null,
     account_ref: input.accountRef ?? null,
     created_at: now,
-    // Backward-compatible SERUPAI fields
-    timestamp: now,
+    // Backward-compatible SERUPAI fields (no top-level `timestamp` key)
     app: 'serupai',
     component: 'ecommerce-api',
     env: config.nodeEnv,
