@@ -134,14 +134,43 @@ export function HeroShowcase({ onStartOrder, onExploreWork }: HeroShowcaseProps)
         },
       );
 
-      // 3) Luxury Scroll-Driven Cinema Choreography (runs identically on BOTH mobile & desktop!)
-      //    Uses explicit fromTo on dedicated outer scroll wrappers so nothing is ever stuck at opacity: 0.
+      // 3) Luxury Scroll-Driven Cinema Choreography + Hero CTA -> Center Navbar Morph!
+      //    As the user scrolls, [Pesan Video] & [Lihat Karya] glide seamlessly upward to the exact
+      //    center of the fixed top Navbar (y = 32px), compressing smoothly as the hidden center nav
+      //    links (Gaya · Portofolio · Proses · Harga · Ulasan) unfurl outward from center.
+      const actionsWrap = runwayRef.current?.querySelector<HTMLElement>('.hero-scroll-actions');
+      const getFlyToNavbarY = () => {
+        if (!actionsWrap || window.innerWidth < 768) return -76;
+        // Measure resting distance from button cluster center to fixed 64px Navbar center (y = 32px)
+        const prevTransform = actionsWrap.style.transform;
+        actionsWrap.style.transform = 'none';
+        const rect = actionsWrap.getBoundingClientRect();
+        actionsWrap.style.transform = prevTransform;
+        const targetDelta = 32 - (rect.top + rect.height / 2);
+        return Math.min(-120, Math.max(-window.innerHeight * 0.72, targetDelta));
+      };
+
+      const navContainer = document.getElementById('navbar-morph-links');
+      const navItems = navContainer
+        ? Array.from(navContainer.querySelectorAll<HTMLElement>('.nav-morph-item'))
+        : [];
+      const navOffsets = [-32, -16, 0, 16, 32];
+
       const scrollTl = gsap.timeline({
         scrollTrigger: {
           trigger: runwayRef.current,
           start: 'top top',
           end: 'bottom bottom',
-          scrub: 0.55,
+          scrub: 0.45,
+          invalidateOnRefresh: true,
+          onUpdate: (self) => {
+            if (navContainer) {
+              navContainer.style.pointerEvents = self.progress > 0.34 ? 'auto' : 'none';
+            }
+            if (actionsWrap) {
+              actionsWrap.style.pointerEvents = self.progress < 0.34 ? 'auto' : 'none';
+            }
+          },
         },
       });
 
@@ -149,69 +178,137 @@ export function HeroShowcase({ onStartOrder, onExploreWork }: HeroShowcaseProps)
         .fromTo(
           '.hero-scroll-line-1',
           { xPercent: 0, y: 0, scale: 1, opacity: 1 },
-          { xPercent: -7, y: -26, scale: 0.95, opacity: 0.08, ease: 'none' },
+          { xPercent: -7, y: -26, scale: 0.95, opacity: 0.08, ease: 'none', duration: 0.65 },
           0,
         )
         .fromTo(
           '.hero-scroll-line-2',
           { xPercent: 0, y: 0, scale: 1, opacity: 1 },
-          { xPercent: 7, y: -18, scale: 0.95, opacity: 0.08, ease: 'none' },
+          { xPercent: 7, y: -18, scale: 0.95, opacity: 0.08, ease: 'none', duration: 0.65 },
           0,
         )
         .fromTo(
           '.hero-scroll-sub',
           { y: 0, opacity: 1 },
-          { y: -44, opacity: 0, ease: 'none' },
-          0.05,
+          { y: -36, opacity: 0, ease: 'power1.in', duration: 0.32 },
+          0.02,
         )
+        // Phase A: Hero CTA buttons rise smoothly straight into the center Navbar slot
         .fromTo(
           '.hero-scroll-actions',
-          { y: 0, scale: 1, opacity: 1 },
-          { y: -62, scale: 0.96, opacity: 0, ease: 'none' },
-          0.08,
+          { y: 0, scaleX: 1, scaleY: 1, opacity: 1, filter: 'blur(0px)' },
+          {
+            y: getFlyToNavbarY,
+            scaleX: 0.76,
+            scaleY: 0.74,
+            opacity: 0.92,
+            filter: 'blur(0px)',
+            ease: 'power2.inOut',
+            duration: 0.34,
+          },
+          0.04,
+        )
+        .to(
+          '.hero-scroll-actions',
+          {
+            scaleX: 0.96,
+            scaleY: 0.68,
+            opacity: 0,
+            filter: 'blur(5px)',
+            ease: 'power2.out',
+            duration: 0.16,
+          },
+          0.34,
+        )
+        // Subtle inward pull on the two CTA pills so they fuse cleanly as they rise into the navbar
+        .fromTo(
+          '.hero-cta-left',
+          { x: 0 },
+          { x: () => (window.innerWidth >= 768 ? 18 : 0), ease: 'power2.inOut', duration: 0.34 },
+          0.04,
+        )
+        .fromTo(
+          '.hero-cta-right',
+          { x: 0 },
+          { x: () => (window.innerWidth >= 768 ? -18 : 0), ease: 'power2.inOut', duration: 0.34 },
+          0.04,
         )
         .fromTo(
           '.hero-scroll-cue',
           { y: 0, opacity: 1 },
-          { y: 16, opacity: 0, ease: 'none' },
+          { y: 16, opacity: 0, ease: 'none', duration: 0.28 },
           0,
         )
         .fromTo(
           '.hero-corner-tl',
           { x: 0, y: 0, opacity: 1 },
-          { x: -16, y: -16, opacity: 0, ease: 'none' },
-          0,
+          { x: -16, y: -16, opacity: 0, ease: 'none', duration: 0.5 },
+          0.05,
         )
         .fromTo(
           '.hero-corner-tr',
           { x: 0, y: 0, opacity: 1 },
-          { x: 16, y: -16, opacity: 0, ease: 'none' },
-          0,
+          { x: 16, y: -16, opacity: 0, ease: 'none', duration: 0.5 },
+          0.05,
         )
         .fromTo(
           '.hero-corner-bl',
           { x: 0, y: 0, opacity: 1 },
-          { x: -16, y: 16, opacity: 0, ease: 'none' },
-          0,
+          { x: -16, y: 16, opacity: 0, ease: 'none', duration: 0.5 },
+          0.05,
         )
         .fromTo(
           '.hero-corner-br',
           { x: 0, y: 0, opacity: 1 },
-          { x: 16, y: 16, opacity: 0, ease: 'none' },
-          0,
+          { x: 16, y: 16, opacity: 0, ease: 'none', duration: 0.5 },
+          0.05,
         )
         .fromTo(
           bgZoomRef.current,
           { scale: 1, yPercent: 0 },
-          { scale: 1.16, yPercent: 8, ease: 'none' },
+          { scale: 1.16, yPercent: 8, ease: 'none', duration: 1 },
           0,
         )
         .fromTo(
           shellRef.current,
           { scale: 1, borderRadius: '0px' },
-          { scale: 0.93, borderRadius: '26px', ease: 'none' },
-          0.25,
+          { scale: 0.93, borderRadius: '26px', ease: 'none', duration: 0.58 },
+          0.42,
         );
+
+      // Phase B: Center Navbar links bloom outward from the arriving Hero buttons (t = 0.30 -> 0.54)
+      if (navContainer && navItems.length > 0) {
+        scrollTl.fromTo(
+          navContainer,
+          { opacity: 0 },
+          { opacity: 1, ease: 'power2.out', duration: 0.22 },
+          0.3,
+        );
+        navItems.forEach((item, idx) => {
+          const fromX = navOffsets[idx] ?? 0;
+          const distFromCenter = Math.abs(idx - Math.floor(navItems.length / 2));
+          scrollTl.fromTo(
+            item,
+            {
+              x: -fromX,
+              y: 16,
+              scale: 0.86,
+              opacity: 0,
+              filter: 'blur(4px)',
+            },
+            {
+              x: 0,
+              y: 0,
+              scale: 1,
+              opacity: 0.85,
+              filter: 'blur(0px)',
+              ease: 'power3.out',
+              duration: 0.22,
+            },
+            0.3 + distFromCenter * 0.035,
+          );
+        });
+      }
 
       // 4) Subtle optical depth parallax + warm softbox glow following pointer (60fps quickTo)
       const moveBgX = gsap.quickTo(bgLayerRef.current, 'x', { duration: 0.95, ease: 'power3.out' });
@@ -371,25 +468,29 @@ export function HeroShowcase({ onStartOrder, onExploreWork }: HeroShowcaseProps)
               </p>
             </div>
 
-            {/* Strictly 1 primary + 1 secondary architectural action, centered */}
-            <div className="hero-scroll-actions mt-8 will-change-transform sm:mt-9">
+            {/* Strictly 1 primary + 1 secondary architectural action, centered — morphs smoothly into Navbar on scroll */}
+            <div className="hero-scroll-actions relative z-30 mt-8 will-change-transform sm:mt-9">
               <div className="hero-fade flex flex-wrap items-center justify-center gap-3">
-                <button
-                  ref={primaryBtnRef}
-                  type="button"
-                  onClick={onStartOrder}
-                  className="inline-flex h-11 items-center rounded-[10px] bg-[#F6F5F1] px-6 text-sm font-medium text-[#141413] transition-colors duration-200 hover:bg-white active:scale-[0.98] will-change-transform sm:h-12 sm:px-7"
-                >
-                  Pesan Video
-                </button>
-                <button
-                  ref={secondaryBtnRef}
-                  type="button"
-                  onClick={onExploreWork}
-                  className="inline-flex h-11 items-center rounded-[10px] border border-[#F6F5F1]/24 bg-[#F6F5F1]/[0.05] px-6 text-sm font-normal text-[#F6F5F1] backdrop-blur-sm transition-colors duration-200 hover:bg-[#F6F5F1]/12 active:scale-[0.98] will-change-transform sm:h-12 sm:px-7"
-                >
-                  Lihat Karya
-                </button>
+                <span className="hero-cta-left inline-block will-change-transform">
+                  <button
+                    ref={primaryBtnRef}
+                    type="button"
+                    onClick={onStartOrder}
+                    className="inline-flex h-11 items-center rounded-[10px] bg-[#F6F5F1] px-6 text-sm font-medium text-[#141413] transition-colors duration-200 hover:bg-white active:scale-[0.98] will-change-transform sm:h-12 sm:px-7"
+                  >
+                    Pesan Video
+                  </button>
+                </span>
+                <span className="hero-cta-right inline-block will-change-transform">
+                  <button
+                    ref={secondaryBtnRef}
+                    type="button"
+                    onClick={onExploreWork}
+                    className="inline-flex h-11 items-center rounded-[10px] border border-[#F6F5F1]/24 bg-[#F6F5F1]/[0.05] px-6 text-sm font-normal text-[#F6F5F1] backdrop-blur-sm transition-colors duration-200 hover:bg-[#F6F5F1]/12 active:scale-[0.98] will-change-transform sm:h-12 sm:px-7"
+                  >
+                    Lihat Karya
+                  </button>
+                </span>
               </div>
             </div>
           </div>

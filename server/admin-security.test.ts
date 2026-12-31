@@ -23,6 +23,7 @@ process.env.SECURITY_LOG_PATH = logPath;
 process.env.ALLOW_XENDIT_SANDBOX_SIMULATOR = 'true';
 process.env.MIDTRANS_IS_PRODUCTION = 'false';
 process.env.MIDTRANS_SERVER_KEY = '';
+process.env.MIDTRANS_SIGNATURE_KEY = '';
 process.env.MIDTRANS_CLIENT_KEY = '';
 process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY = '';
 process.env.TURNSTILE_SITE_KEY = '';

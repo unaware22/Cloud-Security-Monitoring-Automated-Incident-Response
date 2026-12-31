@@ -15,6 +15,7 @@ process.env.PUBLIC_BASE_URL = 'http://localhost:5173';
 process.env.XENDIT_SECRET_KEY = '';
 process.env.XENDIT_WEBHOOK_TOKEN = 'test-webhook-secret-token-256bit';
 process.env.MIDTRANS_SERVER_KEY = '';
+process.env.MIDTRANS_SIGNATURE_KEY = '';
 process.env.MIDTRANS_CLIENT_KEY = '';
 process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY = '';
 process.env.TURNSTILE_SITE_KEY = '';

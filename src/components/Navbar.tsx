@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Menu, ShoppingBag, X } from 'lucide-react';
 import { STUDIO_CONFIG } from '../config/studio';
 import type { AuthUserDto } from '../lib/api';
+import { useBodyScrollLock } from '../lib/scrollLock';
 
 interface NavbarProps {
   packCount: number;
@@ -24,16 +25,25 @@ export function Navbar({ packCount, user, onOpenPack, onOpenAuth, onLogout }: Na
   const [scrollPct, setScrollPct] = useState(0);
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  useBodyScrollLock(mobileOpen);
+
   useEffect(() => {
     const onScroll = () => {
       const y = window.scrollY;
-      setScrolled(y > 48);
+      // Keep navbar seamlessly transparent over the dark hero during the Hero-to-Navbar morph,
+      // then transition to light warm-paper glass right as the Hero frames out into #karya
+      const heroThreshold = Math.max(160, window.innerHeight * 0.44);
+      setScrolled(y > heroThreshold);
       const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       setScrollPct(Math.min(1, Math.max(0, y / max)));
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
   }, []);
 
   const isLightBar = scrolled || mobileOpen;
@@ -56,28 +66,27 @@ export function Navbar({ packCount, user, onOpenPack, onOpenAuth, onLogout }: Na
       </a>
 
       <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between px-5 sm:px-8 lg:px-12">
-        {/* Brand Wordmark */}
+        {/* Brand Wordmark (pure editorial typography, no square icon beside title) */}
         <a
           href="#awal"
           translate="no"
-          className="inline-flex items-center gap-2.5 font-editorial text-[26px] leading-none tracking-[-0.02em] transition-opacity duration-200 hover:opacity-75"
+          className="font-editorial text-[26px] leading-none tracking-[-0.02em] transition-opacity duration-200 hover:opacity-75"
         >
-          <img
-            src="/media/serupai-icon.png"
-            alt=""
-            aria-hidden="true"
-            className="h-7 w-7 rounded-[7px] object-cover ring-1 ring-current/15"
-          />
-          <span>{STUDIO_CONFIG.brandName}</span>
+          {STUDIO_CONFIG.brandName}
         </a>
 
-        {/* Quiet Center Navigation */}
-        <nav aria-label="Navigasi utama" className="hidden items-center gap-8 md:flex">
+        {/* Quiet Center Navigation — starts hidden at Hero top and morphs in seamlessly as Hero CTA buttons rise into the navbar */}
+        <nav
+          id="navbar-morph-links"
+          aria-label="Navigasi utama"
+          style={{ opacity: 0, pointerEvents: 'none' }}
+          className="hidden items-center gap-8 will-change-transform md:flex"
+        >
           {LINKS.map((item) => (
             <a
               key={item.href}
               href={item.href}
-              className="group relative py-1 text-sm font-normal opacity-80 transition-opacity duration-200 hover:opacity-100"
+              className="nav-morph-item group relative py-1 text-sm font-normal opacity-80 transition-opacity duration-200 will-change-transform hover:opacity-100"
             >
               <span>{item.label}</span>
               <span
@@ -202,7 +211,12 @@ export function Navbar({ packCount, user, onOpenPack, onOpenAuth, onLogout }: Na
       />
 
       {mobileOpen && (
-        <div className="border-t border-[#141413]/10 bg-[#F6F5F1] px-6 py-5 text-[#141413] md:hidden">
+        <div
+          data-modal-scroll
+          data-lenis-prevent
+          style={{ overscrollBehavior: 'contain' }}
+          className="max-h-[calc(100svh-4rem)] overflow-y-auto border-t border-[#141413]/10 bg-[#F6F5F1] px-6 py-5 text-[#141413] md:hidden"
+        >
           <nav aria-label="Navigasi seluler" className="flex flex-col gap-3">
             {LINKS.map((item) => (
               <a

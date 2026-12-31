@@ -8,6 +8,7 @@ import {
   type AuthSessionResponseDto,
 } from '../lib/api';
 import { TurnstileWidget } from './TurnstileWidget';
+import { useBodyScrollLock } from '../lib/scrollLock';
 
 interface AuthModalProps {
   open: boolean;
@@ -69,6 +70,8 @@ export function AuthModal({
     setInfoMsg(null);
     setTurnstileToken('');
   }, [initialMode, open]);
+
+  useBodyScrollLock(open);
 
   useEffect(() => {
     if (!open) return;
@@ -139,7 +142,9 @@ export function AuthModal({
       className="fixed inset-0 z-[60] flex items-center justify-center bg-[#141413]/70 p-4 backdrop-blur-md"
     >
       <div
+        data-modal-scroll
         onClick={(e) => e.stopPropagation()}
+        style={{ overscrollBehavior: 'contain' }}
         className="animate-modal-rise relative max-h-[92svh] w-full max-w-md overflow-y-auto rounded-[24px] bg-[#F6F5F1] p-7 text-[#141413] shadow-2xl sm:p-8"
       >
         <button

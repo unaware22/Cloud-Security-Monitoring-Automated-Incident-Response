@@ -62,6 +62,11 @@ const isLoopbackPublicUrl =
 const midtransIsProduction =
   (process.env.MIDTRANS_IS_PRODUCTION ?? '').trim().toLowerCase() === 'true';
 const midtransServerKey = (process.env.MIDTRANS_SERVER_KEY ?? '').trim();
+const midtransSignatureKey = (
+  process.env.MIDTRANS_SIGNATURE_KEY ??
+  process.env.MIDTRANS_SERVER_KEY ??
+  ''
+).trim();
 const midtransClientKey = (
   process.env.MIDTRANS_CLIENT_KEY ??
   process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY ??
@@ -198,6 +203,7 @@ export const config = Object.freeze({
   securityLogPath: resolvedSecurityLogPath,
   midtransIsProduction,
   midtransServerKey,
+  midtransSignatureKey,
   midtransClientKey,
   midtransConfigured,
   xenditSecretKey,

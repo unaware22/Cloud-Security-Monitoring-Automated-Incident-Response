@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
-import { ArrowUpRight, MoveHorizontal, Play, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, MoveHorizontal, Play, Volume2, VolumeX, X } from 'lucide-react';
+import { useBodyScrollLock } from '../lib/scrollLock';
 import {
   formatIdr,
   getServiceById,
@@ -82,22 +83,55 @@ function MotionControlWipePlate({
     const beforeEl = beforeVideoRef.current;
     if (!afterEl || !beforeEl) return;
 
+    beforeEl.defaultMuted = true;
+    beforeEl.muted = true;
+    beforeEl.playsInline = true;
+    beforeEl.playbackRate = 1;
+    afterEl.playsInline = true;
+
     if (isActive) {
-      beforeEl.currentTime = afterEl.currentTime;
+      // Align once cleanly when activating; avoid frequent hard seeks on mobile
+      if (Math.abs(beforeEl.currentTime - afterEl.currentTime) > 0.25) {
+        try {
+          beforeEl.currentTime = afterEl.currentTime;
+        } catch {
+          /* metadata belum siap */
+        }
+      }
       void afterEl.play().catch(() => {});
       void beforeEl.play().catch(() => {});
     } else {
       afterEl.pause();
       beforeEl.pause();
     }
+
+    return () => {
+      beforeEl.playbackRate = 1;
+    };
   }, [isActive, afterVideoSrc, beforeVideoSrc]);
 
+  // Smooth playbackRate drift correction instead of hard currentTime seeks
+  // (hard seeks on timeupdate stall iOS/Android hardware decoders and cause choppy playback)
   const syncVideos = () => {
     const afterEl = afterVideoRef.current;
     const beforeEl = beforeVideoRef.current;
-    if (!afterEl || !beforeEl) return;
-    if (Math.abs(beforeEl.currentTime - afterEl.currentTime) > 0.14) {
-      beforeEl.currentTime = afterEl.currentTime;
+    if (!afterEl || !beforeEl || afterEl.paused) return;
+    if (beforeEl.paused && beforeEl.readyState >= 2) {
+      void beforeEl.play().catch(() => {});
+    }
+    const diff = afterEl.currentTime - beforeEl.currentTime;
+    const absDiff = Math.abs(diff);
+    if (absDiff > 0.9) {
+      beforeEl.playbackRate = 1;
+      try {
+        beforeEl.currentTime = afterEl.currentTime;
+      } catch {
+        /* ignore */
+      }
+    } else if (absDiff > 0.08) {
+      beforeEl.playbackRate = diff > 0 ? 1.05 : 0.95;
+    } else if (beforeEl.playbackRate !== 1) {
+      beforeEl.playbackRate = 1;
     }
   };
 
@@ -199,10 +233,10 @@ function MotionControlWipePlate({
         </div>
       </div>
 
-      <span className="pointer-events-none absolute left-3 top-3 z-20 rounded-[7px] bg-[#141413]/75 px-2.5 py-1 text-[10px] font-medium text-[#F6F5F1] backdrop-blur-sm">
+      <span className="pointer-events-none absolute bottom-3 left-3 z-20 rounded-[7px] bg-[#141413]/78 px-2.5 py-1 text-[10px] font-medium text-[#F6F5F1] backdrop-blur-sm">
         Video Asli
       </span>
-      <span className="pointer-events-none absolute right-3 top-3 z-20 rounded-[7px] bg-[#F6F5F1]/92 px-2.5 py-1 text-[10px] font-medium text-[#141413] backdrop-blur-sm">
+      <span className="pointer-events-none absolute bottom-3 right-3 z-20 rounded-[7px] bg-[#F6F5F1]/92 px-2.5 py-1 text-[10px] font-medium text-[#141413] backdrop-blur-sm">
         Karakter Custom
       </span>
 
@@ -215,7 +249,7 @@ function MotionControlWipePlate({
             setMuted((m) => !m);
           }}
           aria-label={muted ? 'Nyalakan suara video' : 'Bisukan suara video'}
-          className="absolute bottom-3 right-3 z-30 inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-[#141413]/75 px-2.5 text-[11px] font-medium text-[#F6F5F1] backdrop-blur-sm hover:bg-[#141413]"
+          className="absolute left-3 top-3 z-30 inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-[#141413]/78 px-2.5 text-[11px] font-medium text-[#F6F5F1] backdrop-blur-sm hover:bg-[#141413]"
         >
           {muted ? (
             <VolumeX className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
@@ -327,9 +361,20 @@ function PortfolioCard({
   const syncHoverMcVideos = () => {
     const afterEl = videoRef.current;
     const beforeEl = beforeVideoRef.current;
-    if (!afterEl || !beforeEl) return;
-    if (Math.abs(beforeEl.currentTime - afterEl.currentTime) > 0.14) {
-      beforeEl.currentTime = afterEl.currentTime;
+    if (!afterEl || !beforeEl || afterEl.paused) return;
+    const diff = afterEl.currentTime - beforeEl.currentTime;
+    const absDiff = Math.abs(diff);
+    if (absDiff > 0.9) {
+      beforeEl.playbackRate = 1;
+      try {
+        beforeEl.currentTime = afterEl.currentTime;
+      } catch {
+        /* ignore */
+      }
+    } else if (absDiff > 0.08) {
+      beforeEl.playbackRate = diff > 0 ? 1.05 : 0.95;
+    } else if (beforeEl.playbackRate !== 1) {
+      beforeEl.playbackRate = 1;
     }
   };
 
@@ -574,6 +619,9 @@ export function PortfolioStudio({
   const [aspectFilter, setAspectFilter] = useState<AspectFilter>('all');
   const [lightboxWork, setLightboxWork] = useState<PortfolioWorkItem | null>(null);
   const [lightboxWipe, setLightboxWipe] = useState(48);
+  const touchStartXRef = useRef<number | null>(null);
+
+  useBodyScrollLock(Boolean(lightboxWork));
 
   const activeChapter = SHOWCASE_CHAPTERS[activeIdx] ?? SHOWCASE_CHAPTERS[0];
   const getChapterRatio = (ch: ShowcaseChapter): VideoAspectRatio =>
@@ -601,133 +649,129 @@ export function PortfolioStudio({
     return () => window.removeEventListener('keydown', onKey);
   }, [lightboxWork]);
 
-  // 1) Scroll-Driven Interactive "Lima Gaya" Stage (runs identically on BOTH mobile & desktop!)
+  // 1) Scroll-Driven Interactive "Lima Gaya" Stage (Desktop >= 768px sticky runway; Mobile uses spacious swipe/tap carousel)
   useGSAP(
     () => {
       const runway = stylesRunwayRef.current;
       if (!runway) return;
 
-      const scrubCfg = {
-        trigger: runway,
-        start: 'top top',
-        end: 'bottom bottom',
-        scrub: 0.55,
-      };
+      const mm = gsap.matchMedia();
+      mm.add('(min-width: 768px)', () => {
+        const scrubCfg = {
+          trigger: runway,
+          start: 'top top',
+          end: 'bottom bottom',
+          scrub: 0.55,
+        };
 
-      if (stylesProgressBarRef.current) {
-        gsap.fromTo(
-          stylesProgressBarRef.current,
-          { scaleY: 0.06 },
-          { scaleY: 1, ease: 'none', scrollTrigger: { ...scrubCfg, scrub: 0.3 } },
-        );
-      }
-      if (stylesProgressDotRef.current) {
-        gsap.fromTo(
-          stylesProgressDotRef.current,
-          { top: '0%' },
-          { top: '100%', ease: 'none', scrollTrigger: { ...scrubCfg, scrub: 0.3 } },
-        );
-      }
-      if (stylesMobileBarRef.current) {
-        gsap.fromTo(
-          stylesMobileBarRef.current,
-          { scaleX: 0.06 },
-          { scaleX: 1, ease: 'none', scrollTrigger: { ...scrubCfg, scrub: 0.3 } },
-        );
-      }
+        if (stylesProgressBarRef.current) {
+          gsap.fromTo(
+            stylesProgressBarRef.current,
+            { scaleY: 0.06 },
+            { scaleY: 1, ease: 'none', scrollTrigger: { ...scrubCfg, scrub: 0.3 } },
+          );
+        }
+        if (stylesProgressDotRef.current) {
+          gsap.fromTo(
+            stylesProgressDotRef.current,
+            { top: '0%' },
+            { top: '100%', ease: 'none', scrollTrigger: { ...scrubCfg, scrub: 0.3 } },
+          );
+        }
 
-      // Panggung tetap tegak lurus: napas skala & geser vertikal halus pada desktop maupun mobile
-      const deckTl = gsap.timeline({ scrollTrigger: scrubCfg });
-      deckTl
-        .fromTo(
-          '.stage-center-deck',
-          { scale: 0.96, y: 14 },
-          { scale: 1.02, y: -8, duration: 1.4, ease: 'sine.inOut' },
-        )
-        .to('.stage-center-deck', {
-          scale: 0.99,
-          y: 6,
-          duration: 1.2,
-          ease: 'sine.inOut',
-        })
-        .to('.stage-center-deck', {
-          scale: 1.015,
-          y: -4,
-          duration: 1.2,
-          ease: 'sine.inOut',
-        })
-        .to('.stage-center-deck', {
-          scale: 1,
-          y: 0,
-          duration: 1,
-          ease: 'sine.inOut',
+        const deckTl = gsap.timeline({ scrollTrigger: scrubCfg });
+        deckTl
+          .fromTo(
+            '.stage-center-deck',
+            { scale: 0.96, y: 14 },
+            { scale: 1.02, y: -8, duration: 1.4, ease: 'sine.inOut' },
+          )
+          .to('.stage-center-deck', {
+            scale: 0.99,
+            y: 6,
+            duration: 1.2,
+            ease: 'sine.inOut',
+          })
+          .to('.stage-center-deck', {
+            scale: 1.015,
+            y: -4,
+            duration: 1.2,
+            ease: 'sine.inOut',
+          })
+          .to('.stage-center-deck', {
+            scale: 1,
+            y: 0,
+            duration: 1,
+            ease: 'sine.inOut',
+          });
+
+        gsap.fromTo(
+          '.stage-media-zoom',
+          { scale: 1.12 },
+          { scale: 1.01, ease: 'none', scrollTrigger: scrubCfg },
+        );
+
+        const orbitTl = gsap.timeline({ scrollTrigger: { ...scrubCfg, scrub: 0.7 } });
+        orbitTl
+          .fromTo(
+            '.stage-orbit-left',
+            { y: 80, x: -8, scale: 0.92 },
+            { y: -12, x: 4, scale: 1.03, duration: 2, ease: 'sine.inOut' },
+            0,
+          )
+          .to('.stage-orbit-left', {
+            y: -88,
+            x: -4,
+            scale: 0.95,
+            duration: 2,
+            ease: 'sine.inOut',
+          })
+          .fromTo(
+            '.stage-orbit-right',
+            { y: -80, x: 8, scale: 0.92 },
+            { y: 12, x: -4, scale: 1.03, duration: 2, ease: 'sine.inOut' },
+            0,
+          )
+          .to('.stage-orbit-right', {
+            y: 88,
+            x: 4,
+            scale: 0.95,
+            duration: 2,
+            ease: 'sine.inOut',
+          });
+
+        gsap.fromTo(
+          '.stage-ghost-num',
+          { yPercent: 24, scale: 0.94 },
+          { yPercent: -24, scale: 1.06, ease: 'none', scrollTrigger: scrubCfg },
+        );
+        gsap.fromTo(
+          '.stage-ghost-word',
+          { xPercent: 14 },
+          { xPercent: -18, ease: 'none', scrollTrigger: scrubCfg },
+        );
+
+        ScrollTrigger.create({
+          trigger: runway,
+          start: 'top top',
+          end: 'bottom bottom',
+          onUpdate: (self) => {
+            const count = SHOWCASE_CHAPTERS.length;
+            const idx = Math.min(count - 1, Math.floor(self.progress * count));
+            setActiveIdx((prev) => (prev === idx ? prev : idx));
+
+            if (idx === count - 1 && !userDraggedWipeRef.current) {
+              const localProgress = Math.min(
+                1,
+                Math.max(0, (self.progress - (count - 1) / count) * count),
+              );
+              setWipePct(18 + localProgress * 64);
+            }
+          },
         });
-
-      gsap.fromTo(
-        '.stage-media-zoom',
-        { scale: 1.12 },
-        { scale: 1.01, ease: 'none', scrollTrigger: scrubCfg },
-      );
-
-      // Pratinjau tetangga meluncur lurus vertikal tanpa miring (aktif di mobile & desktop)
-      const orbitTl = gsap.timeline({ scrollTrigger: { ...scrubCfg, scrub: 0.7 } });
-      orbitTl
-        .fromTo(
-          '.stage-orbit-left',
-          { y: 80, x: -8, scale: 0.92 },
-          { y: -12, x: 4, scale: 1.03, duration: 2, ease: 'sine.inOut' },
-          0,
-        )
-        .to('.stage-orbit-left', {
-          y: -88,
-          x: -4,
-          scale: 0.95,
-          duration: 2,
-          ease: 'sine.inOut',
-        })
-        .fromTo(
-          '.stage-orbit-right',
-          { y: -80, x: 8, scale: 0.92 },
-          { y: 12, x: -4, scale: 1.03, duration: 2, ease: 'sine.inOut' },
-          0,
-        )
-        .to('.stage-orbit-right', {
-          y: 88,
-          x: 4,
-          scale: 0.95,
-          duration: 2,
-          ease: 'sine.inOut',
-        });
-
-      gsap.fromTo(
-        '.stage-ghost-num',
-        { yPercent: 24, scale: 0.94 },
-        { yPercent: -24, scale: 1.06, ease: 'none', scrollTrigger: scrubCfg },
-      );
-      gsap.fromTo(
-        '.stage-ghost-word',
-        { xPercent: 14 },
-        { xPercent: -18, ease: 'none', scrollTrigger: scrubCfg },
-      );
-
-      ScrollTrigger.create({
-        trigger: runway,
-        start: 'top top',
-        end: 'bottom bottom',
-        onUpdate: (self) => {
-          const count = SHOWCASE_CHAPTERS.length;
-          const idx = Math.min(count - 1, Math.floor(self.progress * count));
-          setActiveIdx((prev) => (prev === idx ? prev : idx));
-
-          if (idx === count - 1 && !userDraggedWipeRef.current) {
-            const localProgress = Math.min(
-              1,
-              Math.max(0, (self.progress - (count - 1) / count) * count),
-            );
-            setWipePct(18 + localProgress * 64);
-          }
-        },
       });
+
+      return () => mm.revert();
     },
     { scope: stylesRunwayRef },
   );
@@ -878,12 +922,16 @@ export function PortfolioStudio({
   );
 
   const jumpToChapter = (idx: number) => {
-    setActiveIdx(idx);
+    const wrapped = (idx + SHOWCASE_CHAPTERS.length) % SHOWCASE_CHAPTERS.length;
+    setActiveIdx(wrapped);
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      return;
+    }
     const runway = stylesRunwayRef.current;
     if (!runway) return;
     const top = runway.getBoundingClientRect().top + window.scrollY;
     const scrollable = Math.max(1, runway.offsetHeight - window.innerHeight);
-    const targetY = top + (idx / SHOWCASE_CHAPTERS.length) * scrollable + 16;
+    const targetY = top + (wrapped / SHOWCASE_CHAPTERS.length) * scrollable + 16;
     if (onScrollToY) {
       onScrollToY(targetY);
     } else {
@@ -894,14 +942,14 @@ export function PortfolioStudio({
   return (
     <>
       {/* ===================================================================== */}
-      {/* SECTION 1 (#karya): UNIFIED SCROLL-DRIVEN "LIMA GAYA" (MOBILE + DESKTOP) */}
+      {/* SECTION 1 (#karya): "LIMA GAYA" — SPACIOUS MOBILE CAROUSEL + DESKTOP RUNWAY */}
       {/* ===================================================================== */}
       <section
         id="karya"
         ref={stylesRunwayRef}
-        className="relative h-[430svh] scroll-mt-16 bg-[#F6F5F1] text-[#141413] md:h-[460vh]"
+        className="relative h-auto scroll-mt-16 overflow-x-clip bg-[#F6F5F1] text-[#141413] md:h-[460vh]"
       >
-        <div className="sticky top-0 flex h-[100svh] w-full flex-col justify-center overflow-hidden">
+        <div className="relative flex w-full flex-col justify-center overflow-hidden py-14 pb-24 md:sticky md:top-0 md:h-[100svh] md:py-0">
           <div
             aria-hidden="true"
             className="stage-ghost-word font-editorial pointer-events-none absolute inset-x-0 bottom-4 whitespace-nowrap text-center text-[clamp(4.5rem,16vw,14rem)] italic leading-none text-[#141413]/[0.03] will-change-transform md:bottom-6"
@@ -911,17 +959,19 @@ export function PortfolioStudio({
 
           <div
             aria-hidden="true"
-            className="stage-ghost-num font-editorial pointer-events-none absolute right-[4%] top-1/2 -translate-y-1/2 select-none text-[clamp(10rem,28vw,26rem)] leading-none text-[#141413]/[0.045] will-change-transform"
+            className="stage-ghost-num font-editorial pointer-events-none absolute right-[4%] top-1/2 hidden -translate-y-1/2 select-none text-[clamp(10rem,28vw,26rem)] leading-none text-[#141413]/[0.045] will-change-transform md:block"
           >
             {activeChapter.index}
           </div>
 
-          <div className="relative z-10 mx-auto flex h-full w-full max-w-[1400px] flex-col justify-between gap-3 px-5 pb-24 pt-18 sm:px-8 md:grid md:h-auto md:grid-cols-12 md:items-center md:gap-6 md:px-8 md:py-0 lg:gap-8 lg:px-12">
-            {/* Mobile Compact Chapter Bar + Live Scroll Progress (< md) */}
+          <div className="relative z-10 mx-auto flex w-full max-w-[1400px] flex-col px-5 sm:px-8 md:grid md:h-auto md:grid-cols-12 md:items-center md:gap-6 md:px-8 md:py-0 lg:gap-8 lg:px-12">
+            {/* Mobile Compact Chapter Bar + Live Step Progress (< md) */}
             <div className="md:hidden">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono-tabular text-[11px] text-[#8A877F]">Lima gaya</span>
-                <div className="flex items-center gap-1.5">
+                <span className="font-mono-tabular text-[11px] uppercase tracking-[0.12em] text-[#8A877F]">
+                  Lima gaya
+                </span>
+                <div className="flex items-center gap-1">
                   {SHOWCASE_CHAPTERS.map((ch, idx) => {
                     const isActive = idx === activeIdx;
                     return (
@@ -930,7 +980,7 @@ export function PortfolioStudio({
                         type="button"
                         onClick={() => jumpToChapter(idx)}
                         aria-label={`${ch.index} ${ch.shortLabel}`}
-                        className={`rounded-[7px] px-2 py-1 font-mono-tabular text-[11px] ${
+                        className={`rounded-[8px] px-2.5 py-1 font-mono-tabular text-[11px] transition-colors ${
                           isActive
                             ? 'bg-[#141413] font-medium text-[#F6F5F1]'
                             : 'text-[#8A877F] hover:text-[#141413]'
@@ -942,11 +992,14 @@ export function PortfolioStudio({
                   })}
                 </div>
               </div>
-              <div className="mt-2.5 h-[1.5px] w-full overflow-hidden bg-[#141413]/12">
+              <div className="mt-3 h-[2px] w-full overflow-hidden rounded-full bg-[#141413]/10">
                 <div
                   ref={stylesMobileBarRef}
                   aria-hidden="true"
-                  className="h-full w-full origin-left bg-[#141413] will-change-transform"
+                  style={{
+                    transform: `scaleX(${(activeIdx + 1) / SHOWCASE_CHAPTERS.length})`,
+                  }}
+                  className="h-full w-full origin-left bg-[#141413] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
                 />
               </div>
             </div>
@@ -989,15 +1042,33 @@ export function PortfolioStudio({
               </div>
             </div>
 
-            {/* Centerpiece Animated Scroll Stage — Generous Mobile Video Size & Smooth 9:16 <-> 16:9 Morph */}
-            <div className="relative flex min-h-[260px] flex-1 items-center justify-center md:col-span-6 md:min-h-[480px] lg:col-span-5">
-              {/* Orbiting Previous Style Preview */}
-              <div
-                aria-hidden="true"
-                className={`stage-orbit-left pointer-events-none absolute -left-5 top-2 overflow-hidden rounded-[12px] border-2 border-[#F6F5F1] bg-[#ECEAE3] shadow-lg transition-opacity duration-500 will-change-transform md:-left-8 md:top-8 md:rounded-[16px] md:shadow-xl ${
+            {/* Centerpiece Stage — Large Mobile Video + Aesthetic Tappable Before/After Side Previews */}
+            <div
+              onTouchStart={(e) => {
+                if (activeChapter.serviceId === 'motion_control') return;
+                touchStartXRef.current = e.touches[0]?.clientX ?? null;
+              }}
+              onTouchEnd={(e) => {
+                if (activeChapter.serviceId === 'motion_control') return;
+                const startX = touchStartXRef.current;
+                touchStartXRef.current = null;
+                const endX = e.changedTouches[0]?.clientX;
+                if (startX === null || endX === undefined) return;
+                const delta = endX - startX;
+                if (delta < -48) jumpToChapter(activeIdx + 1);
+                if (delta > 48) jumpToChapter(activeIdx - 1);
+              }}
+              className="relative mt-7 flex items-center justify-center md:col-span-6 md:mt-0 md:min-h-[480px] lg:col-span-5"
+            >
+              {/* Aesthetic Previous Style Preview (Tappable on Mobile, Orbiting on Desktop) */}
+              <button
+                type="button"
+                onClick={() => jumpToChapter(activeIdx - 1)}
+                aria-label={`Lihat gaya sebelumnya: ${prevChapter.title}`}
+                className={`stage-orbit-left group absolute left-0 top-1/2 z-0 -translate-x-[38%] -translate-y-1/2 overflow-hidden rounded-[16px] border border-[#141413]/12 bg-[#141413] shadow-[0_14px_34px_rgba(20,20,19,0.16)] transition-all duration-500 will-change-transform md:-left-8 md:top-8 md:translate-x-0 md:translate-y-0 md:border-2 md:border-[#F6F5F1] md:shadow-xl ${
                   isChapterLandscape
-                    ? 'w-16 opacity-25 md:w-32 md:opacity-40'
-                    : 'w-20 opacity-35 md:w-36 md:opacity-80'
+                    ? 'hidden md:block md:w-32 md:opacity-40'
+                    : 'w-[34vw] max-w-[140px] opacity-85 hover:opacity-100 md:w-36 md:opacity-80'
                 }`}
               >
                 <img
@@ -1005,21 +1076,29 @@ export function PortfolioStudio({
                   alt=""
                   width={360}
                   height={480}
-                  className={
-                    prevChapter.aspectRatio === '16:9'
-                      ? 'aspect-video w-full object-cover'
-                      : 'aspect-[3/4] w-full object-cover'
-                  }
+                  className={`${
+                    prevChapter.aspectRatio === '16:9' ? 'aspect-video' : 'aspect-[9/14]'
+                  } w-full object-cover opacity-80 transition-transform duration-500 group-hover:scale-105 md:opacity-100`}
                 />
-              </div>
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#141413]/65 via-[#141413]/25 to-transparent md:hidden"
+                />
+                <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-0.5 rounded-full bg-[#141413]/75 px-2 py-0.5 font-mono-tabular text-[10px] text-[#F6F5F1] backdrop-blur-sm md:hidden">
+                  <ChevronLeft className="h-3 w-3" />
+                  {prevChapter.index}
+                </span>
+              </button>
 
-              {/* Orbiting Next Style Preview */}
-              <div
-                aria-hidden="true"
-                className={`stage-orbit-right pointer-events-none absolute -right-5 bottom-2 overflow-hidden rounded-[12px] border-2 border-[#F6F5F1] bg-[#ECEAE3] shadow-lg transition-opacity duration-500 will-change-transform md:-right-8 md:bottom-8 md:rounded-[16px] md:shadow-xl ${
+              {/* Aesthetic Next Style Preview (Tappable on Mobile, Orbiting on Desktop) */}
+              <button
+                type="button"
+                onClick={() => jumpToChapter(activeIdx + 1)}
+                aria-label={`Lihat gaya berikutnya: ${nextChapter.title}`}
+                className={`stage-orbit-right group absolute right-0 top-1/2 z-0 translate-x-[38%] -translate-y-1/2 overflow-hidden rounded-[16px] border border-[#141413]/12 bg-[#141413] shadow-[0_14px_34px_rgba(20,20,19,0.16)] transition-all duration-500 will-change-transform md:-right-8 md:bottom-8 md:top-auto md:translate-x-0 md:translate-y-0 md:border-2 md:border-[#F6F5F1] md:shadow-xl ${
                   isChapterLandscape
-                    ? 'w-16 opacity-25 md:w-32 md:opacity-40'
-                    : 'w-20 opacity-35 md:w-36 md:opacity-80'
+                    ? 'hidden md:block md:w-32 md:opacity-40'
+                    : 'w-[34vw] max-w-[140px] opacity-85 hover:opacity-100 md:w-36 md:opacity-80'
                 }`}
               >
                 <img
@@ -1027,20 +1106,26 @@ export function PortfolioStudio({
                   alt=""
                   width={360}
                   height={480}
-                  className={
-                    nextChapter.aspectRatio === '16:9'
-                      ? 'aspect-video w-full object-cover'
-                      : 'aspect-[3/4] w-full object-cover'
-                  }
+                  className={`${
+                    nextChapter.aspectRatio === '16:9' ? 'aspect-video' : 'aspect-[9/14]'
+                  } w-full object-cover opacity-80 transition-transform duration-500 group-hover:scale-105 md:opacity-100`}
                 />
-              </div>
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-l from-[#141413]/65 via-[#141413]/25 to-transparent md:hidden"
+                />
+                <span className="pointer-events-none absolute bottom-2.5 left-2.5 inline-flex items-center gap-0.5 rounded-full bg-[#141413]/75 px-2 py-0.5 font-mono-tabular text-[10px] text-[#F6F5F1] backdrop-blur-sm md:hidden">
+                  {nextChapter.index}
+                  <ChevronRight className="h-3 w-3" />
+                </span>
+              </button>
 
-              {/* Morphing Showcase Frame (Vertikal 9:16 <-> Widescreen 16:9) — Large on Mobile & Desktop */}
+              {/* Morphing Showcase Frame — Generous Mobile Size (76vw) & Smooth 9:16 <-> 16:9 Morph */}
               <div
-                className={`stage-center-deck relative z-10 overflow-hidden rounded-[18px] transition-[width,height,aspect-ratio] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
+                className={`stage-center-deck relative z-10 overflow-hidden rounded-[22px] bg-[#141413] shadow-[0_24px_60px_rgba(20,20,19,0.22)] ring-1 ring-[#141413]/12 transition-[width,height,aspect-ratio] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform md:rounded-[18px] ${
                   isChapterLandscape
-                    ? 'aspect-video w-[92vw] max-w-[520px] md:w-[430px] lg:w-[500px]'
-                    : 'aspect-[9/14] h-[44svh] max-h-[420px] min-h-[270px] w-auto md:h-auto md:max-h-none md:min-h-0 md:w-[290px] lg:w-[340px]'
+                    ? 'aspect-video w-full max-w-[520px] md:w-[430px] lg:w-[500px]'
+                    : 'aspect-[9/15] w-[76vw] max-w-[320px] md:aspect-[9/14] md:w-[290px] lg:w-[340px]'
                 }`}
               >
                 {SHOWCASE_CHAPTERS.map((ch, idx) => {
@@ -1082,8 +1167,8 @@ export function PortfolioStudio({
               </div>
             </div>
 
-            {/* Bottom (Mobile) / Right (Desktop): Editorial Index, Live 16:9 / 9:16 Switch, Description & Actions */}
-            <div className="md:col-span-4 md:pl-2 lg:col-span-5 lg:pl-8">
+            {/* Bottom (Mobile, generous mt-8 spacing) / Right (Desktop): Metadata & Actions */}
+            <div className="mt-8 md:col-span-4 md:mt-0 md:pl-2 lg:col-span-5 lg:pl-8">
               <div className="stage-active-meta flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 font-mono-tabular text-[11px] text-[#8A877F] md:gap-3 md:text-xs">
                   <span className="font-medium text-[#141413]">{activeChapter.index}</span>
@@ -1101,7 +1186,7 @@ export function PortfolioStudio({
                 <div
                   role="group"
                   aria-label="Ubah orientasi pratinjau gaya"
-                  className="inline-flex items-center rounded-[8px] border border-[#141413]/12 bg-[#ECEAE3]/70 p-0.5 font-mono-tabular text-[11px]"
+                  className="inline-flex items-center rounded-[8px] border border-[#141413]/12 bg-[#ECEAE3]/80 p-0.5 font-mono-tabular text-[11px]"
                 >
                   {(['16:9', '9:16'] as const).map((ratio) => {
                     const on = activeRatio === ratio;
@@ -1126,24 +1211,24 @@ export function PortfolioStudio({
                 </div>
               </div>
 
-              <h2 className="stage-active-meta font-editorial mt-2.5 text-3xl leading-[0.98] tracking-[-0.02em] text-[#141413] sm:text-4xl md:mt-4 md:text-5xl lg:text-6xl">
+              <h2 className="stage-active-meta font-editorial mt-3.5 text-[34px] leading-[1.02] tracking-[-0.02em] text-[#141413] sm:text-4xl md:mt-4 md:text-5xl lg:text-6xl">
                 {activeChapter.title}
               </h2>
 
-              <p className="stage-active-meta mt-2 line-clamp-2 max-w-sm text-xs leading-relaxed text-[#5F5D57] sm:text-sm md:mt-4 md:line-clamp-none md:text-base">
+              <p className="stage-active-meta mt-2.5 max-w-sm text-sm leading-relaxed text-[#5F5D57] md:mt-4 md:text-base">
                 {activeChapter.caption}
               </p>
 
-              <div className="stage-active-meta mt-3.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-t border-[#141413]/10 pt-3 md:mt-6 md:gap-x-4 md:pt-5">
-                <span className="font-mono-tabular text-xs font-medium text-[#141413] md:text-sm">
+              <div className="stage-active-meta mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-t border-[#141413]/10 pt-4 md:mt-6 md:gap-x-4 md:pt-5">
+                <span className="font-mono-tabular text-sm font-medium text-[#141413]">
                   {activeChapter.priceRange}
                 </span>
-                <span className="text-[11px] text-[#8A877F] md:text-xs">
+                <span className="text-xs text-[#8A877F]">
                   1 hari jadi · 1x revisi
                 </span>
               </div>
 
-              <div className="stage-active-meta mt-4 flex flex-wrap items-center gap-2.5 md:mt-7 md:gap-3">
+              <div className="stage-active-meta mt-5 grid grid-cols-2 gap-2.5 md:mt-7 md:flex md:flex-wrap md:items-center md:gap-3">
                 <button
                   type="button"
                   onClick={() =>
@@ -1154,14 +1239,14 @@ export function PortfolioStudio({
                       activeRatio,
                     )
                   }
-                  className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-[#141413] px-4 text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#2A2A27] md:h-11 md:px-5"
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] bg-[#141413] px-4 text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#2A2A27] md:px-5"
                 >
                   <span>Pesan Gaya Ini</span>
                   <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                 </button>
                 <a
                   href="#portofolio"
-                  className="inline-flex h-10 items-center rounded-[10px] border border-[#141413]/18 px-4 text-xs text-[#141413] transition-colors hover:bg-white md:h-11 md:px-5"
+                  className="inline-flex h-11 items-center justify-center rounded-[10px] border border-[#141413]/18 bg-white/60 px-4 text-xs font-medium text-[#141413] transition-colors hover:bg-white md:bg-transparent md:px-5"
                 >
                   Lihat Portofolio
                 </a>
@@ -1474,10 +1559,12 @@ export function PortfolioStudio({
             data-lenis-prevent
             style={{ overscrollBehavior: 'contain' }}
             onClick={() => setLightboxWork(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#141413]/82 p-4 backdrop-blur-md"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#141413]/82 p-3 backdrop-blur-md sm:p-4"
           >
             <div
               data-lenis-prevent
+              data-modal-scroll
+              style={{ overscrollBehavior: 'contain' }}
               onClick={(e) => e.stopPropagation()}
               className={`animate-modal-rise relative max-h-[92svh] w-full overflow-y-auto rounded-[24px] bg-[#F6F5F1] p-4 shadow-2xl md:p-5 ${
                 lightboxWork.aspectRatio === '16:9'
@@ -1485,11 +1572,32 @@ export function PortfolioStudio({
                   : 'grid max-w-4xl grid-cols-1 md:grid-cols-[1.05fr_1fr]'
               }`}
             >
+              {/* Dedicated Mobile Top Bar so Close (X) NEVER overlaps video badges */}
+              <div className="mb-3 flex items-center justify-between gap-3 md:hidden">
+                <div className="min-w-0">
+                  <div className="font-mono-tabular text-[10px] uppercase tracking-[0.12em] text-[#8A877F]">
+                    {lightboxWork.styleTag} · {lightboxWork.aspectRatio}
+                  </div>
+                  <div className="font-editorial truncate text-xl leading-tight text-[#141413]">
+                    {lightboxWork.title}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLightboxWork(null)}
+                  aria-label="Tutup pratinjau portofolio"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#141413]/12 bg-white text-[#141413] shadow-xs"
+                >
+                  <X className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+                </button>
+              </div>
+
+              {/* Desktop Floating Close Button */}
               <button
                 type="button"
                 onClick={() => setLightboxWork(null)}
                 aria-label="Tutup pratinjau portofolio"
-                className="absolute right-5 top-5 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-[#ECEAE3] text-[#141413] hover:bg-white"
+                className="absolute right-5 top-5 z-30 hidden h-9 w-9 items-center justify-center rounded-full bg-[#ECEAE3] text-[#141413] shadow-sm hover:bg-white md:flex"
               >
                 <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
               </button>

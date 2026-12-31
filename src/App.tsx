@@ -141,6 +141,16 @@ export function App() {
     };
     document.addEventListener('click', onDocumentClick);
 
+    const onScrollLock = (e: Event) => {
+      const detail = (e as CustomEvent<{ locked?: boolean }>).detail;
+      if (detail?.locked) {
+        lenis.stop();
+      } else {
+        lenis.start();
+      }
+    };
+    window.addEventListener('serupai:scroll-lock', onScrollLock);
+
     if (document.fonts?.ready) {
       void document.fonts.ready.then(() => {
         ScrollTrigger.refresh();
@@ -148,6 +158,7 @@ export function App() {
     }
 
     return () => {
+      window.removeEventListener('serupai:scroll-lock', onScrollLock);
       document.removeEventListener('click', onDocumentClick);
       gsap.ticker.remove(tick);
       lenis.destroy();
@@ -550,12 +561,12 @@ export function App() {
         </div>
       </footer>
 
-      {/* Tactile Floating Scroll Progress Dial & Live Chapter HUD (Mobile + Desktop) */}
+      {/* Tactile Floating Scroll Progress Dial & Live Chapter HUD (Compact icon on mobile, full pill on sm+) */}
       <button
         type="button"
         onClick={scrollToTop}
         aria-label={`Kembali ke atas (${Math.round(scrollProgress * 100)}%)`}
-        className={`fixed bottom-5 left-5 z-40 inline-flex items-center gap-2 rounded-full border border-[#141413]/14 bg-[#F6F5F1]/90 py-1.5 pl-1.5 pr-3 text-xs text-[#141413] shadow-[0_12px_32px_rgba(20,20,19,0.12)] backdrop-blur-md transition-all duration-300 hover:bg-white sm:bottom-6 sm:left-6 sm:gap-2.5 sm:pl-2 sm:pr-3.5 ${
+        className={`fixed bottom-4 left-4 z-40 inline-flex items-center gap-0 rounded-full border border-[#141413]/14 bg-[#F6F5F1]/92 p-1 text-xs text-[#141413] shadow-[0_12px_32px_rgba(20,20,19,0.12)] backdrop-blur-md transition-all duration-300 hover:bg-white sm:bottom-6 sm:left-6 sm:gap-2.5 sm:py-1.5 sm:pl-2 sm:pr-3.5 ${
           scrollProgress > 0.04
             ? 'translate-y-0 opacity-100'
             : 'pointer-events-none translate-y-4 opacity-0'
@@ -586,8 +597,10 @@ export function App() {
           </svg>
           <ArrowUp className="absolute h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
         </span>
-        <span className="font-mono-tabular text-[11px] text-[#8A877F]">{activeSection.num}</span>
-        <span className="text-[11px] font-medium">{activeSection.label}</span>
+        <span className="hidden font-mono-tabular text-[11px] text-[#8A877F] sm:inline">
+          {activeSection.num}
+        </span>
+        <span className="hidden text-[11px] font-medium sm:inline">{activeSection.label}</span>
       </button>
 
       {/* Floating Editorial WhatsApp Chat Trigger (Bottom-Right) */}
@@ -596,7 +609,7 @@ export function App() {
         target="_blank"
         rel="noopener noreferrer"
         aria-label={`Chat WhatsApp serupai di ${STUDIO_CONFIG.whatsappDisplay}`}
-        className="group fixed bottom-5 right-5 z-40 inline-flex h-11 items-center gap-2.5 rounded-full border border-[#F6F5F1]/18 bg-[#141413] pl-3.5 pr-4 text-xs font-medium text-[#F6F5F1] shadow-[0_12px_32px_rgba(20,20,19,0.22)] transition-[background-color,transform] duration-200 hover:bg-[#262421] active:scale-[0.98] sm:bottom-6 sm:right-6"
+        className="group fixed bottom-4 right-4 z-40 inline-flex h-10 items-center gap-2 rounded-full border border-[#F6F5F1]/18 bg-[#141413] pl-3 pr-3.5 text-xs font-medium text-[#F6F5F1] shadow-[0_12px_32px_rgba(20,20,19,0.22)] transition-[background-color,transform] duration-200 hover:bg-[#262421] active:scale-[0.98] sm:bottom-6 sm:right-6 sm:h-11 sm:gap-2.5 sm:pl-3.5 sm:pr-4"
       >
         <span className="relative flex h-5 w-5 items-center justify-center" aria-hidden="true">
           <svg

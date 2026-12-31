@@ -194,5 +194,5 @@ export function verifyMidtransSignature(params: {
   grossAmount: string;
   signatureKey: string;
 }): boolean {
-  return verifyMidtransSignatureWithKey(params, config.midtransServerKey);
+  return verifyMidtransSignatureWithKey(params, config.midtransSignatureKey || config.midtransServerKey);
 }

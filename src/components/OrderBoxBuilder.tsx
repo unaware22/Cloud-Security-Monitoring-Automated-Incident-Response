@@ -44,6 +44,7 @@ import {
   type OrderReceiptDto,
 } from '../lib/api';
 import { TurnstileWidget } from './TurnstileWidget';
+import { useBodyScrollLock } from '../lib/scrollLock';
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
@@ -207,6 +208,8 @@ export function OrderBoxBuilder({
     setModalStep('pass');
     setModalOpen(true);
   }, [openOrderPassSignal, onActiveOrderChange]);
+
+  useBodyScrollLock(modalOpen);
 
   useEffect(() => {
     if (!modalOpen) return;
@@ -600,17 +603,102 @@ export function OrderBoxBuilder({
         >
           <div
             data-lenis-prevent
+            data-modal-scroll
+            style={{ overscrollBehavior: 'contain' }}
             onClick={(e) => e.stopPropagation()}
-            className="animate-modal-rise relative grid max-h-[92svh] w-full max-w-4xl grid-cols-1 overflow-y-auto rounded-[28px] bg-[#F6F5F1] p-4 shadow-2xl md:grid-cols-[1fr_1.15fr] md:p-5"
+            className="animate-modal-rise relative grid max-h-[92svh] w-full max-w-4xl grid-cols-1 overflow-y-auto rounded-[24px] bg-[#F6F5F1] p-3.5 shadow-2xl md:grid-cols-[1fr_1.15fr] md:rounded-[28px] md:p-5"
           >
+            {/* Mobile Dedicated Top Header so Exit button never overlaps video/content */}
+            <div className="mb-3 flex items-center justify-between px-1 md:hidden">
+              <div className="flex items-center gap-2">
+                <img
+                  src="/media/serupai-icon.png"
+                  alt=""
+                  aria-hidden="true"
+                  className="h-6 w-6 rounded-[6px] border border-[#141413]/12 object-cover"
+                />
+                <span translate="no" className="font-editorial text-xl leading-none text-[#141413]">
+                  {STUDIO_CONFIG.brandName}
+                </span>
+                <span className="font-mono-tabular text-[10px] uppercase tracking-[0.12em] text-[#8C6F3D]">
+                  · {modalStep === 'detail' ? 'Pilih Paket' : modalStep === 'brief' ? 'Brief' : 'Invoice'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                aria-label="Tutup jendela pemesanan"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#141413]/12 bg-white text-[#141413]"
+              >
+                <X className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Desktop Floating Close Button */}
             <button
               type="button"
               onClick={() => setModalOpen(false)}
               aria-label="Tutup jendela pemesanan"
-              className="absolute right-5 top-5 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-[#ECEAE3] text-[#141413] transition-colors hover:bg-white"
+              className="absolute right-5 top-5 z-20 hidden h-9 w-9 items-center justify-center rounded-full bg-[#ECEAE3] text-[#141413] transition-colors hover:bg-white md:flex"
             >
               <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             </button>
+
+            {/* Mobile Live Video Sample Preview Card (< md) */}
+            {modalStep === 'detail' && (
+              <div className="relative mb-3 overflow-hidden rounded-[18px] bg-[#141413] text-[#F6F5F1] md:hidden">
+                <div className={`relative w-full ${draftAspectRatio === '16:9' ? 'aspect-video' : 'h-[230px]'}`}>
+                  {draftAspectRatio !== '16:9' && (
+                    <img
+                      src={draftImage}
+                      alt=""
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-xl"
+                    />
+                  )}
+                  {draftVideo ? (
+                    <video
+                      key={`mob-${draftVideo}`}
+                      src={draftVideo}
+                      poster={draftImage}
+                      autoPlay
+                      muted
+                      loop
+                      playsInline
+                      className={`relative z-10 h-full w-full ${
+                        draftAspectRatio === '16:9' ? 'object-cover' : 'object-contain'
+                      }`}
+                    />
+                  ) : (
+                    <img
+                      src={draftImage}
+                      alt={`${draftService.name} — ${draftStyle.label}`}
+                      className="relative z-10 h-full w-full object-cover"
+                    />
+                  )}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 z-20 bg-gradient-to-t from-[#141413]/85 via-transparent to-[#141413]/55"
+                  />
+                  <div className="pointer-events-none absolute inset-x-3.5 top-3 z-30 flex items-center justify-between gap-2">
+                    <span className="rounded-full bg-[#141413]/70 px-2.5 py-0.5 font-mono-tabular text-[10px] text-[#F6F5F1] backdrop-blur-sm">
+                      Contoh · {draftDuration}d · {draftAspectRatio}
+                    </span>
+                    <span className="rounded-full bg-[#F6F5F1]/90 px-2.5 py-0.5 text-[10px] font-medium text-[#141413]">
+                      {draftStyle.label}
+                    </span>
+                  </div>
+                  <div className="pointer-events-none absolute inset-x-3.5 bottom-3 z-30 flex items-end justify-between gap-2">
+                    <div className="font-editorial text-2xl leading-none text-[#F6F5F1]">
+                      {draftService.name}
+                    </div>
+                    <div className="font-mono-tabular text-xs font-medium text-[#E8C784]">
+                      {formatIdrShort(draftService.pricesIdr[draftDuration])}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Left Column: Full-Bleed Vertical Plate or Uncropped 16:9 Cinema Stage */}
             <div className="relative hidden min-h-[460px] flex-col justify-between overflow-hidden rounded-[20px] bg-[#141413] p-6 text-[#F6F5F1] md:flex">
@@ -707,15 +795,19 @@ export function OrderBoxBuilder({
             </div>
 
             {/* Right Column: Clean Interactive Flow */}
-            <div className="flex flex-col justify-between rounded-[20px] bg-white p-5 sm:p-7">
+            <div className="flex flex-col justify-between rounded-[20px] bg-white p-4 sm:p-7">
               {modalStep === 'detail' && (
                 <div>
-                  <h3 className="font-editorial text-3xl text-[#141413]">Detail pesanan</h3>
+                  <h3 className="font-editorial hidden text-3xl text-[#141413] md:block">
+                    Detail pesanan
+                  </h3>
 
-                  <div className="mt-5 space-y-4">
-                    {/* Service Switcher */}
+                  <div className="space-y-4 md:mt-5">
+                    {/* Step 1: Service Switcher */}
                     <div>
-                      <div className="text-xs text-[#8A877F]">Layanan</div>
+                      <div className="font-mono-tabular text-[10px] uppercase tracking-[0.12em] text-[#8C6F3D] md:font-sans md:text-xs md:normal-case md:tracking-normal md:text-[#8A877F]">
+                        <span className="md:hidden">01 · </span>Layanan
+                      </div>
                       <div className="mt-2 grid grid-cols-3 gap-1.5">
                         {SERVICE_CATALOG.map((svc) => {
                           const on = svc.id === draftService.id;
@@ -755,9 +847,11 @@ export function OrderBoxBuilder({
                       </div>
                     </div>
 
-                    {/* Style Selector */}
+                    {/* Step 2: Style Selector */}
                     <div>
-                      <div className="text-xs text-[#8A877F]">Gaya</div>
+                      <div className="font-mono-tabular text-[10px] uppercase tracking-[0.12em] text-[#8C6F3D] md:font-sans md:text-xs md:normal-case md:tracking-normal md:text-[#8A877F]">
+                        <span className="md:hidden">02 · </span>Gaya Video
+                      </div>
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {draftService.styles.map((st) => {
                           const on = st.id === draftStyle.id;
@@ -780,10 +874,12 @@ export function OrderBoxBuilder({
                       </div>
                     </div>
 
-                    {/* Duration Selector with Live Per-Duration Pricing */}
+                    {/* Step 3: Duration Selector with Live Per-Duration Pricing */}
                     <div>
                       <div className="flex items-baseline justify-between">
-                        <span className="text-xs text-[#8A877F]">Durasi video</span>
+                        <span className="font-mono-tabular text-[10px] uppercase tracking-[0.12em] text-[#8C6F3D] md:font-sans md:text-xs md:normal-case md:tracking-normal md:text-[#8A877F]">
+                          <span className="md:hidden">03 · </span>Durasi video
+                        </span>
                         <span className="font-mono-tabular text-[11px] text-[#5F5D57]">
                           {formatIdr(draftService.pricesIdr[draftDuration])} / video
                         </span>
@@ -824,9 +920,11 @@ export function OrderBoxBuilder({
                       </div>
                     </div>
 
-                    {/* Aspect Ratio Selector */}
+                    {/* Step 4: Aspect Ratio Selector */}
                     <div>
-                      <div className="text-xs text-[#8A877F]">Format Video</div>
+                      <div className="font-mono-tabular text-[10px] uppercase tracking-[0.12em] text-[#8C6F3D] md:font-sans md:text-xs md:normal-case md:tracking-normal md:text-[#8A877F]">
+                        <span className="md:hidden">04 · </span>Format Video
+                      </div>
                       <div className="mt-2 grid grid-cols-2 gap-2">
                         {VIDEO_ASPECT_RATIOS.map((ar) => {
                           const on = ar.id === draftAspectRatio;
@@ -896,18 +994,21 @@ export function OrderBoxBuilder({
                     )}
 
                     {hasPackBundle && (
-                      <div className="space-y-2 rounded-[14px] bg-[#F6F5F1] p-4">
-                        <div className="flex items-center justify-between gap-2 text-xs font-medium">
+                      <div className="space-y-2.5 rounded-[14px] border border-[#141413]/10 bg-[#F6F5F1] p-3.5 sm:p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium">
                           <span>
-                            Paket ({packItems.length}/{MAX_LINE_ITEMS})
+                            Isi Paket ({packItems.length}/{MAX_LINE_ITEMS})
                           </span>
                           <button
                             type="button"
                             onClick={handleAddDraftToBundle}
-                            className="underline underline-offset-4"
+                            className="inline-flex items-center gap-1 rounded-[8px] border border-[#141413]/20 bg-white px-2.5 py-1 text-[11px] font-medium text-[#141413] hover:bg-[#ECEAE3]"
                           >
-                            + Tambah {draftStyle.label} ({draftDuration}d ·{' '}
-                            {formatIdrShort(draftService.pricesIdr[draftDuration])})
+                            <Plus className="h-3 w-3" aria-hidden="true" />
+                            <span>
+                              Tambah {draftStyle.label} ({draftDuration}d ·{' '}
+                              {formatIdrShort(draftService.pricesIdr[draftDuration])})
+                            </span>
                           </button>
                         </div>
                         <ul className="divide-y divide-[#141413]/8 text-xs">
