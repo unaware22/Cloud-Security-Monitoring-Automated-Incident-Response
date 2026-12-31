@@ -6,12 +6,14 @@
 .env.development
 !.env.example
 
-# Next.js build & dependencies
+# Build & dependencies
 node_modules/
 .next/
 out/
 build/
 dist/
+dist-server/
+data/
 
 # Big folders, tools & logs
 n8n/
@@ -54,5 +56,4 @@ coverage/
 .agents/
 .gemini/
 scripts/*
-!scripts/expire-unpaid-orders.mjs
 !scripts/uji-s02-deface.html

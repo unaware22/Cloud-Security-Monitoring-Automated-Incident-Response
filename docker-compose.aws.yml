@@ -1,73 +1,29 @@
 services:
-  postgres:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    security_opt:
-      - no-new-privileges:true
-    environment:
-      POSTGRES_DB: ${POSTGRES_DB:-saladinshop}
-      POSTGRES_USER: ${POSTGRES_USER:-saladinshop}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-    # No host port mapping: PostgreSQL is reachable only from app and
-    # order-expiry-worker over the internal Docker bridge network.
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-saladinshop} -d ${POSTGRES_DB:-saladinshop}"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-
-  app:
-    image: ecommerce-security-app
+  serupai:
     build:
       context: .
       dockerfile: Dockerfile
-      args:
-        NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION: ${NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION:-false}
-        NEXT_PUBLIC_MIDTRANS_CLIENT_KEY: ${NEXT_PUBLIC_MIDTRANS_CLIENT_KEY:?Set NEXT_PUBLIC_MIDTRANS_CLIENT_KEY in .env}
-        NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
-        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
-    depends_on:
-      postgres:
-        condition: service_healthy
+    container_name: serupai-app
     restart: unless-stopped
-    init: true
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
     env_file:
       - .env
     environment:
-      NODE_ENV: production
-      LOG_DIR: /app/logs
+      - NODE_ENV=production
+      - PORT=4000
+      - BIND_HOST=0.0.0.0
+      - DB_PATH=/app/data/serupai.sqlite
+      - LOG_DIR=/app/logs
+      - SECURITY_LOG_PATH=/app/logs/security_events.log
     ports:
-      # The Next.js container is private to this EC2 host. Nginx is the only
-      # process that should expose the application on port 80/443.
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:4000:4000"
     volumes:
-      # A host-visible JSONL log directory for the Wazuh agent on this EC2.
+      - ./data:/app/data
       - ./runtime-logs:/app/logs
-
-  order-expiry-worker:
-    image: ecommerce-security-app
-    depends_on:
-      postgres:
-        condition: service_healthy
-      app:
-        condition: service_started
-    restart: unless-stopped
-    init: true
+      - ./public/portfolio:/app/public/portfolio:ro
+      - ./public/media:/app/public/media:ro
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    env_file:
-      - .env
-    environment:
-      NODE_ENV: production
-    command: ["node", "scripts/expire-unpaid-orders.mjs"]
-
-volumes:
-  postgres_data:
+    mem_limit: 512m
+    pids_limit: 128

@@ -1,0 +1,284 @@
+// Effectiveness evaluation engine matching SALADINSHOP thesis metrics (Tabel 3.26).
+
+export type ScenarioId =
+  | 'S01'
+  | 'S02'
+  | 'S03'
+  | 'S04'
+  | 'S05'
+  | 'S06'
+  | 'S07'
+  | 'S08'
+  | 'S09'
+  | 'S10'
+  | 'SN';
+
+export type ScenarioConfig = {
+  id: ScenarioId;
+  name: string;
+  alertRules: string[];
+  ipless?: boolean;
+  normal?: boolean;
+};
+
+export const SCENARIOS: ScenarioConfig[] = [
+  { id: 'S01', name: 'SQL Injection', alertRules: ['110100'] },
+  { id: 'S02', name: 'Web Defacement', alertRules: ['110200', '110201', '110202'], ipless: true },
+  { id: 'S03', name: 'Brute Force', alertRules: ['110301', '110303', '110306', '110307'] },
+  { id: 'S04', name: 'Credential Stuffing', alertRules: ['110400', '110401', '110402'] },
+  { id: 'S05', name: 'BOLA', alertRules: ['110501'] },
+  { id: 'S06', name: 'Checkout Abuse', alertRules: ['110603'] },
+  { id: 'S07', name: 'Voucher & Price Tampering', alertRules: ['110702'] },
+  { id: 'S08', name: 'XSS', alertRules: ['110800'] },
+  { id: 'S09', name: 'Webhook Palsu', alertRules: ['110900', '110901'] },
+  { id: 'S10', name: 'Reset Password Abuse', alertRules: ['111003'] },
+  { id: 'SN', name: 'Pembelian Normal', alertRules: [], normal: true },
+];
+
+export const WEBHOOK_RULES = new Set(['110900', '110901']);
+export const BLOCK_RULES = new Set([
+  '110100',
+  '110306',
+  '110307',
+  '110402',
+  '110501',
+  '110603',
+  '110702',
+  '110800',
+  '110900',
+  '110901',
+  '111003',
+  '111102',
+]);
+export const NOTIFY_RULES = new Set([
+  '110100',
+  '110200',
+  '110201',
+  '110202',
+  '110306',
+  '110307',
+  '110402',
+  '110501',
+  '110603',
+  '110702',
+  '110800',
+  '110900',
+  '110901',
+  '111003',
+  '111102',
+]);
+
+export function scenarioById(id: string): ScenarioConfig | undefined {
+  return SCENARIOS.find((s) => s.id === id);
+}
+
+export function labelFor(scenario: string): 'attack' | 'normal' {
+  return scenarioById(scenario)?.normal ? 'normal' : 'attack';
+}
+
+export const WINDOW_BEFORE_MS = 5_000;
+export const GRACE_AFTER_MS = 120_000;
+
+export type RunInput = {
+  id: string;
+  scenario: string;
+  label: string;
+  testerIp: string | null;
+  startedAt: Date;
+  endedAt: Date | null;
+  dashboardMatch: boolean | null;
+};
+
+export type AlertInput = {
+  alertId: string;
+  ruleId: string;
+  sourceIp: string | null;
+  eventAt: Date | null;
+  alertAt: Date;
+  telegramOk: boolean;
+  notifiedAt: Date | null;
+};
+
+export type BlockInput = {
+  ipAddress: string;
+  action: string;
+  status: string;
+  createdAt: Date;
+  completedAt: Date | null;
+};
+
+export type Classification = 'TP' | 'FN' | 'FP' | 'TN' | 'running' | 'waiting';
+
+export type RunEvaluation = {
+  runId: string;
+  classification: Classification;
+  alert: AlertInput | null;
+  block: BlockInput | null;
+  detectionSeconds: number | null;
+  responseSeconds: number | null;
+  notificationSeconds: number | null;
+  notifRequired: boolean;
+  notifOk: boolean;
+  blockRequired: boolean;
+  blockOk: boolean;
+  dashboardChecked: boolean;
+  dashboardOk: boolean;
+};
+
+export function parseWazuhTimestamp(value: string | null | undefined): Date | null {
+  if (!value) return null;
+  const normalized = value.trim().replace(/([+-]\d{2})(\d{2})$/, '$1:$2');
+  const date = new Date(normalized);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function seconds(from: Date | null | undefined, to: Date | null | undefined): number | null {
+  if (!from || !to) return null;
+  return Math.max(0, Math.round(to.getTime() - from.getTime()) / 1000);
+}
+
+export function evaluateRun(
+  run: RunInput,
+  alerts: AlertInput[],
+  blocks: BlockInput[],
+  now: Date = new Date(),
+): RunEvaluation {
+  const scenario = scenarioById(run.scenario);
+  const end = run.endedAt ?? now;
+  const from = new Date(run.startedAt.getTime() - WINDOW_BEFORE_MS);
+  const to = new Date(end.getTime() + GRACE_AFTER_MS);
+  const inWindow = (d: Date) => d >= from && d <= to;
+  const matchIp = !scenario?.ipless && run.testerIp;
+
+  const ruleMatches = (a: AlertInput) =>
+    scenario?.normal ? true : Boolean(scenario?.alertRules.includes(a.ruleId));
+  const ipMatches = (a: AlertInput) =>
+    !matchIp ||
+    a.sourceIp === run.testerIp ||
+    Boolean(scenario?.normal && WEBHOOK_RULES.has(a.ruleId));
+
+  const alert =
+    alerts
+      .filter((a) => ruleMatches(a) && inWindow(a.alertAt) && ipMatches(a))
+      .sort((a, b) => a.alertAt.getTime() - b.alertAt.getTime())[0] ?? null;
+
+  const block =
+    run.testerIp && !scenario?.ipless
+      ? blocks
+          .filter(
+            (b) =>
+              b.action === 'block' &&
+              b.status === 'blocked' &&
+              b.ipAddress === run.testerIp &&
+              inWindow(b.createdAt),
+          )
+          .sort(
+            (a, b) =>
+              (a.completedAt ?? a.createdAt).getTime() -
+              (b.completedAt ?? b.createdAt).getTime(),
+          )[0] ?? null
+      : null;
+
+  const detected = alert !== null;
+  let classification: Classification;
+  if (!run.endedAt) classification = 'running';
+  else if (!detected && now.getTime() < run.endedAt.getTime() + GRACE_AFTER_MS)
+    classification = 'waiting';
+  else if (run.label === 'attack') classification = detected ? 'TP' : 'FN';
+  else classification = detected ? 'FP' : 'TN';
+
+  const notifRequired = detected && NOTIFY_RULES.has(alert.ruleId);
+  const blockRequired = detected && BLOCK_RULES.has(alert.ruleId);
+  const blockOk = blockRequired && block !== null;
+
+  return {
+    runId: run.id,
+    classification,
+    alert,
+    block,
+    detectionSeconds: alert ? seconds(alert.eventAt ?? run.startedAt, alert.alertAt) : null,
+    responseSeconds: alert && block ? seconds(alert.alertAt, block.completedAt ?? block.createdAt) : null,
+    notificationSeconds: alert?.telegramOk ? seconds(alert.alertAt, alert.notifiedAt) : null,
+    notifRequired,
+    notifOk: notifRequired && Boolean(alert?.telegramOk),
+    blockRequired,
+    blockOk,
+    dashboardChecked: run.dashboardMatch !== null,
+    dashboardOk: run.dashboardMatch === true,
+  };
+}
+
+export type Ratio = { num: number; den: number; pct: number | null };
+export type TimeStat = { n: number; mean: number | null; median: number | null };
+
+export type ScenarioSummary = {
+  scenario: string;
+  tp: number;
+  fn: number;
+  fp: number;
+  tn: number;
+  pending: number;
+  detectionRate: Ratio;
+  precision: Ratio;
+  falsePositiveRate: Ratio;
+  notification: Ratio;
+  blocking: Ratio;
+  dashboard: Ratio;
+  mttd: TimeStat;
+  mttr: TimeStat;
+  notificationLatency: TimeStat;
+};
+
+function ratio(num: number, den: number): Ratio {
+  return { num, den, pct: den > 0 ? Math.round((num / den) * 10000) / 100 : null };
+}
+
+function timeStat(values: Array<number | null>): TimeStat {
+  const v = values.filter((x): x is number => x !== null).sort((a, b) => a - b);
+  if (v.length === 0) return { n: 0, mean: null, median: null };
+  const mean = v.reduce((s, x) => s + x, 0) / v.length;
+  const mid = Math.floor(v.length / 2);
+  const median = v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
+  return {
+    n: v.length,
+    mean: Math.round(mean * 1000) / 1000,
+    median: Math.round(median * 1000) / 1000,
+  };
+}
+
+export function summarize(scenario: string, rows: RunEvaluation[]): ScenarioSummary {
+  const count = (c: Classification) => rows.filter((r) => r.classification === c).length;
+  const tp = count('TP');
+  const fn = count('FN');
+  const fp = count('FP');
+  const tn = count('TN');
+  const done = rows.filter((r) => r.classification !== 'running' && r.classification !== 'waiting');
+  const tpRows = done.filter((r) => r.classification === 'TP');
+
+  return {
+    scenario,
+    tp,
+    fn,
+    fp,
+    tn,
+    pending: rows.length - done.length,
+    detectionRate: ratio(tp, tp + fn),
+    precision: ratio(tp, tp + fp),
+    falsePositiveRate: ratio(fp, fp + tn),
+    notification: ratio(
+      done.filter((r) => r.notifOk).length,
+      done.filter((r) => r.notifRequired).length,
+    ),
+    blocking: ratio(
+      done.filter((r) => r.blockOk).length,
+      done.filter((r) => r.blockRequired).length,
+    ),
+    dashboard: ratio(
+      done.filter((r) => r.dashboardOk).length,
+      done.filter((r) => r.dashboardChecked).length,
+    ),
+    mttd: timeStat(tpRows.map((r) => r.detectionSeconds)),
+    mttr: timeStat(tpRows.map((r) => r.responseSeconds)),
+    notificationLatency: timeStat(tpRows.map((r) => r.notificationSeconds)),
+  };
+}

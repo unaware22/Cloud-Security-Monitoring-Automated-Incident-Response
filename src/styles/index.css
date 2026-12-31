@@ -1,0 +1,181 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+:root {
+  --paper: #f6f5f1;
+  --stone: #eceae3;
+  --surface: #ffffff;
+  --ink: #141413;
+  --ink-soft: #5f5d57;
+  --ink-muted: #8a877f;
+  --brass: #b89b6a;
+  --hairline: rgba(20, 20, 19, 0.1);
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html {
+  font-family: var(--font-sans);
+  background-color: var(--paper);
+  color: var(--ink);
+  scroll-behavior: auto;
+  -webkit-tap-highlight-color: rgba(20, 20, 19, 0.08);
+}
+
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+@media (pointer: fine) {
+  html {
+    overscroll-behavior: none;
+  }
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+  font-weight: 400;
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.perspective-stage {
+  perspective: 1400px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+:focus-visible {
+  outline: 1.5px solid #141413;
+  outline-offset: 3px;
+}
+
+@utility writing-vertical-rl {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+/* Motion Control stylized character visual preview filter */
+.mc-stylized-preview {
+  filter: contrast(1.18) saturate(0.22) brightness(1.04) sepia(0.18) hue-rotate(155deg);
+}
+
+@keyframes modal-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-modal-rise {
+  animation: modal-rise 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Flowing warm champagne-tungsten studio light sweeping continuously left -> right across Hero headline */
+@keyframes hero-light-sweep-1 {
+  0% {
+    background-position: 100% 0;
+  }
+  46%,
+  100% {
+    background-position: 0% 0;
+  }
+}
+
+@keyframes hero-light-sweep-2 {
+  0%,
+  40% {
+    background-position: 100% 0;
+  }
+  88%,
+  100% {
+    background-position: 0% 0;
+  }
+}
+
+.hero-light-line-1 {
+  background-image: linear-gradient(
+    105deg,
+    #f6f5f1 0%,
+    #f6f5f1 39%,
+    #fff9ee 45%,
+    #e8c784 50%,
+    #fff9ee 55%,
+    #f6f5f1 61%,
+    #f6f5f1 100%
+  );
+  background-size: 280% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: hero-light-sweep-1 5.6s linear infinite;
+}
+
+.hero-light-line-2 {
+  background-image: linear-gradient(
+    105deg,
+    rgba(239, 233, 222, 0.74) 0%,
+    rgba(239, 233, 222, 0.74) 39%,
+    #fff8ea 45%,
+    #e4be74 50%,
+    #fff8ea 55%,
+    rgba(239, 233, 222, 0.74) 61%,
+    rgba(239, 233, 222, 0.74) 100%
+  );
+  background-size: 280% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: hero-light-sweep-2 5.6s linear infinite;
+}
+
+/* Portfolio gallery — entrance rapi per kartu (dimatikan saat reduced motion) */
+@keyframes portfolio-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.portfolio-card-in {
+  animation: portfolio-card-in 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portfolio-card-in,
+  .animate-modal-rise {
+    animation: none;
+  }
+}
