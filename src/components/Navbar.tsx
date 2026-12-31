@@ -60,9 +60,15 @@ export function Navbar({ packCount, user, onOpenPack, onOpenAuth, onLogout }: Na
         <a
           href="#awal"
           translate="no"
-          className="font-editorial text-[26px] leading-none tracking-[-0.02em] transition-opacity duration-200 hover:opacity-75"
+          className="inline-flex items-center gap-2.5 font-editorial text-[26px] leading-none tracking-[-0.02em] transition-opacity duration-200 hover:opacity-75"
         >
-          {STUDIO_CONFIG.brandName}
+          <img
+            src="/media/serupai-icon.png"
+            alt=""
+            aria-hidden="true"
+            className="h-7 w-7 rounded-[7px] object-cover ring-1 ring-current/15"
+          />
+          <span>{STUDIO_CONFIG.brandName}</span>
         </a>
 
         {/* Quiet Center Navigation */}

@@ -456,6 +456,9 @@ export function createApp(): express.Express {
       p.startsWith('/api/payments/midtrans/webhook') ||
       p.startsWith('/api/webhooks/xendit') ||
       p === '/api/health' ||
+      p === '/favicon.ico' ||
+      p.startsWith('/media/serupai-icon') ||
+      p.startsWith('/media/favicon') ||
       p.startsWith('/admin') ||
       p.startsWith('/assets/');
 
@@ -1761,6 +1764,14 @@ export function createApp(): express.Express {
   }
   if (fs.existsSync(path.join(publicDir, 'media'))) {
     app.use('/media', express.static(path.join(publicDir, 'media'), { dotfiles: 'deny' }));
+    app.get('/favicon.ico', (_req, res) => {
+      const ico = path.join(publicDir, 'media', 'favicon.ico');
+      if (fs.existsSync(ico)) {
+        res.sendFile(ico);
+        return;
+      }
+      res.status(404).end();
+    });
   }
 
   // Serve built client static files when dist/ exists
