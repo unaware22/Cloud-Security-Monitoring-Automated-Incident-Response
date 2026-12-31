@@ -472,7 +472,29 @@ export function linkGoogleSubToUser(userId: number, googleSub: string): StoredUs
   return findUserById(userId);
 }
 
+export const ORDER_PAYMENT_TTL_MS = 15 * 60 * 1000;
+
+export function expireStalePendingOrders(nowMs = Date.now()): number {
+  const db = requireDb();
+  const cutoffIso = new Date(nowMs - ORDER_PAYMENT_TTL_MS).toISOString();
+  const countRow = queryOne<{ cnt: number }>(
+    `SELECT COUNT(*) AS cnt FROM orders WHERE status = 'PENDING_PAYMENT' AND created_at <= ?`,
+    [cutoffIso],
+  );
+  const staleCount = Number(countRow?.cnt ?? 0);
+  if (staleCount <= 0) return 0;
+
+  const nowIso = new Date(nowMs).toISOString();
+  db.run(
+    `UPDATE orders SET status = 'EXPIRED', updated_at = ? WHERE status = 'PENDING_PAYMENT' AND created_at <= ?`,
+    [nowIso, cutoffIso],
+  );
+  persistDatabase();
+  return staleCount;
+}
+
 export function countPendingOrdersByUserId(userId: number): number {
+  expireStalePendingOrders();
   const row = queryOne(
     `SELECT COUNT(*) AS cnt FROM orders WHERE user_id = ? AND status = 'PENDING_PAYMENT'`,
     [userId],
@@ -601,11 +623,13 @@ export function insertOrder(input: InsertOrderInput): StoredOrder {
 }
 
 export function findOrderByCode(orderCode: string): StoredOrder | null {
+  expireStalePendingOrders();
   const row = queryOne('SELECT * FROM orders WHERE order_code = ?', [orderCode]);
   return row ? mapRowToOrder(row) : null;
 }
 
 export function listOrdersByUserId(userId: number, limit = 25): StoredOrder[] {
+  expireStalePendingOrders();
   const rows = queryAll(
     'SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT ?',
     [userId, limit],
@@ -614,6 +638,7 @@ export function listOrdersByUserId(userId: number, limit = 25): StoredOrder[] {
 }
 
 export function listAllOrders(limit = 100): StoredOrder[] {
+  expireStalePendingOrders();
   const rows = queryAll(
     'SELECT * FROM orders ORDER BY created_at DESC, id DESC LIMIT ?',
     [limit],

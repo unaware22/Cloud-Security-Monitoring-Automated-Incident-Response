@@ -22,6 +22,7 @@ import {
   verifyPassword,
 } from './crypto.js';
 import {
+  ORDER_PAYMENT_TTL_MS,
   countPendingOrdersByUserId,
   createVerifiedReviewAtomic,
   deleteSessionById,
@@ -60,6 +61,7 @@ import {
 } from './validation.js';
 import { createPaymentInvoice, verifyInvoiceWithXenditApi } from './xendit.js';
 import { createMidtransSnapTransaction } from './midtrans.js';
+import { sendAdminOrderPaidEmail, verifyEmailDomainDeliverable } from './email.js';
 import { inspectQueryString } from './queryInspection.js';
 import { getTurnstileConfigurationStatus, verifyTurnstileToken } from './turnstile.js';
 import {
@@ -197,6 +199,10 @@ function maskEmail(email: string): string {
 function toOrderReceiptView(order: StoredOrder) {
   const isPaid =
     order.status === 'PAID' || order.status === 'IN_PRODUCTION' || order.status === 'DELIVERED';
+  const createdMs = Date.parse(order.createdAt);
+  const expiresAt = Number.isFinite(createdMs)
+    ? new Date(createdMs + ORDER_PAYMENT_TTL_MS).toISOString()
+    : null;
   return {
     orderCode: order.orderCode,
     status: order.status,
@@ -224,6 +230,7 @@ function toOrderReceiptView(order: StoredOrder) {
     turnaroundLabel: TURNAROUND_LABEL,
     paidAt: order.paidAt,
     estimatedDeliveryAt: order.estimatedDeliveryAt,
+    expiresAt,
     reviewSubmitted: order.reviewSubmitted,
     canSubmitReview: isPaid && !order.reviewSubmitted,
     createdAt: order.createdAt,
@@ -639,6 +646,12 @@ export function createApp(): express.Express {
     const existing = findUserByEmail(parsed.data.email);
     if (existing) {
       res.status(409).json({ error: 'Email sudah terdaftar. Silakan masuk ke akun kamu.' });
+      return;
+    }
+
+    const emailCheck = await verifyEmailDomainDeliverable(parsed.data.email);
+    if (!emailCheck.ok) {
+      res.status(400).json({ error: emailCheck.reason ?? 'Alamat email tidak dapat diverifikasi.' });
       return;
     }
 
@@ -1216,6 +1229,16 @@ export function createApp(): express.Express {
         }
       }
 
+      // Verify buyer email domain is active/deliverable (used for Google Drive sharing & completion alert)
+      const buyerEmailCheck = await verifyEmailDomainDeliverable(parsed.data.customer.email);
+      if (!buyerEmailCheck.ok) {
+        res.status(400).json({
+          error: buyerEmailCheck.reason ?? 'Alamat email invoice tidak valid atau tidak aktif.',
+          field: 'customer.email',
+        });
+        return;
+      }
+
       // Anti-fake-order spam cap: limit unpaid PENDING_PAYMENT orders per account (S06 checkout_abuse -> 110600)
       const pendingCount = countPendingOrdersByUserId(req.authUser!.id);
       if (pendingCount >= MAX_PENDING_ORDERS_PER_USER) {
@@ -1572,6 +1595,9 @@ export function createApp(): express.Express {
         orderCode: payload.external_id,
         meta: { amountIdr: effectiveAmount },
       });
+      if (result.order) {
+        void sendAdminOrderPaidEmail(result.order);
+      }
     }
 
     res.status(200).json({
@@ -1617,6 +1643,10 @@ export function createApp(): express.Express {
             paidAt: new Date().toISOString(),
           }),
         );
+
+        if (!result.duplicate && result.order) {
+          void sendAdminOrderPaidEmail(result.order);
+        }
 
         res.json({
           simulated: true,

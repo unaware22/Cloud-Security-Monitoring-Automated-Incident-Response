@@ -249,11 +249,16 @@ export function AuthModal({
               autoComplete="email"
               spellCheck={false}
               maxLength={120}
-              placeholder="nama@brand.id…"
+              placeholder="nama@gmail.com…"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="mt-1 h-11 w-full rounded-[10px] border border-[#141413]/15 bg-white px-3.5 text-sm"
             />
+            {mode === 'register' && (
+              <p className="mt-1 text-[11px] leading-snug text-[#8A877F]">
+                Pastikan email aktif &amp; benar — dipakai untuk notifikasi selesai dan akses Google Drive hasil video.
+              </p>
+            )}
           </div>
 
           {mode === 'register' && (

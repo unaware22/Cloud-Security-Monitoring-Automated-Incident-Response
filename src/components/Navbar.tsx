@@ -6,8 +6,10 @@ import { useBodyScrollLock } from '../lib/scrollLock';
 
 interface NavbarProps {
   packCount: number;
+  orderCount: number;
   user: AuthUserDto | null;
   onOpenPack: () => void;
+  onOpenHistory: () => void;
   onOpenAuth: (mode: 'login' | 'register') => void;
   onLogout: () => void;
 }
@@ -20,7 +22,15 @@ const LINKS = [
   { href: '#ulasan', label: 'Ulasan' },
 ] as const;
 
-export function Navbar({ packCount, user, onOpenPack, onOpenAuth, onLogout }: NavbarProps) {
+export function Navbar({
+  packCount,
+  orderCount,
+  user,
+  onOpenPack,
+  onOpenHistory,
+  onOpenAuth,
+  onLogout,
+}: NavbarProps) {
   const [scrolled, setScrolled] = useState(false);
   const [scrollPct, setScrollPct] = useState(0);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -101,8 +111,9 @@ export function Navbar({ packCount, user, onOpenPack, onOpenAuth, onLogout }: Na
         <div className="flex items-center gap-5">
           {user ? (
             <div className="hidden items-center gap-3 sm:flex">
-              <a
-                href="#ulasan"
+              <button
+                type="button"
+                onClick={onOpenHistory}
                 className="group inline-flex items-center gap-2 text-xs font-medium opacity-90 transition-opacity duration-200 hover:opacity-100"
               >
                 <span
@@ -115,8 +126,29 @@ export function Navbar({ packCount, user, onOpenPack, onOpenAuth, onLogout }: Na
                 >
                   {initial}
                 </span>
-                <span className="max-w-[96px] truncate">{firstName}</span>
-              </a>
+                <span className="max-w-[92px] truncate">{firstName}</span>
+              </button>
+              <span aria-hidden="true" className="text-xs opacity-30">
+                /
+              </span>
+              <button
+                type="button"
+                onClick={onOpenHistory}
+                className="group relative py-1 text-xs font-medium opacity-85 transition-opacity duration-200 hover:opacity-100"
+              >
+                <span>
+                  Riwayat
+                  {orderCount > 0 ? (
+                    <span className="ml-1 font-mono-tabular text-[11px] opacity-70">
+                      ({orderCount})
+                    </span>
+                  ) : null}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-0 h-px origin-left scale-x-0 bg-current transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-x-100"
+                />
+              </button>
               <span aria-hidden="true" className="text-xs opacity-30">
                 /
               </span>
@@ -228,20 +260,33 @@ export function Navbar({ packCount, user, onOpenPack, onOpenAuth, onLogout }: Na
                 {item.label}
               </a>
             ))}
-            <div className="mt-2 flex items-center gap-4 border-t border-[#141413]/10 pt-4 text-sm">
+            <div className="mt-2 flex flex-col gap-3 border-t border-[#141413]/10 pt-4 text-sm">
               {user ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileOpen(false);
-                    onLogout();
-                  }}
-                  className="text-[#5F5D57]"
-                >
-                  Keluar ({user.name})
-                </button>
-              ) : (
                 <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileOpen(false);
+                      onOpenHistory();
+                    }}
+                    className="inline-flex h-10 w-full items-center justify-between rounded-[10px] bg-[#141413] px-4 text-xs font-medium text-[#F6F5F1]"
+                  >
+                    <span>Riwayat Pesanan</span>
+                    <span className="font-mono-tabular opacity-80">({orderCount})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileOpen(false);
+                      onLogout();
+                    }}
+                    className="text-left text-xs text-[#5F5D57]"
+                  >
+                    Keluar ({user.name})
+                  </button>
+                </>
+              ) : (
+                <div className="flex items-center gap-4">
                   <button
                     type="button"
                     onClick={() => {
@@ -265,7 +310,7 @@ export function Navbar({ packCount, user, onOpenPack, onOpenAuth, onLogout }: Na
                   >
                     Daftar akun
                   </button>
-                </>
+                </div>
               )}
             </div>
           </nav>

@@ -23,8 +23,10 @@ import {
   type OrderReceiptDto,
 } from './lib/api';
 import { AuthModal } from './components/AuthModal';
+import { DeliveryNotificationBanner } from './components/DeliveryNotificationBanner';
 import { HeroShowcase } from './components/HeroShowcase';
 import { Navbar } from './components/Navbar';
+import { OrderHistoryModal } from './components/OrderHistoryModal';
 import {
   OrderBoxBuilder,
   type ModalSelectionPreset,
@@ -76,11 +78,14 @@ export function App() {
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
   const [authContextMsg, setAuthContextMsg] = useState<string | null>(null);
 
-  // Order builder & UI signals
+  // Order builder, order history & UI signals
   const [packItems, setPackItems] = useState<PackSlotItem[]>([]);
   const [modalPreset, setModalPreset] = useState<ModalSelectionPreset | null>(null);
   const [openPackSignal, setOpenPackSignal] = useState(0);
   const [openOrderPassSignal, setOpenOrderPassSignal] = useState<OpenOrderPassSignal | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [deliveredBannerOrder, setDeliveredBannerOrder] = useState<OrderReceiptDto | null>(null);
+  const [reviewsRefreshSignal, setReviewsRefreshSignal] = useState(0);
   const [reviewSignal, setReviewSignal] = useState<ForceOpenReviewSignal | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -356,6 +361,61 @@ export function App() {
     }
   }, []);
 
+  // Detect newly DELIVERED orders (both on visit and live while waiting) and trigger incoming-message animation
+  useEffect(() => {
+    if (!user || userOrders.length === 0) {
+      setDeliveredBannerOrder(null);
+      return;
+    }
+    let seen: string[] = [];
+    try {
+      const raw = window.localStorage.getItem('serupai_seen_delivered_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) seen = parsed.filter((x): x is string => typeof x === 'string');
+      }
+    } catch {
+      /* ignore storage errors */
+    }
+    const newlyDelivered = userOrders.find(
+      (o) => o.status === 'DELIVERED' && !seen.includes(o.orderCode),
+    );
+    if (newlyDelivered) {
+      setDeliveredBannerOrder(newlyDelivered);
+    }
+  }, [user, userOrders]);
+
+  // Lightweight 20-second status polling while buyer has active PAID / IN_PRODUCTION orders
+  useEffect(() => {
+    if (!user) return;
+    const hasInProgress = userOrders.some(
+      (o) => o.status === 'PAID' || o.status === 'IN_PRODUCTION',
+    );
+    if (!hasInProgress) return;
+    const id = window.setInterval(() => {
+      if (!document.hidden) {
+        void refreshMyOrders();
+      }
+    }, 20_000);
+    return () => window.clearInterval(id);
+  }, [user, userOrders, refreshMyOrders]);
+
+  const acknowledgeDeliveredBanner = useCallback((orderCode: string) => {
+    try {
+      const raw = window.localStorage.getItem('serupai_seen_delivered_v1');
+      const existing: string[] = raw ? (JSON.parse(raw) as string[]) : [];
+      if (!existing.includes(orderCode)) {
+        window.localStorage.setItem(
+          'serupai_seen_delivered_v1',
+          JSON.stringify([...existing, orderCode].slice(-50)),
+        );
+      }
+    } catch {
+      /* ignore */
+    }
+    setDeliveredBannerOrder((curr) => (curr?.orderCode === orderCode ? null : curr));
+  }, []);
+
   const handleAddPackItem = (
     serviceId: ServiceId,
     styleId: string,
@@ -431,8 +491,10 @@ export function App() {
     <div className="min-h-screen bg-[#F6F5F1] text-[#141413]">
       <Navbar
         packCount={totalPackCount}
+        orderCount={userOrders.length}
         user={user}
         onOpenPack={() => setOpenPackSignal((n) => n + 1)}
+        onOpenHistory={() => setHistoryOpen(true)}
         onOpenAuth={(mode) => openAuthModal(mode)}
         onLogout={() => {
           void handleLogout();
@@ -482,9 +544,11 @@ export function App() {
           csrfToken={csrfToken}
           userOrders={userOrders}
           onOpenAuth={(mode, msg) => openAuthModal(mode, msg)}
+          onOpenHistory={() => setHistoryOpen(true)}
           onRefreshOrders={refreshMyOrders}
           onPayOrderShortcut={handlePayOrderShortcut}
           forceOpenReviewSignal={reviewSignal}
+          reviewsRefreshSignal={reviewsRefreshSignal}
         />
       </main>
 
@@ -628,6 +692,35 @@ export function App() {
         </span>
         <span>Chat</span>
       </a>
+
+      <DeliveryNotificationBanner
+        order={deliveredBannerOrder}
+        onOpenHistory={() => {
+          if (deliveredBannerOrder) {
+            acknowledgeDeliveredBanner(deliveredBannerOrder.orderCode);
+          }
+          setHistoryOpen(true);
+        }}
+        onDismiss={() => {
+          if (deliveredBannerOrder) {
+            acknowledgeDeliveredBanner(deliveredBannerOrder.orderCode);
+          }
+        }}
+      />
+
+      <OrderHistoryModal
+        open={historyOpen}
+        user={user}
+        csrfToken={csrfToken}
+        orders={userOrders}
+        onClose={() => setHistoryOpen(false)}
+        onRefreshOrders={refreshMyOrders}
+        onPayOrder={handlePayOrderShortcut}
+        onReviewSubmitted={() => {
+          setReviewsRefreshSignal((n) => n + 1);
+          showToast('Ulasan terverifikasi berhasil diterbitkan.');
+        }}
+      />
 
       <AuthModal
         open={authModalOpen}

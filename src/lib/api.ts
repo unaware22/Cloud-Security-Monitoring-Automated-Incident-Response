@@ -53,6 +53,7 @@ export interface OrderReceiptDto {
   turnaroundLabel: string;
   paidAt: string | null;
   estimatedDeliveryAt: string | null;
+  expiresAt?: string | null;
   reviewSubmitted: boolean;
   canSubmitReview: boolean;
   createdAt: string;

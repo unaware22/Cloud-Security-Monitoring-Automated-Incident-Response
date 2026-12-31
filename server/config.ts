@@ -149,11 +149,25 @@ const securityAutomationToken = (process.env.SECURITY_AUTOMATION_TOKEN ?? '').tr
 const n8nIpControlWebhookUrl = (process.env.N8N_IP_CONTROL_WEBHOOK_URL ?? '').trim();
 const n8nIpControlWebhookToken = (process.env.N8N_IP_CONTROL_WEBHOOK_TOKEN ?? '').trim();
 
-// Initial Admin bootstrap
+// Initial Admin bootstrap & SMTP email notifications
 const seedAdminEmail = (process.env.SEED_ADMIN_EMAIL ?? 'admin@serupai.my.id')
   .trim()
   .toLowerCase();
 const seedAdminPassword = (process.env.SEED_ADMIN_PASSWORD ?? '').trim();
+
+const smtpHost = (process.env.SMTP_HOST ?? '').trim();
+const smtpPortRaw = Number.parseInt(process.env.SMTP_PORT ?? '587', 10);
+const smtpPort = Number.isInteger(smtpPortRaw) && smtpPortRaw > 0 && smtpPortRaw <= 65535 ? smtpPortRaw : 587;
+const smtpUser = (process.env.SMTP_USER ?? '').trim();
+const smtpPass = (process.env.SMTP_PASS ?? '').trim();
+const smtpFrom = (process.env.SMTP_FROM ?? (smtpUser ? `serupai Studio <${smtpUser}>` : '')).trim();
+const smtpConfigured = Boolean(smtpHost && smtpUser && smtpPass);
+const adminNotifyEmail = (
+  process.env.ADMIN_NOTIFY_EMAIL ??
+  (smtpUser.includes('@') ? smtpUser : seedAdminEmail)
+)
+  .trim()
+  .toLowerCase();
 
 // Strict allowlist gate (never fail-open on staging/preview/unset NODE_ENV)
 const isSandboxSimulatorEnabled =
@@ -222,6 +236,13 @@ export const config = Object.freeze({
   n8nIpControlWebhookToken,
   seedAdminEmail,
   seedAdminPassword,
+  smtpHost,
+  smtpPort,
+  smtpUser,
+  smtpPass,
+  smtpFrom,
+  smtpConfigured,
+  adminNotifyEmail,
   isSandboxSimulatorEnabled,
   paymentMode,
 });

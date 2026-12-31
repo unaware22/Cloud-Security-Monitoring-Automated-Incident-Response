@@ -29,6 +29,10 @@ process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY = '';
 process.env.TURNSTILE_SITE_KEY = '';
 process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY = '';
 process.env.TURNSTILE_SECRET_KEY = '';
+process.env.SMTP_HOST = '';
+process.env.SMTP_USER = '';
+process.env.SMTP_PASS = '';
+process.env.ADMIN_NOTIFY_EMAIL = '';
 process.env.SECURITY_AUTOMATION_TOKEN = automationToken;
 process.env.SEED_ADMIN_EMAIL = seedAdminEmail;
 process.env.SEED_ADMIN_PASSWORD = seedAdminPass;
@@ -69,10 +73,11 @@ async function run(): Promise<void> {
   // Set Midtrans server key ONLY for signature tests? Actually config is frozen on import,
   // so let's import with sandbox_demo first (to create orders without calling external Midtrans network),
   // AND test Midtrans webhook signature verification cleanly via unit + route check!
-  const { initDatabase } = await import('./db.js');
+  const { expireStalePendingOrders, initDatabase } = await import('./db.js');
   const { registerSecurityDbModule } = await import('./securityDb.js');
   const { createApp } = await import('./app.js');
   const { verifyMidtransSignatureWithKey } = await import('./midtrans.js');
+  const { verifyEmailDomainDeliverable } = await import('./email.js');
 
   registerSecurityDbModule();
   await initDatabase();
@@ -564,6 +569,68 @@ async function run(): Promise<void> {
       assert.equal(audits.status, 200);
       const auditData = (await audits.json()) as { logs: Array<{ action: string }> };
       assert(auditData.logs.some((l) => l.action === 'ORDER_UPDATED'));
+    });
+
+    // 10. Unpaid order automatically expires/cancels after 15 minutes
+    await check('Unpaid order exposes 15m expiresAt and auto-cancels to EXPIRED after 15 minutes', async () => {
+      const userD = await registerUser('userd@example.com', 'User Delta', '114.10.78.75');
+      const createRes = await fetch(`${baseUrl}/api/orders`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'http://127.0.0.1:5173',
+          Cookie: userD.cookie,
+          'X-CSRF-Token': userD.csrf,
+          'X-Forwarded-For': '114.10.78.75',
+        },
+        body: JSON.stringify({
+          items: [{ serviceId: 'ugc', styleId: 'vlog', durationSec: 15, quantity: 1 }],
+          addonIds: [],
+          customer: {
+            name: 'User Delta',
+            email: 'userd@example.com',
+            whatsapp: '081234567890',
+            brief: 'Tes pembatalan otomatis pesanan belum dibayar setelah 15 menit.',
+            referenceUrl: '',
+          },
+        }),
+      });
+      assert.equal(createRes.status, 201);
+      const created = (await createRes.json()) as {
+        order: { orderCode: string; status: string; expiresAt?: string };
+      };
+      assert.equal(created.order.status, 'PENDING_PAYMENT');
+      assert(Boolean(created.order.expiresAt), 'expiresAt must be included in order receipt');
+
+      // Simulate 16 minutes elapsed -> auto-expiry transitions PENDING_PAYMENT -> EXPIRED
+      const expiredCount = expireStalePendingOrders(Date.now() + 16 * 60 * 1000);
+      assert(expiredCount >= 1, 'Expected at least 1 stale pending order to auto-expire');
+
+      const mineRes = await fetch(`${baseUrl}/api/orders/mine`, {
+        headers: { Cookie: userD.cookie, 'X-Forwarded-For': '114.10.78.75' },
+      });
+      assert.equal(mineRes.status, 200);
+      const mine = (await mineRes.json()) as {
+        orders: Array<{ orderCode: string; status: string }>;
+      };
+      const target = mine.orders.find((o) => o.orderCode === created.order.orderCode);
+      assert.equal(target?.status, 'EXPIRED');
+    });
+
+    // 11. Email domain deliverability validation (anti-typo, anti-disposable, valid TLD)
+    await check('verifyEmailDomainDeliverable blocks typos/disposable domains and accepts valid email domains', async () => {
+      const typo = await verifyEmailDomainDeliverable('pembeli@gmai.com', { forceCheck: true, skipDns: true });
+      assert.equal(typo.ok, false);
+      assert(typo.reason?.includes('gmail.com'), 'Typo rejection should suggest gmail.com');
+
+      const fake = await verifyEmailDomainDeliverable('test@mailinator.com', { forceCheck: true, skipDns: true });
+      assert.equal(fake.ok, false);
+
+      const badTld = await verifyEmailDomainDeliverable('user@domain.123', { forceCheck: true, skipDns: true });
+      assert.equal(badTld.ok, false);
+
+      const valid = await verifyEmailDomainDeliverable('klien@gmail.com', { forceCheck: true, skipDns: true });
+      assert.equal(valid.ok, true);
     });
 
     console.log(`\nALL ${passed} SERUPAI ADMIN & WAZUH SECURITY TESTS PASSED!`);

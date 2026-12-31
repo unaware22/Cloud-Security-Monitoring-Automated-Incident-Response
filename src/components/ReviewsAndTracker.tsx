@@ -25,9 +25,11 @@ interface ReviewsAndTrackerProps {
   csrfToken: string | null;
   userOrders: OrderReceiptDto[];
   onOpenAuth: (mode: 'login' | 'register', contextMessage?: string) => void;
+  onOpenHistory: () => void;
   onRefreshOrders: () => Promise<OrderReceiptDto[]>;
   onPayOrderShortcut: (order: OrderReceiptDto) => void;
   forceOpenReviewSignal: ForceOpenReviewSignal | null;
+  reviewsRefreshSignal?: number;
 }
 
 const DEFAULT_STATS: ReviewStatsDto = {
@@ -86,9 +88,11 @@ export function ReviewsAndTracker({
   csrfToken,
   userOrders,
   onOpenAuth,
+  onOpenHistory,
   onRefreshOrders,
   onPayOrderShortcut,
   forceOpenReviewSignal,
+  reviewsRefreshSignal = 0,
 }: ReviewsAndTrackerProps) {
   const sectionRef = useRef<HTMLElement | null>(null);
   const ratingDisplayRef = useRef<HTMLSpanElement | null>(null);
@@ -162,7 +166,7 @@ export function ReviewsAndTracker({
 
   useEffect(() => {
     void loadReviews(filter);
-  }, [filter, loadReviews]);
+  }, [filter, loadReviews, reviewsRefreshSignal]);
 
   useEffect(() => {
     if (!forceOpenReviewSignal) return;
@@ -331,23 +335,37 @@ export function ReviewsAndTracker({
               })}
             </div>
 
-            {/* Intentional Architectural Primary Trigger: Compact Auto-Width Tambah Ulasan */}
+            {/* Intentional Architectural Primary Trigger: Compact Auto-Width Tambah Ulasan + Riwayat */}
             <div className="mt-8">
-              <button
-                type="button"
-                onClick={() => setPanelOpen((v) => !v)}
-                aria-expanded={panelOpen}
-                className="inline-flex h-10 items-center gap-2.5 rounded-[10px] bg-[#141413] px-5 text-xs font-medium text-[#F6F5F1] transition-colors duration-200 hover:bg-[#262421] active:scale-[0.98]"
-              >
-                <Plus
-                  className={`h-3.5 w-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                    panelOpen ? 'rotate-45' : ''
-                  }`}
-                  strokeWidth={1.6}
-                  aria-hidden="true"
-                />
-                <span>{panelOpen ? 'Tutup Form' : 'Tambah Ulasan'}</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setPanelOpen((v) => !v)}
+                  aria-expanded={panelOpen}
+                  className="inline-flex h-10 items-center gap-2.5 rounded-[10px] bg-[#141413] px-5 text-xs font-medium text-[#F6F5F1] transition-colors duration-200 hover:bg-[#262421] active:scale-[0.98]"
+                >
+                  <Plus
+                    className={`h-3.5 w-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      panelOpen ? 'rotate-45' : ''
+                    }`}
+                    strokeWidth={1.6}
+                    aria-hidden="true"
+                  />
+                  <span>{panelOpen ? 'Tutup Form' : 'Tambah Ulasan'}</span>
+                </button>
+                {user && (
+                  <button
+                    type="button"
+                    onClick={onOpenHistory}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-[10px] border border-[#141413]/18 bg-white px-4 text-xs font-medium text-[#141413] transition-colors hover:bg-[#ECEAE3]"
+                  >
+                    <span>Riwayat Pesanan</span>
+                    <span className="font-mono-tabular text-[11px] text-[#8A877F]">
+                      ({userOrders.length})
+                    </span>
+                  </button>
+                )}
+              </div>
               <p className="mt-2.5 text-xs text-[#8A877F]">
                 Hanya produk yang pernah kamu beli yang bisa diulas
               </p>

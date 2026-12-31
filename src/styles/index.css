@@ -173,9 +173,75 @@ html.lenis body {
   animation: portfolio-card-in 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Editorial Studio Clock hands & breathing halo (shown after payment confirmed) */
+@keyframes studio-clock-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes studio-clock-halo-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 0.12;
+  }
+}
+
+.studio-clock-second {
+  transform-origin: 32px 32px;
+  animation: studio-clock-spin 6s linear infinite;
+}
+
+.studio-clock-minute {
+  transform-origin: 32px 32px;
+  animation: studio-clock-spin 48s linear infinite;
+}
+
+.studio-clock-hour {
+  transform-origin: 32px 32px;
+  animation: studio-clock-spin 180s linear infinite;
+}
+
+.studio-clock-halo {
+  animation: studio-clock-halo-pulse 2.8s ease-in-out infinite;
+}
+
+/* Incoming delivery message arrival spring */
+@keyframes incoming-message-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(-20px) scale(0.95);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(3px) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.incoming-message-pop {
+  animation: incoming-message-pop 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .portfolio-card-in,
-  .animate-modal-rise {
+  .animate-modal-rise,
+  .studio-clock-second,
+  .studio-clock-minute,
+  .studio-clock-hour,
+  .studio-clock-halo,
+  .incoming-message-pop {
     animation: none;
   }
 }

@@ -76,6 +76,7 @@ import {
 } from './securityDb.js';
 import { emitSecurityEvent, extractClientIp } from './telemetry.js';
 import { getTurnstileConfigurationStatus, verifyTurnstileToken } from './turnstile.js';
+import { sendAdminOrderPaidEmail, sendCustomerOrderDeliveredEmail } from './email.js';
 
 export const ADMIN_SESSION_COOKIE_NAME = 'serupai_admin_session';
 const ADMIN_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
@@ -320,6 +321,7 @@ export function createSecurityAndAdminRouter(): express.Router {
         orderCode: orderId,
         meta: { amountIdr: parsedAmount, paymentType },
       });
+      void sendAdminOrderPaidEmail(result.order);
     }
 
     res.status(200).json({
@@ -827,6 +829,9 @@ export function createSecurityAndAdminRouter(): express.Router {
           });
           return u;
         });
+        if (updated && order.status !== 'PAID') {
+          void sendAdminOrderPaidEmail(updated);
+        }
         res.json({ ok: true, order: updated, midtrans: mtStatus });
         return;
       }
@@ -847,6 +852,7 @@ export function createSecurityAndAdminRouter(): express.Router {
       return;
     }
 
+    const prevOrder = findOrderByCode(code);
     const updated = await withDbLock(() => {
       const u = updateOrderAdmin(code, {
         status: body.status as
@@ -875,6 +881,19 @@ export function createSecurityAndAdminRouter(): express.Router {
       res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
       return;
     }
+
+    if (prevOrder && prevOrder.status !== 'PAID' && updated.status === 'PAID') {
+      void sendAdminOrderPaidEmail(updated);
+    }
+    if (
+      updated.status === 'DELIVERED' &&
+      (!prevOrder ||
+        prevOrder.status !== 'DELIVERED' ||
+        (updated.deliveryUrl && updated.deliveryUrl !== prevOrder.deliveryUrl))
+    ) {
+      void sendCustomerOrderDeliveredEmail(updated);
+    }
+
     res.json({ ok: true, order: updated });
   });
 

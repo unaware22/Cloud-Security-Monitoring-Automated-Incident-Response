@@ -44,6 +44,7 @@ import {
   type OrderReceiptDto,
 } from '../lib/api';
 import { TurnstileWidget } from './TurnstileWidget';
+import { StudioClockBadge } from './StudioClockBadge';
 import { useBodyScrollLock } from '../lib/scrollLock';
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
@@ -1224,7 +1225,7 @@ export function OrderBoxBuilder({
                     </div>
                     <div>
                       <label htmlFor="m-email" className="block text-xs text-[#5F5D57]">
-                        Email Invoice
+                        Email Invoice &amp; Google Drive
                       </label>
                       <input
                         id="m-email"
@@ -1233,11 +1234,14 @@ export function OrderBoxBuilder({
                         autoComplete="email"
                         spellCheck={false}
                         maxLength={120}
-                        placeholder="nama@brand.id…"
+                        placeholder="nama@gmail.com…"
                         value={customerEmail}
                         onChange={(e) => setCustomerEmail(e.target.value)}
                         className="mt-1 h-10 w-full rounded-xl border border-[#141413]/15 bg-[#F6F5F1]/60 px-3 text-sm"
                       />
+                      <p className="mt-1 text-[10px] leading-snug text-[#8A877F]">
+                        Pastikan email aktif &amp; benar untuk notifikasi selesai serta akses Google Drive hasil video.
+                      </p>
                     </div>
                   </div>
 
@@ -1341,13 +1345,40 @@ export function OrderBoxBuilder({
                 <div>
                   <h3 className="font-editorial text-3xl text-[#141413]">Production Pass</h3>
 
-                  <div className="mt-5 space-y-3 rounded-2xl border border-[#141413]/10 bg-[#F6F5F1] p-4 text-xs">
+                  {(activeOrder.status === 'PAID' || activeOrder.status === 'IN_PRODUCTION') && (
+                    <StudioClockBadge
+                      orderCode={activeOrder.orderCode}
+                      status={activeOrder.status}
+                    />
+                  )}
+
+                  {activeOrder.status === 'DELIVERED' && (
+                    <div className="mt-5 rounded-[16px] border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-950">
+                      <div className="font-mono-tabular text-[10px] uppercase tracking-[0.12em] text-emerald-700">
+                        Pesanan Selesai
+                      </div>
+                      <div className="font-editorial mt-0.5 text-2xl leading-tight text-emerald-950">
+                        Hasil video kamu sudah siap!
+                      </div>
+                      <p className="mt-1 text-[11px] text-emerald-800">
+                        Link Google Drive juga tersimpan di menu <strong>Riwayat Pesanan</strong>.
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="mt-4 space-y-3 rounded-2xl border border-[#141413]/10 bg-[#F6F5F1] p-4 text-xs">
                     <div className="flex items-center justify-between">
                       <span className="text-[#8A877F]">Status</span>
                       <span className="font-medium text-[#141413]">
-                        {activeOrder.status === 'PAID'
-                          ? 'Lunas · Selesai 24 Jam'
-                          : 'Menunggu Pembayaran'}
+                        {activeOrder.status === 'DELIVERED'
+                          ? 'Selesai · Video Siap'
+                          : activeOrder.status === 'IN_PRODUCTION'
+                            ? 'Sedang Diproduksi · 1 Hari'
+                            : activeOrder.status === 'PAID'
+                              ? 'Lunas · Pengerjaan 1 Hari'
+                              : activeOrder.status === 'EXPIRED'
+                                ? 'Dibatalkan Otomatis (15 Menit)'
+                                : 'Menunggu Pembayaran'}
                       </span>
                     </div>
 
