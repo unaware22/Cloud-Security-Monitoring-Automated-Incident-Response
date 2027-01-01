@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280" role="img" aria-labelledby="title desc">
+  <title id="title">Reza Machi — Episode 2</title>
+  <desc id="desc">Poster portofolio video vertikal serupai.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#33291f" />
+      <stop offset="0.52" stop-color="#171614" />
+      <stop offset="1" stop-color="#0e0e0d" />
+    </linearGradient>
+    <radialGradient id="glow" cx="78%" cy="27%" r="70%">
+      <stop offset="0" stop-color="#b28b62" stop-opacity="0.42" />
+      <stop offset="1" stop-color="#b28b62" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="720" height="1280" fill="url(#bg)" />
+  <rect width="720" height="1280" fill="url(#glow)" />
+  <path d="M80 0v1280M92 0v1280" stroke="#d5b88d" stroke-opacity=".12" />
+  <circle cx="560" cy="320" r="156" fill="none" stroke="#d5b88d" stroke-opacity=".14" />
+  <circle cx="560" cy="320" r="118" fill="none" stroke="#d5b88d" stroke-opacity=".1" />
+  <text x="116" y="152" fill="#d5b88d" font-family="Arial, sans-serif" font-size="17" letter-spacing="4">PORTOFOLIO · VIDEO KREATOR</text>
+  <text x="116" y="770" fill="#f6f5f1" font-family="Georgia, serif" font-size="67" letter-spacing="-2">Reza Machi</text>
+  <text x="116" y="850" fill="#f6f5f1" font-family="Georgia, serif" font-size="67" letter-spacing="-2">Episode 2</text>
+  <path d="M116 900h488" stroke="#d5b88d" stroke-opacity=".45" />
+  <text x="116" y="946" fill="#c9c4ba" font-family="Arial, sans-serif" font-size="18" letter-spacing="2">VIDEO VERTIKAL · 9:16</text>
+  <text x="46" y="1220" fill="#f6f5f1" fill-opacity=".94" font-family="Georgia, serif" font-size="31" letter-spacing="-1">serupai.my.id</text>
+</svg>

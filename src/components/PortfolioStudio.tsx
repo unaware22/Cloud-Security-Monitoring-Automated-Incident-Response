@@ -47,6 +47,18 @@ const ASPECT_FILTERS = [
 type PortfolioFilter = (typeof PORTFOLIO_TABS)[number]['id'];
 type AspectFilter = (typeof ASPECT_FILTERS)[number]['id'];
 
+function PortfolioWatermark({ className = '' }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`pointer-events-none select-none font-editorial tracking-[-0.025em] text-[#F6F5F1]/95 ${className}`}
+      style={{ textShadow: '0 1px 4px rgba(0, 0, 0, 0.88), 0 0 10px rgba(0, 0, 0, 0.35)' }}
+    >
+      serupai.my.id
+    </span>
+  );
+}
+
 function MotionControlWipePlate({
   imageSrc,
   beforeImageSrc,
@@ -240,6 +252,9 @@ function MotionControlWipePlate({
       <span className="pointer-events-none absolute bottom-3 right-3 z-20 rounded-[7px] bg-[#F6F5F1]/92 px-2.5 py-1 text-[10px] font-medium text-[#141413] backdrop-blur-sm">
         Karakter Custom
       </span>
+      {isActive && hasDualVideo && (
+        <PortfolioWatermark className="absolute bottom-10 left-3 z-30 text-sm sm:text-base" />
+      )}
 
       {showAudioToggle && hasDualVideo && (
         <button
@@ -336,17 +351,22 @@ function StageVisualMedia({
   }
   if (resolvedVideoSrc) {
     return (
-      <video
-        key={resolvedVideoSrc}
-        ref={videoRef}
-        src={resolvedVideoSrc}
-        poster={resolvedImage}
-        muted
-        loop
-        playsInline
-        preload={isActive ? 'auto' : isNear ? 'metadata' : 'none'}
-        className="h-full w-full object-cover"
-      />
+      <div className="relative h-full w-full">
+        <video
+          key={resolvedVideoSrc}
+          ref={videoRef}
+          src={resolvedVideoSrc}
+          poster={resolvedImage}
+          muted
+          loop
+          playsInline
+          preload={isActive ? 'auto' : isNear ? 'metadata' : 'none'}
+          className="h-full w-full object-cover"
+        />
+        {isActive && (
+          <PortfolioWatermark className="absolute bottom-3 left-3 z-10 text-sm sm:text-base" />
+        )}
+      </div>
     );
   }
   return (
@@ -597,6 +617,13 @@ function PortfolioCard({
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[3px] origin-left scale-x-0 bg-[#F6F5F1] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-x-100 group-focus-visible:scale-x-100"
           />
+          {work.videoSrc && (
+            <PortfolioWatermark
+              className={`absolute bottom-3 left-3 z-[25] text-sm transition-opacity duration-200 sm:text-base ${
+                isPreviewing ? 'opacity-100' : 'opacity-0'
+              }`}
+            />
+          )}
         </div>
 
         <div className="mt-3.5 px-0.5">
@@ -1703,6 +1730,9 @@ export function PortfolioStudio({
                     height={lightboxWork.aspectRatio === '16:9' ? 720 : 1125}
                     className="h-full w-full object-cover"
                   />
+                )}
+                {lightboxWork.videoSrc && (
+                  <PortfolioWatermark className="absolute bottom-3 left-3 z-30 text-base sm:bottom-4 sm:left-4 sm:text-lg" />
                 )}
               </div>
 

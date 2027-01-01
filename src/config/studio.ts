@@ -427,6 +427,32 @@ export const PORTFOLIO_WORKS: readonly PortfolioWorkItem[] = [
     imageAlt: 'Portofolio Promosi Travel Primata Wisata Penglipuran',
     videoSrc: '/portfolio/web/primata-wisata-penglipuran.mp4',
   },
+  {
+    id: 'work-reza-machi-ep2',
+    title: 'Reza Machi — Episode 2',
+    styleTag: 'Video Kreator',
+    serviceId: 'ugc',
+    styleId: 'vlog',
+    durationSec: 60,
+    aspectRatio: '9:16',
+    clientHint: 'Reza Machi · Video Kreator',
+    imageSrc: '/portfolio/web/reza-machi-eps2-final.svg',
+    imageAlt: 'Poster portofolio video Reza Machi Episode 2',
+    videoSrc: '/portfolio/web/reza-machi-eps2-final.mp4',
+  },
+  {
+    id: 'work-food-court-selfie',
+    title: 'Food Court Selfie Edit',
+    styleTag: 'Vlog',
+    serviceId: 'ugc',
+    styleId: 'vlog',
+    durationSec: 15,
+    aspectRatio: '9:16',
+    clientHint: 'Lifestyle UGC · Food Court',
+    imageSrc: '/portfolio/web/food-court-selfie-edited.svg',
+    imageAlt: 'Poster portofolio video Food Court Selfie',
+    videoSrc: '/portfolio/web/food-court-selfie-edited.mp4',
+  },
 ] as const;
 
 export function getPreviewImageForSelection(
