@@ -8,18 +8,17 @@ import { STUDIO_CONFIG } from '../config/studio';
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 interface HeroShowcaseProps {
-  onStartOrder: () => void;
+  onStartOrder?: () => void;
   onExploreWork: () => void;
 }
 
-export function HeroShowcase({ onStartOrder, onExploreWork }: HeroShowcaseProps) {
+export function HeroShowcase({ onExploreWork }: HeroShowcaseProps) {
   const runwayRef = useRef<HTMLElement | null>(null);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const bgLayerRef = useRef<HTMLDivElement | null>(null);
   const bgZoomRef = useRef<HTMLDivElement | null>(null);
   const heroVideoRef = useRef<HTMLVideoElement | null>(null);
   const spotlightRef = useRef<HTMLDivElement | null>(null);
-  const primaryBtnRef = useRef<HTMLButtonElement | null>(null);
   const secondaryBtnRef = useRef<HTMLButtonElement | null>(null);
   const [ambientPaused, setAmbientPaused] = useState(false);
 
@@ -154,7 +153,7 @@ export function HeroShowcase({ onStartOrder, onExploreWork }: HeroShowcaseProps)
       const navItems = navContainer
         ? Array.from(navContainer.querySelectorAll<HTMLElement>('.nav-morph-item'))
         : [];
-      const navOffsets = [-32, -16, 0, 16, 32];
+      const navOffsets = [-38, -24, -8, 8, 24, 38];
 
       const scrollTl = gsap.timeline({
         scrollTrigger: {
@@ -219,19 +218,6 @@ export function HeroShowcase({ onStartOrder, onExploreWork }: HeroShowcaseProps)
             duration: 0.16,
           },
           0.34,
-        )
-        // Subtle inward pull on the two CTA pills so they fuse cleanly as they rise into the navbar
-        .fromTo(
-          '.hero-cta-left',
-          { x: 0 },
-          { x: () => (window.innerWidth >= 768 ? 18 : 0), ease: 'power2.inOut', duration: 0.34 },
-          0.04,
-        )
-        .fromTo(
-          '.hero-cta-right',
-          { x: 0 },
-          { x: () => (window.innerWidth >= 768 ? -18 : 0), ease: 'power2.inOut', duration: 0.34 },
-          0.04,
         )
         .fromTo(
           '.hero-scroll-cue',
@@ -369,13 +355,11 @@ export function HeroShowcase({ onStartOrder, onExploreWork }: HeroShowcaseProps)
         };
       };
 
-      const unbindPrimary = bindMagnetic(primaryBtnRef.current);
       const unbindSecondary = bindMagnetic(secondaryBtnRef.current);
 
       return () => {
         el?.removeEventListener('pointermove', onPointerMove);
         el?.removeEventListener('pointerleave', onPointerLeave);
-        unbindPrimary();
         unbindSecondary();
       };
     },
@@ -468,29 +452,17 @@ export function HeroShowcase({ onStartOrder, onExploreWork }: HeroShowcaseProps)
               </p>
             </div>
 
-            {/* Strictly 1 primary + 1 secondary architectural action, centered — morphs smoothly into Navbar on scroll */}
+            {/* Single serene Hero action — morphs smoothly into Navbar links on scroll */}
             <div className="hero-scroll-actions relative z-30 mt-8 will-change-transform sm:mt-9">
               <div className="hero-fade flex flex-wrap items-center justify-center gap-3">
-                <span className="hero-cta-left inline-block will-change-transform">
-                  <button
-                    ref={primaryBtnRef}
-                    type="button"
-                    onClick={onStartOrder}
-                    className="inline-flex h-11 items-center rounded-[10px] bg-[#F6F5F1] px-6 text-sm font-medium text-[#141413] transition-colors duration-200 hover:bg-white active:scale-[0.98] will-change-transform sm:h-12 sm:px-7"
-                  >
-                    Pesan Video
-                  </button>
-                </span>
-                <span className="hero-cta-right inline-block will-change-transform">
-                  <button
-                    ref={secondaryBtnRef}
-                    type="button"
-                    onClick={onExploreWork}
-                    className="inline-flex h-11 items-center rounded-[10px] border border-[#F6F5F1]/24 bg-[#F6F5F1]/[0.05] px-6 text-sm font-normal text-[#F6F5F1] backdrop-blur-sm transition-colors duration-200 hover:bg-[#F6F5F1]/12 active:scale-[0.98] will-change-transform sm:h-12 sm:px-7"
-                  >
-                    Lihat Karya
-                  </button>
-                </span>
+                <button
+                  ref={secondaryBtnRef}
+                  type="button"
+                  onClick={onExploreWork}
+                  className="inline-flex h-11 items-center rounded-[10px] border border-[#F6F5F1]/24 bg-[#F6F5F1]/[0.05] px-7 text-sm font-normal text-[#F6F5F1] backdrop-blur-sm transition-colors duration-200 hover:bg-[#F6F5F1]/12 active:scale-[0.98] will-change-transform sm:h-12 sm:px-8"
+                >
+                  Lihat Karya
+                </button>
               </div>
             </div>
           </div>

@@ -73,8 +73,8 @@ function statusMeta(status: OrderReceiptDto['status']): {
       };
     case 'PAID':
       return {
-        label: 'Sukses · Lunas (Antrean 24 Jam)',
-        pillClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+        label: 'Lunas · Menunggu Produksi',
+        pillClass: 'bg-amber-50 text-amber-800 border-amber-200',
       };
     case 'IN_PRODUCTION':
       return {
@@ -83,7 +83,7 @@ function statusMeta(status: OrderReceiptDto['status']): {
       };
     case 'DELIVERED':
       return {
-        label: 'Selesai · Video Siap',
+        label: 'Sukses · Video Siap',
         pillClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
       };
     case 'EXPIRED':
@@ -171,21 +171,29 @@ export function OrderHistoryModal({
     let success = 0;
     let cancelled = 0;
     for (const o of orders) {
-      if (o.status === 'PENDING_PAYMENT') pending += 1;
-      else if (o.status === 'PAID' || o.status === 'IN_PRODUCTION' || o.status === 'DELIVERED')
+      if (o.status === 'PENDING_PAYMENT' || o.status === 'PAID' || o.status === 'IN_PRODUCTION') {
+        pending += 1;
+      } else if (o.status === 'DELIVERED') {
         success += 1;
-      else cancelled += 1;
+      } else {
+        cancelled += 1;
+      }
     }
     return { all: orders.length, pending, success, cancelled };
   }, [orders]);
 
   const filteredOrders = useMemo(() => {
     if (filter === 'all') return orders;
-    if (filter === 'pending') return orders.filter((o) => o.status === 'PENDING_PAYMENT');
-    if (filter === 'success') {
+    if (filter === 'pending') {
       return orders.filter(
-        (o) => o.status === 'PAID' || o.status === 'IN_PRODUCTION' || o.status === 'DELIVERED',
+        (o) =>
+          o.status === 'PENDING_PAYMENT' ||
+          o.status === 'PAID' ||
+          o.status === 'IN_PRODUCTION',
       );
+    }
+    if (filter === 'success') {
+      return orders.filter((o) => o.status === 'DELIVERED');
     }
     return orders.filter((o) => o.status === 'EXPIRED' || o.status === 'FAILED');
   }, [orders, filter]);
@@ -247,90 +255,89 @@ export function OrderHistoryModal({
       aria-label="Riwayat pesanan akun"
       data-lenis-prevent
       style={{ overscrollBehavior: 'contain' }}
-      onClick={onClose}
-      className="fixed inset-0 z-[55] flex items-center justify-center bg-[#141413]/72 p-3 backdrop-blur-md sm:p-5"
+      className="fixed inset-0 z-[55] flex h-[100dvh] w-screen flex-col bg-[#F6F5F1] text-[#141413]"
     >
-      <div
-        data-lenis-prevent
-        data-modal-scroll
-        style={{ overscrollBehavior: 'contain' }}
-        onClick={(e) => e.stopPropagation()}
-        className="animate-modal-rise relative flex max-h-[90svh] w-full max-w-2xl flex-col overflow-hidden rounded-[24px] bg-[#F6F5F1] text-[#141413] shadow-2xl"
-      >
-        {/* Sticky Top Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-[#141413]/10 bg-[#F6F5F1] px-5 py-4 sm:px-7 sm:py-5">
+      {/* Full-Screen Sticky Top Header */}
+      <div className="shrink-0 border-b border-[#141413]/10 bg-[#F6F5F1]/95 backdrop-blur-md">
+        <div className="mx-auto flex w-full max-w-5xl items-start justify-between gap-4 px-5 py-4 sm:px-8 sm:py-6">
           <div>
             <div className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-[#8C6F3D]">
-              Akun · {user.name}
+              Akun · {user.name} · {user.email}
             </div>
-            <h2 className="font-editorial mt-0.5 text-3xl leading-none text-[#141413]">
+            <h2 className="font-editorial mt-1 text-3xl leading-none text-[#141413] sm:text-4xl">
               Riwayat Pesanan
             </h2>
-            <p className="mt-1.5 text-xs text-[#5F5D57]">
-              Pesanan yang belum dibayar otomatis dibatalkan setelah 15 menit.
+            <p className="mt-1.5 text-xs text-[#5F5D57] sm:text-sm">
+              Pantau status pembayaran, antrean produksi 24 jam, link Google Drive, dan ulasan terverifikasi. Pesanan belum dibayar dibatalkan otomatis setelah 15 menit.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={handleManualRefresh}
               disabled={refreshing}
               aria-label="Muat ulang riwayat pesanan"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#141413]/12 bg-white text-[#141413] transition-colors hover:bg-[#ECEAE3] disabled:opacity-50"
+              className="inline-flex h-10 items-center gap-1.5 rounded-[10px] border border-[#141413]/12 bg-white px-3 text-xs font-medium text-[#141413] transition-colors hover:bg-[#ECEAE3] disabled:opacity-50"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
                 strokeWidth={1.6}
                 aria-hidden="true"
               />
+              <span className="hidden sm:inline">Muat Ulang</span>
             </button>
             <button
               type="button"
               onClick={onClose}
               aria-label="Tutup riwayat pesanan"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#141413]/12 bg-white text-[#141413] transition-colors hover:bg-[#ECEAE3]"
+              className="inline-flex h-10 items-center gap-1.5 rounded-[10px] bg-[#141413] px-3.5 text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#2A2A27]"
             >
               <X className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+              <span className="hidden sm:inline">Tutup</span>
             </button>
           </div>
         </div>
 
-        {/* Filter Tabs */}
-        <div className="border-b border-[#141413]/10 bg-white/70 px-5 py-2.5 sm:px-7">
-          <div className="grid grid-cols-2 gap-1 sm:inline-flex sm:items-center">
-            {(
-              [
-                { id: 'all', label: `Semua (${counts.all})` },
-                { id: 'pending', label: `Menunggu (${counts.pending})` },
-                { id: 'success', label: `Sukses (${counts.success})` },
-                { id: 'cancelled', label: `Batal (${counts.cancelled})` },
-              ] as const
-            ).map((tab) => {
-              const active = filter === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setFilter(tab.id)}
-                  className={`rounded-[8px] px-3 py-1.5 text-center text-xs transition-colors ${
-                    active
-                      ? 'bg-[#141413] font-medium text-[#F6F5F1]'
-                      : 'text-[#5F5D57] hover:bg-[#ECEAE3]/70 hover:text-[#141413]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
+        {/* Full-Width Filter Bar */}
+        <div className="border-t border-[#141413]/10 bg-white/70">
+          <div className="mx-auto w-full max-w-5xl px-5 py-3 sm:px-8">
+            <div className="grid grid-cols-2 gap-1.5 sm:inline-flex sm:items-center">
+              {(
+                [
+                  { id: 'all', label: `Semua (${counts.all})` },
+                  { id: 'pending', label: `Menunggu (${counts.pending})` },
+                  { id: 'success', label: `Sukses (${counts.success})` },
+                  { id: 'cancelled', label: `Batal (${counts.cancelled})` },
+                ] as const
+              ).map((tab) => {
+                const active = filter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setFilter(tab.id)}
+                    className={`rounded-[9px] px-3.5 py-2 text-center text-xs transition-colors ${
+                      active
+                        ? 'bg-[#141413] font-medium text-[#F6F5F1]'
+                        : 'text-[#5F5D57] hover:bg-[#ECEAE3]/70 hover:text-[#141413]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
+      </div>
 
-        {/* Scrollable Order List */}
-        <div
-          data-modal-scroll
-          style={{ overscrollBehavior: 'contain' }}
-          className="flex-1 space-y-3.5 overflow-y-auto px-5 py-4 sm:px-7 sm:py-5"
-        >
+      {/* Full-Screen Scrollable Order Content */}
+      <div
+        data-modal-scroll
+        style={{ overscrollBehavior: 'contain' }}
+        className="flex-1 overflow-y-auto"
+      >
+        <div className="mx-auto w-full max-w-5xl space-y-4 px-5 py-6 sm:px-8 sm:py-8">
           {notice && (
             <div
               role="status"
@@ -530,7 +537,7 @@ export function OrderHistoryModal({
                           )}
                         </div>
 
-                        {order.canSubmitReview && (
+                        {order.status === 'DELIVERED' && order.canSubmitReview && (
                           <button
                             type="button"
                             onClick={() =>
@@ -549,7 +556,7 @@ export function OrderHistoryModal({
                   </div>
 
                   {/* Inline Verified Star Review Form */}
-                  {isReviewFormOpen && order.canSubmitReview && (
+                  {isReviewFormOpen && order.status === 'DELIVERED' && order.canSubmitReview && (
                     <form
                       onSubmit={(e) => handleSubmitOrderReview(e, order)}
                       className="mt-4 space-y-3.5 rounded-[14px] border border-[#141413]/12 bg-[#F6F5F1] p-4"

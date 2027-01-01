@@ -633,6 +633,56 @@ async function run(): Promise<void> {
       assert.equal(valid.ok, true);
     });
 
+    // 12. Interactive voucher validation endpoint ("Tukar" button before checkout)
+    await check('POST /api/vouchers/validate previews discount on valid code & rejects invalid code', async () => {
+      const userE = await registerUser('usere@example.com', 'User Echo', '114.10.78.76');
+      const okRes = await fetch(`${baseUrl}/api/vouchers/validate`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'http://127.0.0.1:5173',
+          Cookie: userE.cookie,
+          'X-CSRF-Token': userE.csrf,
+          'X-Forwarded-For': '114.10.78.76',
+        },
+        body: JSON.stringify({
+          code: 'UJI10',
+          items: [{ serviceId: 'ugc', styleId: 'vlog', durationSec: 30, quantity: 1 }],
+          addonIds: [],
+        }),
+      });
+      assert.equal(okRes.status, 200);
+      const okData = (await okRes.json()) as {
+        ok: boolean;
+        code: string;
+        discountPercent: number;
+        discountIdr: number;
+        finalTotalIdr: number;
+      };
+      assert.equal(okData.ok, true);
+      assert.equal(okData.code, 'UJI10');
+      assert.equal(okData.discountPercent, 10);
+      assert.equal(okData.discountIdr, 7500);
+      assert.equal(okData.finalTotalIdr, 67500);
+
+      const badRes = await fetch(`${baseUrl}/api/vouchers/validate`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'http://127.0.0.1:5173',
+          Cookie: userE.cookie,
+          'X-CSRF-Token': userE.csrf,
+          'X-Forwarded-For': '114.10.78.76',
+        },
+        body: JSON.stringify({
+          code: 'KODEPALSU99',
+          items: [{ serviceId: 'ugc', styleId: 'vlog', durationSec: 30, quantity: 1 }],
+          addonIds: [],
+        }),
+      });
+      assert.equal(badRes.status, 400);
+    });
+
     console.log(`\nALL ${passed} SERUPAI ADMIN & WAZUH SECURITY TESTS PASSED!`);
   } finally {
     server.close();

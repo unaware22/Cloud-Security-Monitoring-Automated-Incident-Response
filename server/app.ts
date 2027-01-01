@@ -1132,6 +1132,96 @@ export function createApp(): express.Express {
     res.json({ order: toOrderReceiptView(order) });
   });
 
+  // --- Interactive Voucher Validation ("Tukar Voucher" before checkout) ---
+  app.post(
+    '/api/vouchers/validate',
+    ordersLimiter,
+    verifyAllowedOriginIfPresent,
+    requireJsonContentType,
+    requireAuth,
+    requireCsrf,
+    (req: AuthedRequest, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      const acctRef = accountReference(req.authUser!.email);
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const rawCode = typeof body.code === 'string' ? body.code.trim().toUpperCase() : '';
+      if (!rawCode || rawCode.length > 32 || !/^[A-Z0-9_-]+$/.test(rawCode)) {
+        res.status(400).json({ error: 'Masukkan kode voucher yang valid.' });
+        return;
+      }
+
+      let baseTotalIdr = 0;
+      if (Array.isArray(body.items) && body.items.length > 0) {
+        try {
+          const parsedQuote = createOrderSchema.shape.items.safeParse(body.items);
+          const parsedAddons = createOrderSchema.shape.addonIds.safeParse(body.addonIds ?? []);
+          if (parsedQuote.success && parsedAddons.success) {
+            baseTotalIdr = computeAuthoritativeQuote(parsedQuote.data, parsedAddons.data).totalIdr;
+          }
+        } catch {
+          baseTotalIdr = 0;
+        }
+      }
+
+      const voucher = findVoucherByCode(rawCode);
+      if (!voucher || !voucher.active) {
+        emitSecurityEvent({
+          event: 'voucher_abuse_attempt',
+          severity: 'medium',
+          req,
+          statusCode: 400,
+          userId: req.authUser!.id,
+          deviceRef: req.deviceRef ?? null,
+          accountRef: acctRef,
+          payloadSnippet: `code=${rawCode} reason=invalid_voucher`,
+        });
+        res.status(400).json({ error: 'Kode voucher tidak valid atau tidak aktif.' });
+        return;
+      }
+      if (voucher.maxUses !== null && voucher.usedCount >= voucher.maxUses) {
+        emitSecurityEvent({
+          event: 'voucher_abuse_attempt',
+          severity: 'medium',
+          req,
+          statusCode: 400,
+          userId: req.authUser!.id,
+          deviceRef: req.deviceRef ?? null,
+          accountRef: acctRef,
+          payloadSnippet: `code=${rawCode} reason=quota_exhausted`,
+        });
+        res.status(400).json({ error: 'Kuota kode voucher sudah habis.' });
+        return;
+      }
+      if (voucher.singleUsePerUser && hasUserRedeemedVoucher(voucher.id, req.authUser!.id)) {
+        emitSecurityEvent({
+          event: 'voucher_abuse_attempt',
+          severity: 'high',
+          req,
+          statusCode: 400,
+          userId: req.authUser!.id,
+          deviceRef: req.deviceRef ?? null,
+          accountRef: acctRef,
+          payloadSnippet: `code=${rawCode} reason=reuse`,
+        });
+        res.status(400).json({ error: 'Kode voucher ini hanya dapat digunakan 1 kali per akun.' });
+        return;
+      }
+
+      const discountIdr =
+        baseTotalIdr > 0 ? Math.round((baseTotalIdr * voucher.discountPercent) / 100) : 0;
+      const finalTotalIdr = baseTotalIdr > 0 ? Math.max(1000, baseTotalIdr - discountIdr) : 0;
+
+      res.json({
+        ok: true,
+        code: voucher.code,
+        discountPercent: voucher.discountPercent,
+        originalTotalIdr: baseTotalIdr,
+        discountIdr,
+        finalTotalIdr,
+      });
+    },
+  );
+
   app.post(
     '/api/orders',
     ordersLimiter,

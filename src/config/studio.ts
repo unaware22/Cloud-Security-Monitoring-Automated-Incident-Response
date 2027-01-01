@@ -28,6 +28,9 @@ export interface ShowcaseChapter {
   /** Khusus Motion Control: pasangan video & poster asli (before) untuk perbandingan before/after */
   readonly beforeVideoSrc?: string;
   readonly beforeImageSrc?: string;
+  /** Khusus Motion Control horizontal 16:9: pasangan video & poster asli (before) */
+  readonly wideBeforeVideoSrc?: string;
+  readonly wideBeforeImageSrc?: string;
 }
 
 export interface PortfolioWorkItem {
@@ -53,9 +56,12 @@ export const STUDIO_CONFIG = {
   domain: 'serupai.my.id',
   city: 'Jakarta',
   email: 'halo@serupai.my.id',
-  whatsappNumber: '6285728123884',
-  whatsappDisplay: '0857-2812-3884',
+  whatsappNumber: '6289674376599',
+  whatsappDisplay: '0896-7437-6599',
   whatsappPrefill: 'Halo serupai, saya mau tanya tentang jasa pembuatan video AI.',
+  classPriceIdr: 249_000,
+  classWhatsappPrefill:
+    'Halo serupai, saya mau Join Kelas Produksi Video AI (Rp 249.000). Boleh info cara pendaftarannya?',
   instagram: '@serupai.my.id',
   tiktok: '@serupai.my.id',
   heroVideo: '/media/hero-bg.mp4',
@@ -79,9 +85,10 @@ export const SHOWCASE_CHAPTERS: readonly ShowcaseChapter[] = [
     aspectRatio: '9:16',
     priceRange: 'Rp40k – Rp125k',
     imageSrc: '/portfolio/web/shibuya-dusk-vlog.jpg',
-    wideImageSrc: '/media/ugc-vlog-wide.jpg',
-    imageAlt: 'Contoh gaya video Vlog Shibuya Dusk Walk natural',
+    wideImageSrc: '/portfolio/web/ugc-vlog-wide.jpg',
+    imageAlt: 'Contoh gaya video Vlog Shibuya Dusk Walk & Landscape Vlog',
     videoSrc: '/portfolio/web/shibuya-dusk-vlog.mp4',
+    wideVideoSrc: '/portfolio/web/ugc-vlog-wide.mp4',
     videoAspectRatio: '9:16',
   },
   {
@@ -120,9 +127,10 @@ export const SHOWCASE_CHAPTERS: readonly ShowcaseChapter[] = [
     aspectRatio: '9:16',
     priceRange: 'Rp40k – Rp125k',
     imageSrc: '/portfolio/web/morning-skincare-stage.jpg',
-    wideImageSrc: '/media/ugc-product-wide.jpg',
-    imageAlt: 'Contoh gaya video Promosi Produk Morning Skincare',
+    wideImageSrc: '/portfolio/web/craft-boss-latte-wide.jpg',
+    imageAlt: 'Contoh gaya video Promosi Produk Morning Skincare & Craft Boss Latte',
     videoSrc: '/portfolio/web/morning-skincare-stage.mp4',
+    wideVideoSrc: '/portfolio/web/craft-boss-latte-wide.mp4',
     videoAspectRatio: '9:16',
   },
   {
@@ -162,10 +170,13 @@ export const SHOWCASE_CHAPTERS: readonly ShowcaseChapter[] = [
     priceRange: 'Rp30k – Rp90k',
     imageSrc: '/portfolio/web/mc-after.jpg',
     beforeImageSrc: '/portfolio/web/mc-before.jpg',
-    wideImageSrc: '/media/motion-control-wide.jpg',
+    wideImageSrc: '/portfolio/web/mc-wide-after.jpg',
+    wideBeforeImageSrc: '/portfolio/web/mc-wide-before.jpg',
     imageAlt: 'Contoh Ganti Karakter Motion Control sebelum dan sesudah',
     videoSrc: '/portfolio/web/mc-after.mp4',
     beforeVideoSrc: '/portfolio/web/mc-before.mp4',
+    wideVideoSrc: '/portfolio/web/mc-wide-after.mp4',
+    wideBeforeVideoSrc: '/portfolio/web/mc-wide-before.mp4',
     videoAspectRatio: '9:16',
   },
 ] as const;
@@ -204,39 +215,44 @@ export const PORTFOLIO_WORKS: readonly PortfolioWorkItem[] = [
   },
   {
     id: 'work-wide-vlog',
-    title: 'Morning Desk Review',
+    title: 'Lifestyle Vlog Landscape',
     styleTag: 'Vlog',
     serviceId: 'ugc',
     styleId: 'vlog',
-    durationSec: 45,
+    durationSec: 15,
     aspectRatio: '16:9',
-    clientHint: 'YouTube Skincare',
-    imageSrc: '/media/ugc-vlog-wide.jpg',
+    clientHint: 'YouTube & Web UGC',
+    imageSrc: '/portfolio/web/ugc-vlog-wide.jpg',
     imageAlt: 'Portofolio UGC Vlog horizontal 16:9',
+    videoSrc: '/portfolio/web/ugc-vlog-wide.mp4',
   },
   {
     id: 'work-wide-product',
-    title: 'Amber Serum Tabletop',
+    title: 'Craft Boss Latte Car Promo',
     styleTag: 'Promosi Produk',
     serviceId: 'ugc',
     styleId: 'product_promo',
-    durationSec: 30,
+    durationSec: 15,
     aspectRatio: '16:9',
-    clientHint: 'Commercial Web',
-    imageSrc: '/media/ugc-product-wide.jpg',
-    imageAlt: 'Portofolio Promosi Produk horizontal 16:9',
+    clientHint: 'F&B Product Promo',
+    imageSrc: '/portfolio/web/craft-boss-latte-wide.jpg',
+    imageAlt: 'Portofolio Promosi Produk horizontal 16:9 Craft Boss Latte',
+    videoSrc: '/portfolio/web/craft-boss-latte-wide.mp4',
   },
   {
     id: 'work-wide-mc',
-    title: 'Studio Leap Character Swap',
+    title: 'Landscape Character Swap',
     styleTag: 'Ganti Karakter (Motion Control)',
     serviceId: 'motion_control',
-    styleId: 'brand_mascot',
+    styleId: 'custom_model',
     durationSec: 30,
     aspectRatio: '16:9',
     clientHint: 'Hover Before / After',
-    imageSrc: '/media/motion-control-wide.jpg',
-    imageAlt: 'Portofolio Ganti Karakter horizontal 16:9',
+    imageSrc: '/portfolio/web/mc-wide-after.jpg',
+    beforeImageSrc: '/portfolio/web/mc-wide-before.jpg',
+    imageAlt: 'Portofolio Ganti Karakter horizontal 16:9 Before & After',
+    videoSrc: '/portfolio/web/mc-wide-after.mp4',
+    beforeVideoSrc: '/portfolio/web/mc-wide-before.mp4',
   },
 
   // --- FORMAT VERTIKAL 9:16 (100% Video Asli Terkompresi) ---

@@ -218,6 +218,36 @@ export async function fetchMyOrders(): Promise<{ orders: OrderReceiptDto[] }> {
   return parseJsonResponse<{ orders: OrderReceiptDto[] }>(res);
 }
 
+export interface ValidateVoucherResponseDto {
+  ok: true;
+  code: string;
+  discountPercent: number;
+  originalTotalIdr: number;
+  discountIdr: number;
+  finalTotalIdr: number;
+}
+
+export async function validateVoucher(
+  payload: {
+    code: string;
+    items: CreateOrderRequestDto['items'];
+    addonIds: string[];
+  },
+  csrfToken: string,
+): Promise<ValidateVoucherResponseDto> {
+  const res = await fetch('/api/vouchers/validate', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRF-Token': csrfToken,
+      Accept: 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  return parseJsonResponse<ValidateVoucherResponseDto>(res);
+}
+
 export async function createOrder(
   payload: CreateOrderRequestDto,
   csrfToken: string,

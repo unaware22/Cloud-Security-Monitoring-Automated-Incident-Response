@@ -289,8 +289,21 @@ function StageVisualMedia({
       ? chapter.videoSrc
       : undefined;
   const hasMatchingVideo = Boolean(resolvedVideoSrc);
-  const mcMatchesPrimary =
-    Boolean(chapter.videoSrc) && aspectRatio === primaryVideoRatio;
+  const mcAfterVideo = isWide
+    ? (chapter.wideVideoSrc ?? (primaryVideoRatio === '16:9' ? chapter.videoSrc : undefined))
+    : primaryVideoRatio === '9:16'
+      ? chapter.videoSrc
+      : undefined;
+  const mcBeforeVideo = isWide
+    ? chapter.wideBeforeVideoSrc
+    : primaryVideoRatio === '9:16'
+      ? chapter.beforeVideoSrc
+      : undefined;
+  const mcBeforeImage = isWide
+    ? chapter.wideBeforeImageSrc
+    : primaryVideoRatio === '9:16'
+      ? chapter.beforeImageSrc
+      : undefined;
 
   useEffect(() => {
     const v = videoRef.current;
@@ -308,10 +321,11 @@ function StageVisualMedia({
   if (chapter.serviceId === 'motion_control') {
     return (
       <MotionControlWipePlate
+        key={`${chapter.id}-${aspectRatio}`}
         imageSrc={resolvedImage}
-        beforeImageSrc={mcMatchesPrimary ? chapter.beforeImageSrc : undefined}
-        afterVideoSrc={mcMatchesPrimary ? chapter.videoSrc : undefined}
-        beforeVideoSrc={mcMatchesPrimary ? chapter.beforeVideoSrc : undefined}
+        beforeImageSrc={mcBeforeImage}
+        afterVideoSrc={mcAfterVideo}
+        beforeVideoSrc={mcBeforeVideo}
         imageAlt={chapter.imageAlt}
         isActive={isActive}
         wipePct={wipePct}

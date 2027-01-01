@@ -13,6 +13,7 @@ import {
   Plus,
   RefreshCw,
   Star,
+  Tag,
   Trash2,
   X,
 } from 'lucide-react';
@@ -40,6 +41,7 @@ import {
   createOrder,
   isSafeXenditCheckoutUrl,
   simulateSandboxPayment,
+  validateVoucher,
   type AuthUserDto,
   type OrderReceiptDto,
 } from '../lib/api';
@@ -161,6 +163,15 @@ export function OrderBoxBuilder({
   const [customerWhatsapp, setCustomerWhatsapp] = useState('');
   const [referenceUrl, setReferenceUrl] = useState('');
   const [voucherCode, setVoucherCode] = useState('');
+  const [appliedVoucher, setAppliedVoucher] = useState<{
+    code: string;
+    discountPercent: number;
+  } | null>(null);
+  const [voucherLoading, setVoucherLoading] = useState(false);
+  const [voucherFeedback, setVoucherFeedback] = useState<{
+    type: 'ok' | 'error';
+    message: string;
+  } | null>(null);
   const [turnstileToken, setTurnstileToken] = useState('');
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [brief, setBrief] = useState('');
@@ -348,6 +359,64 @@ export function OrderBoxBuilder({
     return acc + (a ? a.priceIdr : 0);
   }, 0);
   const totalIdr = subtotalIdr + addonsTotalIdr;
+  const voucherDiscountIdr = appliedVoucher
+    ? Math.round((totalIdr * appliedVoucher.discountPercent) / 100)
+    : 0;
+  const payableTotalIdr = Math.max(1000, totalIdr - voucherDiscountIdr);
+
+  const handleRedeemVoucher = async () => {
+    if (!user || !csrfToken) {
+      setVoucherFeedback({
+        type: 'error',
+        message: 'Masuk ke akun terlebih dahulu untuk menukar voucher.',
+      });
+      return;
+    }
+    const raw = voucherCode.trim().toUpperCase();
+    if (!raw) {
+      setAppliedVoucher(null);
+      setVoucherFeedback({ type: 'error', message: 'Ketik kode voucher terlebih dahulu.' });
+      return;
+    }
+    setVoucherLoading(true);
+    setVoucherFeedback(null);
+    try {
+      const res = await validateVoucher(
+        {
+          code: raw,
+          items: effectiveItems.map((i) => ({
+            serviceId: i.serviceId,
+            styleId: i.styleId,
+            durationSec: i.durationSec,
+            aspectRatio: i.aspectRatio,
+            quantity: i.quantity,
+          })),
+          addonIds: selectedAddonIds,
+        },
+        csrfToken,
+      );
+      setVoucherCode(res.code);
+      setAppliedVoucher({ code: res.code, discountPercent: res.discountPercent });
+      setVoucherFeedback({
+        type: 'ok',
+        message: `Voucher ${res.code} berhasil ditukar · Diskon ${res.discountPercent}% (-${formatIdr(res.discountIdr)})`,
+      });
+    } catch (err) {
+      setAppliedVoucher(null);
+      setVoucherFeedback({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Kode voucher tidak dapat digunakan.',
+      });
+    } finally {
+      setVoucherLoading(false);
+    }
+  };
+
+  const handleClearVoucher = () => {
+    setVoucherCode('');
+    setAppliedVoucher(null);
+    setVoucherFeedback(null);
+  };
 
   const openModalForRow = (serviceId: ServiceId, durationSec: DurationSec) => {
     const svc = getServiceById(serviceId) ?? SERVICE_CATALOG[0];
@@ -413,6 +482,8 @@ export function OrderBoxBuilder({
       await onRefreshOrders();
       onClearPack();
       setVoucherCode('');
+      setAppliedVoucher(null);
+      setVoucherFeedback(null);
       setTurnstileToken('');
       setPassNotice(null);
       setModalStep('pass');
@@ -1302,16 +1373,92 @@ export function OrderBoxBuilder({
                     <label htmlFor="m-voucher" className="block text-xs text-[#5F5D57]">
                       Kode Voucher Promo (Opsional)
                     </label>
-                    <input
-                      id="m-voucher"
-                      type="text"
-                      maxLength={32}
-                      placeholder="Contoh: SERUPAI10"
-                      value={voucherCode}
-                      onChange={(e) => setVoucherCode(e.target.value.toUpperCase())}
-                      className="mt-1 h-10 w-full rounded-xl border border-[#141413]/15 bg-[#F6F5F1]/60 px-3 font-mono-tabular text-sm uppercase"
-                    />
+                    <div className="mt-1 flex items-center gap-2">
+                      <div className="relative flex-1">
+                        <Tag
+                          className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8A877F]"
+                          strokeWidth={1.6}
+                          aria-hidden="true"
+                        />
+                        <input
+                          id="m-voucher"
+                          type="text"
+                          maxLength={32}
+                          placeholder="Contoh: SERUPAI10"
+                          value={voucherCode}
+                          onChange={(e) => {
+                            const next = e.target.value.toUpperCase();
+                            setVoucherCode(next);
+                            if (appliedVoucher && next.trim() !== appliedVoucher.code) {
+                              setAppliedVoucher(null);
+                              setVoucherFeedback(null);
+                            }
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              void handleRedeemVoucher();
+                            }
+                          }}
+                          className="h-10 w-full rounded-xl border border-[#141413]/15 bg-[#F6F5F1]/60 pl-9 pr-3 font-mono-tabular text-sm uppercase"
+                        />
+                      </div>
+                      {appliedVoucher ? (
+                        <button
+                          type="button"
+                          onClick={handleClearVoucher}
+                          className="inline-flex h-10 shrink-0 items-center gap-1 rounded-xl border border-[#141413]/18 bg-white px-3.5 text-xs font-medium text-[#5F5D57] transition-colors hover:bg-[#F6F5F1] hover:text-[#141413]"
+                        >
+                          <X className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+                          <span>Hapus</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={voucherLoading || !voucherCode.trim()}
+                          onClick={() => void handleRedeemVoucher()}
+                          className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-[#141413] px-4 text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#2A2A27] disabled:opacity-45"
+                        >
+                          {voucherLoading ? 'Mengecek…' : 'Tukar'}
+                        </button>
+                      )}
+                    </div>
+
+                    {voucherFeedback && (
+                      <div
+                        role={voucherFeedback.type === 'error' ? 'alert' : 'status'}
+                        className={`mt-2 flex items-center gap-1.5 rounded-[10px] border px-3 py-2 text-[11px] font-medium ${
+                          voucherFeedback.type === 'ok'
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                            : 'border-rose-200 bg-rose-50 text-rose-700'
+                        }`}
+                      >
+                        {voucherFeedback.type === 'ok' && (
+                          <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                        )}
+                        <span>{voucherFeedback.message}</span>
+                      </div>
+                    )}
                   </div>
+
+                  {appliedVoucher && (
+                    <div className="rounded-xl border border-[#141413]/10 bg-[#F6F5F1] px-3.5 py-2.5 text-xs">
+                      <div className="flex items-center justify-between text-[#5F5D57]">
+                        <span>Subtotal</span>
+                        <span className="font-mono-tabular line-through">{formatIdr(totalIdr)}</span>
+                      </div>
+                      <div className="mt-1 flex items-center justify-between text-emerald-700">
+                        <span>Voucher {appliedVoucher.code} (-{appliedVoucher.discountPercent}%)</span>
+                        <span className="font-mono-tabular font-medium">
+                          -{formatIdr(voucherDiscountIdr)}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 flex items-center justify-between border-t border-[#141413]/10 pt-1.5 font-medium text-[#141413]">
+                        <span>Total Bayar</span>
+                        <span className="font-mono-tabular text-sm">{formatIdr(payableTotalIdr)}</span>
+                      </div>
+                    </div>
+                  )}
 
                   {turnstileSiteKey && (
                     <TurnstileWidget
@@ -1336,7 +1483,7 @@ export function OrderBoxBuilder({
                   >
                     {isSubmitting
                       ? 'Membuat Invoice…'
-                      : `Lanjut Bayar ${formatIdr(totalIdr)}`}
+                      : `Lanjut Bayar ${formatIdr(payableTotalIdr)}`}
                   </button>
                 </form>
               )}

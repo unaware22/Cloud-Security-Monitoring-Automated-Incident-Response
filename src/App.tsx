@@ -25,6 +25,7 @@ import {
 import { AuthModal } from './components/AuthModal';
 import { DeliveryNotificationBanner } from './components/DeliveryNotificationBanner';
 import { HeroShowcase } from './components/HeroShowcase';
+import { JoinClassSection } from './components/JoinClassSection';
 import { Navbar } from './components/Navbar';
 import { OrderHistoryModal } from './components/OrderHistoryModal';
 import {
@@ -48,7 +49,8 @@ const SECTION_MARKERS = [
   { id: 'portofolio', num: '03', label: 'Portofolio' },
   { id: 'proses', num: '04', label: 'Proses' },
   { id: 'harga', num: '05', label: 'Harga' },
-  { id: 'ulasan', num: '06', label: 'Ulasan' },
+  { id: 'kelas', num: '06', label: 'Kelas' },
+  { id: 'ulasan', num: '07', label: 'Ulasan' },
 ] as const;
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 13;
@@ -502,10 +504,7 @@ export function App() {
       />
 
       <main id="main-content">
-        <HeroShowcase
-          onStartOrder={() => scrollToId('harga')}
-          onExploreWork={() => scrollToId('karya')}
-        />
+        <HeroShowcase onExploreWork={() => scrollToId('karya')} />
 
         <PortfolioStudio
           onSelectChapterOrder={handleSelectPresetForModal}
@@ -538,6 +537,8 @@ export function App() {
           openPackSignal={openPackSignal}
           openOrderPassSignal={openOrderPassSignal}
         />
+
+        <JoinClassSection />
 
         <ReviewsAndTracker
           user={user}

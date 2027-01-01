@@ -234,6 +234,20 @@ html.lenis body {
   animation: incoming-message-pop 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes kelas-sheen-sweep {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  45%,
+  100% {
+    transform: translateX(360%) skewX(-20deg);
+  }
+}
+
+.kelas-cta-sheen {
+  animation: kelas-sheen-sweep 3.6s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .portfolio-card-in,
   .animate-modal-rise,
@@ -241,7 +255,8 @@ html.lenis body {
   .studio-clock-minute,
   .studio-clock-hour,
   .studio-clock-halo,
-  .incoming-message-pop {
+  .incoming-message-pop,
+  .kelas-cta-sheen {
     animation: none;
   }
 }
