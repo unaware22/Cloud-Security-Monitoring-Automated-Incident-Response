@@ -8,20 +8,20 @@ gsap.registerPlugin(useGSAP, ScrollTrigger);
 const WORKFLOW_REEL_PLATES = [
   {
     id: 'wf-plate-vlog',
-    src: '/portfolio/web/shibuya-dusk-vlog.mp4',
-    poster: '/portfolio/web/shibuya-dusk-vlog.jpg',
+    src: '/portfolio/web/shibuya-dusk-vlog.mp4?v=20261211-watermark',
+    poster: '/portfolio/web/shibuya-dusk-vlog.jpg?v=20261211-watermark',
     label: 'Cuplikan video Vlog Shibuya Dusk Walk',
   },
   {
     id: 'wf-plate-mc',
-    src: '/portfolio/web/mc-after.mp4',
-    poster: '/portfolio/web/mc-after.jpg',
+    src: '/portfolio/web/mc-after.mp4?v=20261211-watermark',
+    poster: '/portfolio/web/mc-after.jpg?v=20261211-watermark',
     label: 'Cuplikan video Ganti Karakter Motion Control',
   },
   {
     id: 'wf-plate-product',
-    src: '/portfolio/web/morning-skincare-stage.mp4',
-    poster: '/portfolio/web/morning-skincare-stage.jpg',
+    src: '/portfolio/web/morning-skincare-stage.mp4?v=20261211-watermark',
+    poster: '/portfolio/web/morning-skincare-stage.jpg?v=20261211-watermark',
     label: 'Cuplikan video Promosi Produk Morning Skincare',
   },
 ] as const;
