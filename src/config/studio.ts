@@ -438,7 +438,7 @@ export const PORTFOLIO_WORKS: readonly PortfolioWorkItem[] = [
     clientHint: 'Reza Machi · Video Kreator',
     imageSrc: '/portfolio/web/reza-machi-eps2-final.svg',
     imageAlt: 'Poster portofolio video Reza Machi Episode 2',
-    videoSrc: '/portfolio/web/reza-machi-eps2-final.mp4',
+    videoSrc: '/portfolio/web/reza-machi-eps2-final.mp4?v=20261211-watermark',
   },
   {
     id: 'work-food-court-selfie',
@@ -451,7 +451,7 @@ export const PORTFOLIO_WORKS: readonly PortfolioWorkItem[] = [
     clientHint: 'Lifestyle UGC · Food Court',
     imageSrc: '/portfolio/web/food-court-selfie-edited.svg',
     imageAlt: 'Poster portofolio video Food Court Selfie',
-    videoSrc: '/portfolio/web/food-court-selfie-edited.mp4',
+    videoSrc: '/portfolio/web/food-court-selfie-edited.mp4?v=20261211-watermark',
   },
 ] as const;
 
