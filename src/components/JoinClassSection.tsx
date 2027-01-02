@@ -11,8 +11,8 @@ gsap.registerPlugin(useGSAP, ScrollTrigger);
 const MODULES = [
   {
     num: '01',
-    title: 'Daftar & setup Muse AI',
-    desc: 'Dari bikin akun sampai pengaturan yang dipakai studio setiap hari.',
+    title: 'Daftar & setup tools AI video',
+    desc: 'Dari bikin akun sampai pengaturan tools AI yang dipakai studio untuk generate video setiap hari.',
   },
   {
     num: '02',
@@ -28,6 +28,11 @@ const MODULES = [
     num: '04',
     title: 'Riwayat chat prompting',
     desc: 'Percakapan asli dari percobaan pertama yang gagal sampai versi final.',
+  },
+  {
+    num: '05',
+    title: 'Diajarkan semua yang admin tahu',
+    desc: 'Seluruh trik, alur produksi, dan pengalaman langsung admin saat mengerjakan video — tanpa ada yang disembunyikan.',
   },
 ] as const;
 
@@ -111,7 +116,7 @@ export function JoinClassSection() {
           </div>
         </div>
 
-        {/* Right: numbered module list + real chat excerpt */}
+        {/* Right: numbered module list */}
         <div className="lg:col-span-6 lg:col-start-7">
           <div className="kelas-rule h-px w-full origin-left bg-[#141413]/14" />
           <ol>
@@ -130,26 +135,6 @@ export function JoinClassSection() {
               </li>
             ))}
           </ol>
-
-          {/* Excerpt of module 04 so the offer is concrete, not abstract */}
-          <figure className="kelas-reveal mt-10 rounded-[14px] border border-[#141413]/12 bg-white p-5 sm:p-6">
-            <figcaption className="flex items-center justify-between font-mono-tabular text-[11px] text-[#8A877F]">
-              <span>Cuplikan modul 04</span>
-              <span>percobaan ke-3 dari 7</span>
-            </figcaption>
-            <div className="mt-4 space-y-3 text-[13px] leading-relaxed">
-              <p className="text-[#5F5D57]">
-                <span className="mr-2 font-mono-tabular text-[11px] text-[#8A877F]">kami</span>
-                Tangannya masih terlalu mulus waktu pegang botol, kelihatan palsu. Tambahkan gerak
-                kamera sedikit goyang seperti dipegang sendiri, cahaya dari jendela kiri.
-              </p>
-              <p className="text-[#141413]">
-                <span className="mr-2 font-mono-tabular text-[11px] text-[#8C6F3D]">hasil</span>
-                Goyangan sudah natural. Bayangan di jari masih datar, lanjut revisi di percobaan
-                ke-4.
-              </p>
-            </div>
-          </figure>
         </div>
       </div>
     </section>
