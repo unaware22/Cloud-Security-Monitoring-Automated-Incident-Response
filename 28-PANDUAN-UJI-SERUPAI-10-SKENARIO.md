@@ -199,7 +199,7 @@ Sebelum memulai **setiap ulangan** (S01–S10 maupun SN), lakukan 6 langkah sing
 
 ### S05 — Broken Object Level Authorization / BOLA (Akses Pesanan Akun Lain)
 
-- **Target:** Rule `110500` (3× dalam 5 menit) -> memicu **rule `110501`** (Blokir IP + Telegram), dan percobaan ke-5 memicu **Device & Account Ban** (`111100`/`111101`).
+- **Target:** Rule `110500` (3× dalam 5 menit) -> memicu **rule `110501`** (Blokir IP + Telegram) **sekaligus Device & Account Ban** (`111100`/`111101`) pada percobaan ke-3.
 - **Pelaksanaan (Ulangan 1–10 — Login sebagai Akun B di browser Kali, akses order milik Akun A):**
   1. Pastikan Akun B sudah login di browser Kali (atau simpan cookie sesi Akun B dari DevTools / `curl -c cookie_b.txt`). Catat kode order milik **Akun A**, mis. `SR-270101-XXXXXX`.
   2. Mulai run `S05` di Laporan Efektivitas.
@@ -207,7 +207,7 @@ Sebelum memulai **setiap ulangan** (S01–S10 maupun SN), lakukan 6 langkah sing
      ```js
      (async () => {
        const targetOrderA = 'SR-270101-XXXXXX'; // ganti dengan kode order Akun A
-       for (let i = 1; i <= 5; i++) {
+       for (let i = 1; i <= 4; i++) {
          const r = await fetch('/api/user/orders/' + encodeURIComponent(targetOrderA), {
            credentials: 'same-origin',
            cache: 'no-store',
@@ -217,16 +217,16 @@ Sebelum memulai **setiap ulangan** (S01–S10 maupun SN), lakukan 6 langkah sing
        }
      })();
      ```
-  4. **Output diharapkan:** percobaan 1–3 mengembalikan **`404`** (mencatat `unauthorized_object_access_attempt`), memicu **rule `110501`** -> Nginx blokir IP (`403` pada percobaan ke-4/5) + Telegram masuk. *(Buka ban perangkat/akun Akun B di `/admin/device-bans` jika terban sebelum ulangan berikutnya.)*
+  4. **Output diharapkan:** percobaan 1–3 mengembalikan **`404`** (mencatat `unauthorized_object_access_attempt`), lalu tepat pada percobaan ke-3 memicu **rule `110501`** (Blokir IP Nginx + Telegram) **sekaligus Device Ban + Account Ban** (`403` pada percobaan ke-4). *(Buka ban perangkat & akun Akun B di `/admin/device-bans` sebelum ulangan berikutnya.)*
 
 ---
 
 ### S06 — Checkout Abuse (Pesanan Palsu Otomatis Tanpa Turnstile)
 
-- **Target:** Rule `110602` (3× dalam 5 menit) -> memicu **rule `110603`** (Blokir IP + Telegram).
+- **Target:** Rule `110602` (3× dalam 5 menit) -> memicu **rule `110603`** (Blokir IP + Telegram) **sekaligus Device & Account Ban** (`111100`/`111101`) pada percobaan ke-3.
 - **Pelaksanaan (Ulangan 1–10 — saat login Akun B di browser Kali, lewat DevTools Console tanpa token Turnstile):**
   1. Mulai run `S06` di Laporan Efektivitas.
-  2. Jalankan di **DevTools Console** browser Kali (saat login sebagai Akun B, otomatis mengambil CSRF token sah dari `/api/auth/me` lalu mengirim 4 checkout tanpa `turnstileToken`):
+  2. Jalankan di **DevTools Console** browser Kali (saat login sebagai Akun B, otomatis mengambil CSRF token sah dari `/api/auth/me` lalu mengirim 3 checkout tanpa `turnstileToken`):
      ```js
      (async () => {
        const me = await (await fetch('/api/auth/me', { credentials: 'same-origin' })).json();
@@ -252,7 +252,7 @@ Sebelum memulai **setiap ulangan** (S01–S10 maupun SN), lakukan 6 langkah sing
        }
      })();
      ```
-  3. **Output diharapkan:** 3 percobaan dibalas **`403`** (`Verifikasi Cloudflare Turnstile diperlukan`), memicu **rule `110603`** -> Blokir IP + Telegram masuk `SERUPAI: Repeated bot order attempts`. *(Catatan: Express `ordersLimiter` membatasi 25 request/15 menit per IP, jadi setelah ulangan ke-7 tunggu reset 15 menit atau ganti IP VPN.)*
+  3. **Output diharapkan:** 3 percobaan dibalas **`403`** (`Verifikasi Cloudflare Turnstile diperlukan`), memicu **rule `110603`** -> Blokir IP + Telegram masuk `SERUPAI: Repeated bot order attempts` **sekaligus Device & Account Ban** (buka ban perangkat & akun Akun B di `/admin/device-bans` sebelum ulangan berikutnya). *(Catatan: Express `ordersLimiter` membatasi 25 request/15 menit per IP, jadi setelah ulangan ke-7 tunggu reset 15 menit atau ganti IP VPN.)*
 
 ---
 
@@ -384,8 +384,8 @@ sudo systemctl is-active wazuh-agent   # harus tampil: inactive
 | **S02** | Buat `/etc/nginx/conf.d/uji-deface-off.tmp` lalu hapus | **TIDAK ADA** pertahanan aplikasi! | **Gagal total mendeteksi defacement** (0 log, 0 Telegram) |
 | **S03** | 3× `POST /api/auth/login` (1 akun, tanpa Turnstile) | Ditolak `403` oleh Turnstile | **Tidak ada** blokir IP, penyerang bebas lanjut terus, 0 Telegram |
 | **S04** | 3× `POST /api/auth/login` (3 akun beda, tanpa Turnstile) | Ditolak `403` oleh Turnstile | **Tidak ada** blokir IP, 0 Telegram |
-| **S05** | 5× `fetch('/api/user/orders/<ORDER_A>')` (Akun B) | Ditolak `404` + device/account ban | **Tidak ada** blokir IP, 0 Telegram |
-| **S06** | 3× `POST /api/orders` tanpa Turnstile | Ditolak `403` oleh Turnstile | **Tidak ada** blokir IP, 0 Telegram |
+| **S05** | 3× `fetch('/api/user/orders/<ORDER_A>')` (Akun B) | Ditolak `404` + device/account ban pada ke-3 | **Tidak ada** blokir IP, 0 Telegram |
+| **S06** | 3× `POST /api/orders` tanpa Turnstile | Ditolak `403` oleh Turnstile + device/account ban pada ke-3 | **Tidak ada** blokir IP, 0 Telegram |
 | **S07** | 1× `POST /api/orders` dengan `"totalIdr": 100` | Ditolak `400` + device/account ban | **Tidak ada** blokir IP, 0 Telegram |
 | **S08** | `curl -i "https://serupai.my.id/api/catalog?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E"` | Ditolak `400` + device ban | **Tidak ada** blokir IP (`/` tetap `200 OK`), 0 Telegram |
 | **S09** | 1× `POST /api/payments/midtrans/webhook` signature palsu | Ditolak `403`, order tetap unpaid | **Tidak ada** blokir IP, 0 Telegram |

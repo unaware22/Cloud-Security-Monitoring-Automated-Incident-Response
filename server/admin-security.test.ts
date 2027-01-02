@@ -332,23 +332,32 @@ async function run(): Promise<void> {
       );
     });
 
-    // 5. S05 BOLA -> User C tries accessing User A's order 5x -> 404 + emits 110500 + bans device/account
+    // 5. S05 BOLA -> User C tries accessing User A's order 3x -> 404 + emits 110500 + bans device/account; 4th -> 403
     const userC = await registerUser('userc@example.com', 'User Charlie', '114.10.78.72');
-    await check('S05 BOLA denies cross-account order lookup and bans device/account on 5th miss', async () => {
-      for (let i = 1; i <= 5; i++) {
+    await check('S05 BOLA denies cross-account order lookup and bans device/account on 3rd miss', async () => {
+      for (let i = 1; i <= 3; i++) {
         const r = await fetch(`${baseUrl}/api/user/orders/${encodeURIComponent(userAOrderCode)}`, {
           headers: { Cookie: userC.cookie, 'X-Forwarded-For': '114.10.78.72' },
         });
         assert.equal(r.status, 404);
       }
+      const fourth = await fetch(`${baseUrl}/api/user/orders/${encodeURIComponent(userAOrderCode)}`, {
+        headers: { Cookie: userC.cookie, 'X-Forwarded-For': '114.10.78.72' },
+      });
+      assert.equal(fourth.status, 403, '4th attempt must be blocked 403 by active device/account ban');
+
       const logs = readLogEntries();
       const bolaCount = logs.filter(
         (e) => e.event_type === 'unauthorized_object_access_attempt' && e.ip_address === '114.10.78.72',
       ).length;
-      assert(bolaCount >= 5, `Expected >=5 BOLA events, got ${bolaCount}`);
+      assert(bolaCount >= 3, `Expected >=3 BOLA events, got ${bolaCount}`);
+      assert(
+        logs.some((e) => e.event_type === 'device_banned' && e.ip_address === '114.10.78.72'),
+        'Must emit device_banned after 3 BOLA attempts',
+      );
       assert(
         logs.some((e) => e.event_type === 'account_banned' && e.ip_address === '114.10.78.72'),
-        'Must emit account_banned after 5 BOLA attempts',
+        'Must emit account_banned after 3 BOLA attempts',
       );
     });
 

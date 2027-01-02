@@ -273,11 +273,33 @@ function resolveSession(req: AuthedRequest): { session: StoredSession; user: Sto
   return found;
 }
 
-function requireAuth(req: AuthedRequest, res: Response, next: NextFunction): void {
+async function requireAuth(req: AuthedRequest, res: Response, next: NextFunction): Promise<void> {
   const found = resolveSession(req);
   if (!found) {
     res.status(401).json({ error: 'Silakan masuk ke akun kamu terlebih dahulu.' });
     return;
+  }
+  if (req.path !== '/api/auth/logout') {
+    const acctRef = accountReference(found.user.email);
+    const activeAcctBan = findActivePenalty('account', acctRef);
+    if (activeAcctBan) {
+      const clientIp = extractClientIp(req);
+      await withDbLock(() => recordPenaltyRejection(activeAcctBan.id, clientIp));
+      emitSecurityEvent({
+        event: 'banned_account_request',
+        severity: 'high',
+        req,
+        statusCode: 403,
+        userId: found.user.id,
+        deviceRef: req.deviceRef ?? null,
+        accountRef: acctRef,
+        payloadSnippet: `reason=${activeAcctBan.reason}`,
+      });
+      res.status(403).json({
+        error: 'Akun ini dibatasi sementara karena aktivitas mencurigakan.',
+      });
+      return;
+    }
   }
   next();
 }
@@ -316,6 +338,7 @@ export function createApp(): express.Express {
   const loginFailures = new Map<string, LoginFailureRecord>();
   const ipDistinctFailedEmails = new Map<string, { emails: Set<string>; firstAt: number }>();
   const bolaMissCounter = new Map<string, { count: number; firstAt: number }>();
+  const botOrderMissCounter = new Map<string, { count: number; firstAt: number }>();
 
   function getLockoutKey(req: Request, canonicalEmail: string): string {
     return `${req.ip ?? 'unknown'}|${sha256Hex(canonicalEmail).slice(0, 16)}`;
@@ -1081,8 +1104,10 @@ export function createApp(): express.Express {
       const nowMs = Date.now();
       const rec = bolaMissCounter.get(key);
       const count = !rec || nowMs - rec.firstAt > 10 * 60 * 1000 ? 1 : rec.count + 1;
+      if (bolaMissCounter.size >= 10_000) bolaMissCounter.clear();
       bolaMissCounter.set(key, { count, firstAt: count === 1 ? nowMs : rec!.firstAt });
-      if (count >= 5) {
+      // Match Wazuh rule 110501 (frequency=3) & SALADINSHOP device-ban threshold (3x)
+      if (count >= 3) {
         if (req.deviceRef) {
           const { isNew } = await withDbLock(() =>
             upsertPenalty({
@@ -1297,7 +1322,7 @@ export function createApp(): express.Express {
         return;
       }
 
-      // Enforce Cloudflare Turnstile on checkout when configured (S06 bot_order_attempt -> 110602 / 110603)
+      // Enforce Cloudflare Turnstile on checkout when configured (S06 bot_order_attempt -> 110602 / 110603 + 3x device/account ban)
       const tsStatus = getTurnstileConfigurationStatus();
       if (tsStatus.enabled) {
         const verify = await verifyTurnstileToken(parsed.data.turnstileToken ?? '', clientIp, ['checkout', 'order']);
@@ -1312,6 +1337,61 @@ export function createApp(): express.Express {
             accountRef: acctRef,
             payloadSnippet: `turnstile_failed=${verify.errorCodes.join(',')}`,
           });
+          const botKey = `${clientIp}:${acctRef}`;
+          const nowMs = Date.now();
+          const prevBot = botOrderMissCounter.get(botKey);
+          const botCount = !prevBot || nowMs - prevBot.firstAt > 5 * 60 * 1000 ? 1 : prevBot.count + 1;
+          if (botOrderMissCounter.size >= 10_000) botOrderMissCounter.clear();
+          botOrderMissCounter.set(botKey, {
+            count: botCount,
+            firstAt: botCount === 1 ? nowMs : prevBot!.firstAt,
+          });
+          if (botCount >= 3) {
+            if (req.deviceRef) {
+              const { isNew } = await withDbLock(() =>
+                upsertPenalty({
+                  targetType: 'device',
+                  targetRef: req.deviceRef!,
+                  reason: 'bot_order_attempt',
+                  initialIp: clientIp,
+                  durationMs: DEVICE_BAN_DURATION_MS,
+                }),
+              );
+              if (isNew) {
+                emitSecurityEvent({
+                  event: 'device_banned',
+                  severity: 'high',
+                  req,
+                  statusCode: 403,
+                  userId: req.authUser!.id,
+                  deviceRef: req.deviceRef,
+                  accountRef: acctRef,
+                  payloadSnippet: 'reason=checkout_bot_s06',
+                });
+              }
+            }
+            const { isNew: isNewAcct } = await withDbLock(() =>
+              upsertPenalty({
+                targetType: 'account',
+                targetRef: acctRef,
+                reason: 'bot_order_attempt',
+                initialIp: clientIp,
+                durationMs: DEVICE_BAN_DURATION_MS,
+              }),
+            );
+            if (isNewAcct) {
+              emitSecurityEvent({
+                event: 'account_banned',
+                severity: 'high',
+                req,
+                statusCode: 403,
+                userId: req.authUser!.id,
+                deviceRef: req.deviceRef ?? null,
+                accountRef: acctRef,
+                payloadSnippet: 'reason=checkout_bot_s06',
+              });
+            }
+          }
           res.status(403).json({
             error: 'Verifikasi Cloudflare Turnstile diperlukan sebelum membuat pesanan.',
           });

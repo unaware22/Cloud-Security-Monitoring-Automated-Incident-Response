@@ -189,24 +189,8 @@ async function runTests(): Promise<void> {
     console.log('✓ 6. Non-JSON (415) & >32KB payload (413) rejected');
   }
 
-  // 7. Client-supplied price & javascript: URL rejected (400)
+  // 7. Client-supplied price (400 + account ban) & javascript: URL rejected (400)
   {
-    const tamper = await fetch(`${baseUrl}/api/orders`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Cookie: userACookie, 'X-CSRF-Token': userACsrf },
-      body: JSON.stringify({
-        items: [{ serviceId: 'ugc', styleId: 'vlog', durationSec: 30, quantity: 1, unitPriceIdr: 1 }],
-        addonIds: [],
-        customer: {
-          name: 'Budi',
-          email: 'budi@brandlokal.id',
-          whatsapp: '081234567890',
-          brief: 'Attempting to tamper unit price',
-        },
-      }),
-    });
-    assert.equal(tamper.status, 400);
-
     const xssUrl = await fetch(`${baseUrl}/api/orders`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: userACookie, 'X-CSRF-Token': userACsrf },
@@ -223,7 +207,43 @@ async function runTests(): Promise<void> {
       }),
     });
     assert.equal(xssUrl.status, 400);
-    console.log('✓ 7. Client price tampering & javascript: URL rejected (400)');
+
+    // Use a dedicated attacker account for price tampering since tampering immediately bans the account
+    const tamperReg = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Tamper Tester',
+        email: 'tamper-tester@brandlokal.id',
+        whatsapp: '081234567891',
+        password: 'SandiKuat2026!',
+      }),
+    });
+    assert.equal(tamperReg.status, 201);
+    const tamperCookie = extractSessionCookie(tamperReg);
+    const tamperCsrf = ((await tamperReg.json()) as { csrfToken: string }).csrfToken;
+
+    const tamper = await fetch(`${baseUrl}/api/orders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: tamperCookie, 'X-CSRF-Token': tamperCsrf },
+      body: JSON.stringify({
+        items: [{ serviceId: 'ugc', styleId: 'vlog', durationSec: 30, quantity: 1, unitPriceIdr: 1 }],
+        addonIds: [],
+        customer: {
+          name: 'Tamper Tester',
+          email: 'tamper-tester@brandlokal.id',
+          whatsapp: '081234567891',
+          brief: 'Attempting to tamper unit price',
+        },
+      }),
+    });
+    assert.equal(tamper.status, 400);
+
+    const followUpBanned = await fetch(`${baseUrl}/api/orders/mine`, {
+      headers: { Cookie: tamperCookie },
+    });
+    assert.equal(followUpBanned.status, 403, 'Banned attacker account must be rejected on subsequent authenticated requests');
+    console.log('✓ 7. Client price tampering (400 + account ban) & javascript: URL rejected (400)');
   }
 
   // 8. Authoritative server pricing recomputation for User A
