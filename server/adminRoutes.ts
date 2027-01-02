@@ -12,6 +12,7 @@ import {
   verifyPassword,
 } from './crypto.js';
 import {
+  deleteSessionsByUserId,
   findOrderByCode,
   findUserByEmail,
   listAllOrders,
@@ -76,7 +77,11 @@ import {
 } from './securityDb.js';
 import { emitSecurityEvent, extractClientIp } from './telemetry.js';
 import { getTurnstileConfigurationStatus, verifyTurnstileToken } from './turnstile.js';
-import { sendAdminOrderPaidEmail, sendCustomerOrderDeliveredEmail } from './email.js';
+import {
+  sendAdminOrderPaidEmail,
+  sendCustomerOrderDeliveredEmail,
+  sendPasswordResetEmail,
+} from './email.js';
 
 export const ADMIN_SESSION_COOKIE_NAME = 'serupai_admin_session';
 const ADMIN_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
@@ -339,7 +344,8 @@ export function createSecurityAndAdminRouter(): express.Router {
     const ip = extractClientIp(req);
     const now = Date.now();
     const rec = forgotRateMap.get(ip);
-    if (!rec || now - rec.firstAt > 15 * 60 * 1000) {
+    if (!rec || now - rec.firstAt > 10 * 60 * 1000) {
+      if (forgotRateMap.size >= 10_000) forgotRateMap.clear();
       forgotRateMap.set(ip, { count: 1, firstAt: now });
     } else {
       rec.count += 1;
@@ -353,7 +359,7 @@ export function createSecurityAndAdminRouter(): express.Router {
           payloadSnippet: 'Exceeded rate limit for forgot_password',
         });
         res.status(429).json({
-          error: 'Terlalu banyak permintaan reset kata sandi. Tunggu 15 menit.',
+          error: 'Terlalu banyak permintaan reset kata sandi. Tunggu 10 menit.',
         });
         return;
       }
@@ -367,6 +373,9 @@ export function createSecurityAndAdminRouter(): express.Router {
       if (user) {
         const rawToken = generateSecureToken(32);
         await withDbLock(() => createPasswordResetToken(user.id, sha256Hex(rawToken)));
+        // Always derive reset URL from config.publicBaseUrl (immune to Host header poisoning)
+        const resetUrl = `${config.publicBaseUrl}/reset-password?token=${encodeURIComponent(rawToken)}`;
+        void sendPasswordResetEmail(user.email, user.name, resetUrl);
       }
     }
 
@@ -378,9 +387,31 @@ export function createSecurityAndAdminRouter(): express.Router {
 
   router.post('/api/auth/reset-password', async (req: AdminAuthedRequest, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    const body = (req.body ?? {}) as { token?: unknown; password?: unknown; newPassword?: unknown };
+    const ip = extractClientIp(req);
+    const body = (req.body ?? {}) as {
+      token?: unknown;
+      password?: unknown;
+      newPassword?: unknown;
+      new_password?: unknown;
+      turnstileToken?: unknown;
+      turnstile_token?: unknown;
+    };
+
+    // Enforce Cloudflare Turnstile BEFORE token DB lookup (blocks scripted/automated token guessing with 403)
+    const tsStatus = getTurnstileConfigurationStatus();
+    if (tsStatus.enabled) {
+      const tsToken = String(body.turnstileToken ?? body.turnstile_token ?? '').trim();
+      const verify = await verifyTurnstileToken(tsToken, ip, ['reset_password', 'reset']);
+      if (!verify.success) {
+        res.status(403).json({
+          error: 'Verifikasi anti-bot gagal. Muat ulang halaman.',
+        });
+        return;
+      }
+    }
+
     const token = String(body.token ?? '').trim();
-    const password = String(body.password ?? body.newPassword ?? '');
+    const password = String(body.password ?? body.newPassword ?? body.new_password ?? '');
 
     if (!token || password.length < 8 || password.length > 128) {
       res.status(400).json({ error: 'Token atau kata sandi baru tidak valid (minimal 8 karakter).' });
@@ -389,11 +420,11 @@ export function createSecurityAndAdminRouter(): express.Router {
 
     const result = await withDbLock(() => consumePasswordResetToken(sha256Hex(token)));
     if (result.status !== 'ok' || !result.userId) {
-      const ip = extractClientIp(req);
       const now = Date.now();
       const key = req.deviceRef ? `dev:${req.deviceRef}` : `ip:${ip}`;
       const rec = resetFailMap.get(key);
       const count = !rec || now - rec.firstAt > 15 * 60 * 1000 ? 1 : rec.count + 1;
+      if (resetFailMap.size >= 10_000) resetFailMap.clear();
       resetFailMap.set(key, { count, firstAt: count === 1 ? now : rec!.firstAt });
 
       emitSecurityEvent({
@@ -405,7 +436,7 @@ export function createSecurityAndAdminRouter(): express.Router {
         payloadSnippet: `reason=${result.status}`,
       });
 
-      // On 3rd forged reset token, ban device for 30 minutes (matching rule 111003)
+      // On 3rd forged reset token within 15m, ban device for 30 minutes (matching rule 111003)
       if (result.status === 'unknown_token' && count >= 3 && req.deviceRef) {
         const { isNew } = await withDbLock(() =>
           upsertPenalty({
@@ -428,12 +459,17 @@ export function createSecurityAndAdminRouter(): express.Router {
         }
       }
 
-      res.status(400).json({ error: 'Tautan reset kata sandi tidak valid atau sudah kedaluwarsa.' });
+      res.status(400).json({
+        error: 'Tautan reset kata sandi tidak valid atau telah digunakan sebelumnya.',
+      });
       return;
     }
 
     const newHash = await hashPassword(password);
-    await withDbLock(() => updateUserPasswordHash(result.userId!, newHash));
+    await withDbLock(() => {
+      updateUserPasswordHash(result.userId!, newHash);
+      deleteSessionsByUserId(result.userId!);
+    });
     res.status(200).json({ ok: true, message: 'Kata sandi berhasil diperbarui. Silakan masuk.' });
   });
 

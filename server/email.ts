@@ -269,3 +269,49 @@ export async function sendCustomerOrderDeliveredEmail(order: StoredOrder): Promi
     return false;
   }
 }
+
+export async function sendPasswordResetEmail(
+  toEmail: string,
+  userName: string,
+  resetUrl: string,
+): Promise<boolean> {
+  const transporter = getTransporter();
+  if (!transporter || !toEmail) return false;
+
+  const subject = '[serupai] Tautan Atur Ulang Kata Sandi (Berlaku 1 Jam)';
+  const html = `
+  <div style="font-family:'Plus Jakarta Sans',Arial,sans-serif;background:#F6F5F1;padding:24px;color:#141413;">
+    <div style="max-width:560px;margin:0 auto;background:#FFFFFF;border:1px solid rgba(20,20,19,0.12);border-radius:16px;padding:28px;">
+      <div style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:#8C6F3D;margin-bottom:6px;">serupai · Keamanan Akun</div>
+      <h2 style="margin:0 0 12px;font-family:Georgia,serif;font-weight:400;font-size:28px;">Atur ulang kata sandi</h2>
+      <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#5F5D57;">Halo <strong>${escapeHtml(userName)}</strong>, kami menerima permintaan untuk mengatur ulang kata sandi akun kamu. Tautan ini hanya berlaku <strong>1 jam</strong> dan hanya bisa dipakai <strong>satu kali</strong>.</p>
+      <div style="margin-bottom:20px;">
+        <a href="${escapeHtml(resetUrl)}" style="display:inline-block;background:#141413;color:#F6F5F1;text-decoration:none;padding:12px 22px;border-radius:10px;font-size:13px;font-weight:500;">Atur Ulang Kata Sandi &rarr;</a>
+      </div>
+      <div style="border-top:1px solid rgba(20,20,19,0.1);padding-top:14px;font-size:12px;color:#8A877F;">
+        Jika kamu tidak merasa meminta reset kata sandi, abaikan email ini. Kata sandi akunmu tetap aman.
+      </div>
+    </div>
+  </div>`;
+
+  const text = [
+    `Halo ${userName},`,
+    'Klik tautan berikut untuk mengatur ulang kata sandi akun serupai (berlaku 1 jam, sekali pakai):',
+    resetUrl,
+    'Jika kamu tidak merasa meminta ini, abaikan email ini.',
+  ].join('\n');
+
+  try {
+    await transporter.sendMail({
+      from: config.smtpFrom,
+      to: toEmail,
+      subject,
+      text,
+      html,
+    });
+    return true;
+  } catch (err) {
+    console.warn('[SERUPAI EMAIL] Failed sending reset email:', err instanceof Error ? err.message : 'error');
+    return false;
+  }
+}

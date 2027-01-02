@@ -549,6 +549,12 @@ export function deleteSessionById(sessionId: number): void {
   persistDatabase();
 }
 
+export function deleteSessionsByUserId(userId: number): void {
+  const db = requireDb();
+  db.run('DELETE FROM sessions WHERE user_id = ?', [userId]);
+  persistDatabase();
+}
+
 // --- Orders ---
 
 export interface InsertOrderInput {

@@ -442,6 +442,26 @@ async function run(): Promise<void> {
           e.payload_snippet.includes('reason=unknown_token'),
       );
       assert(s10Events.length >= 3, 'Must emit >=3 unknown_token events for rule 111003');
+      assert(
+        logs.some((e) => e.event_type === 'device_banned' && e.ip_address === '114.10.78.74'),
+        'Must emit device_banned on 3rd forged reset token',
+      );
+
+      // Forgot-password flood (6th request within 10m -> 429 + rule 111001 event)
+      for (let i = 1; i <= 5; i++) {
+        const fr = await fetch(`${baseUrl}/api/auth/forgot-password`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '114.10.78.79' },
+          body: JSON.stringify({ email: 'korban@example.com' }),
+        });
+        assert.equal(fr.status, 200);
+      }
+      const flood = await fetch(`${baseUrl}/api/auth/forgot-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '114.10.78.79' },
+        body: JSON.stringify({ email: 'korban@example.com' }),
+      });
+      assert.equal(flood.status, 429);
     });
 
     // 8. n8n Internal Endpoints (Workflow 1 -> alert-records & ip-control-events) + Admin Effectiveness & CSV

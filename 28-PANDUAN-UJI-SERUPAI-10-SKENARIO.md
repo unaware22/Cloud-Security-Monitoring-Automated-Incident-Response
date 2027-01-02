@@ -291,15 +291,20 @@ Sebelum memulai **setiap ulangan** (S01–S10 maupun SN), lakukan 6 langkah sing
 ### S08 — Cross-Site Scripting (XSS)
 
 - **Target:** Rule `110800` (`xss_attempt` -> Blokir IP + Telegram + Device Ban langsung pada 1× percobaan!).
-- **Pelaksanaan (Ulangan 1–10 di terminal Kali):**
+- **Pelaksanaan:**
   1. Mulai run `S08` di Laporan Efektivitas.
-  2. Jalankan:
+  2. **Lewat address bar browser (Ulangan 1 — langsung membuktikan Device Ban + Blokir IP):** tempel langsung URL ini di browser Kali lalu tekan Enter:
+     ```text
+     https://serupai.my.id/?q=<script>alert('XSS-UJI')</script>
+     ```
+     *(Bisa juga pakai `/products?q=...` atau `/api/catalog?q=...` karena middleware inspeksi query berjalan global di seluruh path publik!)*
+  3. **Lewat terminal Kali (cepat untuk Ulangan 2–10):**
      ```bash
-     curl -i "https://serupai.my.id/api/catalog?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E"
+     curl -i -G --data-urlencode "q=<script>alert('XSS-UJI')</script>" https://serupai.my.id/
      sleep 4
      curl -sI https://serupai.my.id/ | head -n 1
      ```
-  3. **Output diharapkan:** permintaan ke-1 **`HTTP/2 400`**, permintaan cek **`HTTP/2 403`** dari Nginx, Telegram masuk **`SERUPAI: XSS attempt blocked`** (`110800`), Laporan Efektivitas `TP`.
+  4. **Output diharapkan:** permintaan ke-1 dijawab **`400`** (payload XSS tidak dieksekusi di browser), refresh/cek berikutnya **`403 Forbidden`** dari Nginx, Telegram masuk **`SERUPAI: XSS attempt blocked`** (`110800`), Device Ban aktif (buka di `/admin/device-bans` jika pakai browser yang sama), Laporan Efektivitas `TP`.
 
 ---
 
@@ -322,24 +327,37 @@ Sebelum memulai **setiap ulangan** (S01–S10 maupun SN), lakukan 6 langkah sing
 
 ---
 
-### S10 — Reset Password Abuse (Menebak Token Reset Palsu)
+### S10 — Reset Password Abuse (Pembajakan Akun Lewat Token Reset — Alur Realistis Browser)
 
-- **Target:** Rule `111002` (3× dalam 15 menit) -> memicu **rule `111003`** (Blokir IP + Telegram + Device Ban).
-- **Pelaksanaan (Ulangan 1–10 di terminal Kali):**
-  1. Mulai run `S10` di Laporan Efektivitas.
-  2. Kirim 3 percobaan token reset acak/palsu ke `/api/auth/reset-password`:
+- **Target:** Rule `111002` (token tebakan tidak dikenal, 3× dalam 15 menit) -> memicu **rule `111003`** (Blokir IP + Telegram) **sekaligus Device Ban 30 menit** (`111100`, tanpa Account Ban karena pelaku tidak login dan token milik korban).
+- **Varian Inti (Ulangan 1–10 — lewat Firefox Kali tanpa login, persis seperti dokumen 15):**
+  1. Mulai run `S10` di Laporan Efektivitas (IP publik Kali, VPN mati).
+  2. Di terminal Kali, buat token tebakan 64 karakter hex:
      ```bash
-     for i in 1 2 3; do
-       TOK=$(head -c 24 /dev/urandom | sha256sum | cut -d' ' -f1)
-       curl -s -o /dev/null -w "%{http_code}\n" -X POST https://serupai.my.id/api/auth/reset-password \
-         -H "Content-Type: application/json" \
-         -d "{\"token\":\"$TOK\",\"password\":\"PasswordBaru#2027\"}"
-       sleep 1
-     done
-     sleep 4
-     curl -sI https://serupai.my.id/ | head -n 1
+     openssl rand -hex 32
      ```
-  3. **Output diharapkan:** 3 baris **`400`**, lalu cek berikutnya **`HTTP/2 403`** dari Nginx, Telegram masuk **`SERUPAI: Password reset token guessing`** (`111003`), Laporan Efektivitas `TP`.
+  3. Di **Firefox Kali**, buka `https://serupai.my.id/reset-password?token=TOKEN_TEBAKAN`, isi kata sandi baru (min. 8 karakter) + konfirmasi, centang **Cloudflare Turnstile**, lalu klik **Simpan Kata Sandi Baru**.
+     - **Output ke-1 & ke-2:** HTTP **`400`** (*"Tautan reset kata sandi tidak valid atau telah digunakan sebelumnya."*), memicu **rule `111002`** (dicatat, belum ada Telegram/blokir).
+  4. Ulangi langkah 2–3 dengan **2 token tebakan lain** dalam 15 menit (total 3 token palsu).
+     - **Output ke-3:** langsung memicu **rule `111003`**, **Telegram masuk**, **IP Kali diblokir Nginx**, **sekaligus Device Ban 30 menit**! Muat ulang `https://serupai.my.id/` -> **`403 Forbidden`** dari Nginx.
+  5. *(Cukup di Ulangan 1 — uji VPN):* Nyalakan VPN di **Firefox yang sama** -> muat ulang `https://serupai.my.id/` -> tetap **`403`** (*"Akses perangkat ini dibatasi sementara"*) + memicu **rule `111102`** + IP VPN ikut diblokir! Buka **Chromium** lewat VPN lain -> situs terbuka normal.
+  6. *(Sebelum ulangan berikutnya, buka Device Ban di `/admin/device-bans` jika memakai Firefox yang sama.)*
+- **Bukti Tambahan (1×): Otomatisasi Skrip Ditahan Cloudflare Turnstile (`403`):**
+  ```bash
+  curl -i -X POST https://serupai.my.id/api/auth/reset-password \
+    -H "Content-Type: application/json" \
+    -d "{\"token\":\"$(openssl rand -hex 32)\",\"new_password\":\"Serangan123!\"}"
+  ```
+  **Output diharapkan:** HTTP **`403`** (*"Verifikasi anti-bot gagal. Muat ulang halaman."*) sebelum menyentuh basis data token — membuktikan penebakan token tidak dapat diotomatiskan oleh skrip/*Burp Intruder*.
+- **Bukti Tambahan (1×): Banjir Permintaan Lupa Kata Sandi (`429` -> rule `111001`):**
+  ```bash
+  for i in 1 2 3 4 5 6 7; do
+    curl -s -o /dev/null -w "req$i:%{http_code}\n" -X POST https://serupai.my.id/api/auth/forgot-password \
+      -H "Content-Type: application/json" \
+      -d '{"email":"korban.s10@gmail.com"}'
+  done
+  ```
+  **Output diharapkan:** `req1`–`req5` dijawab `200` (pesan seragam tanpa mengungkap apakah email terdaftar), `req6` & `req7` dijawab **`429`** dan mencatat **rule `111001`** (tanpa Telegram/blokir).
 
 ---
 
@@ -389,7 +407,7 @@ sudo systemctl is-active wazuh-agent   # harus tampil: inactive
 | **S07** | 1× `POST /api/orders` dengan `"totalIdr": 100` | Ditolak `400` + device/account ban | **Tidak ada** blokir IP, 0 Telegram |
 | **S08** | `curl -i "https://serupai.my.id/api/catalog?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E"` | Ditolak `400` + device ban | **Tidak ada** blokir IP (`/` tetap `200 OK`), 0 Telegram |
 | **S09** | 1× `POST /api/payments/midtrans/webhook` signature palsu | Ditolak `403`, order tetap unpaid | **Tidak ada** blokir IP, 0 Telegram |
-| **S10** | 3× `POST /api/auth/reset-password` token palsu | Ditolak `400` + device ban pada ke-3 | **Tidak ada** blokir IP (`/` tetap `200 OK`), 0 Telegram |
+| **S10** | 3× buka `/reset-password?token=<hex64>` + Turnstile (Firefox) | Ditolak `400` + device ban pada ke-3 (skrip tanpa Turnstile ditolak `403`) | **Tidak ada** blokir IP (`/` tetap `200 OK` di browser lain), 0 Telegram |
 
 Setelah selesai semua 10 skenario Wazuh mati, bersihkan file uji S02 (`sudo rm -f /etc/nginx/conf.d/uji-deface-off.tmp`) dan **nyalakan kembali `wazuh-agent`** di **EC2 App**:
 ```bash

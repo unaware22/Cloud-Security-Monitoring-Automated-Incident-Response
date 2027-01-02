@@ -188,12 +188,17 @@ export async function requestPasswordReset(email: string): Promise<{ ok: boolean
 export async function confirmPasswordReset(
   token: string,
   password: string,
+  turnstileToken?: string,
 ): Promise<{ ok: boolean; message: string }> {
   const res = await fetch('/api/auth/reset-password', {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ token, password }),
+    body: JSON.stringify({
+      token,
+      password,
+      ...(turnstileToken ? { turnstileToken } : {}),
+    }),
   });
   return parseJsonResponse<{ ok: boolean; message: string }>(res);
 }

@@ -106,10 +106,11 @@ export function AuthModal({
         return;
       }
       if (mode === 'reset') {
-        const res = await confirmPasswordReset(resetToken, password);
+        const res = await confirmPasswordReset(resetToken, password, turnstileToken || undefined);
         setInfoMsg(res.message);
         setPassword('');
         setResetToken('');
+        setTurnstileToken('');
         return;
       }
       const session =
@@ -191,7 +192,13 @@ export function AuthModal({
         </div>
 
         <h3 className="font-editorial mt-5 text-3xl text-[#141413]">
-          {mode === 'login' ? 'Masuk ke akun' : 'Buat akun baru'}
+          {mode === 'login'
+            ? 'Masuk ke akun'
+            : mode === 'register'
+              ? 'Buat akun baru'
+              : mode === 'forgot'
+                ? 'Lupa kata sandi'
+                : 'Atur ulang kata sandi'}
         </h3>
 
         {contextMessage && (
@@ -238,28 +245,30 @@ export function AuthModal({
             </div>
           )}
 
-          <div>
-            <label htmlFor="auth-email" className="block text-xs text-[#5F5D57]">
-              Email
-            </label>
-            <input
-              id="auth-email"
-              type="email"
-              required
-              autoComplete="email"
-              spellCheck={false}
-              maxLength={120}
-              placeholder="nama@gmail.com…"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 h-11 w-full rounded-[10px] border border-[#141413]/15 bg-white px-3.5 text-sm"
-            />
-            {mode === 'register' && (
-              <p className="mt-1 text-[11px] leading-snug text-[#8A877F]">
-                Pastikan email aktif &amp; benar — dipakai untuk notifikasi selesai dan akses Google Drive hasil video.
-              </p>
-            )}
-          </div>
+          {mode !== 'reset' && (
+            <div>
+              <label htmlFor="auth-email" className="block text-xs text-[#5F5D57]">
+                Email
+              </label>
+              <input
+                id="auth-email"
+                type="email"
+                required
+                autoComplete="email"
+                spellCheck={false}
+                maxLength={120}
+                placeholder="nama@gmail.com…"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="mt-1 h-11 w-full rounded-[10px] border border-[#141413]/15 bg-white px-3.5 text-sm"
+              />
+              {mode === 'register' && (
+                <p className="mt-1 text-[11px] leading-snug text-[#8A877F]">
+                  Pastikan email aktif &amp; benar — dipakai untuk notifikasi selesai dan akses Google Drive hasil video.
+                </p>
+              )}
+            </div>
+          )}
 
           {mode === 'register' && (
             <div>
@@ -321,10 +330,10 @@ export function AuthModal({
             </div>
           )}
 
-          {mode === 'login' && turnstileSiteKey && (
+          {(mode === 'login' || mode === 'reset') && turnstileSiteKey && (
             <TurnstileWidget
               siteKey={turnstileSiteKey}
-              action="login"
+              action={mode === 'reset' ? 'reset_password' : 'login'}
               theme="light"
               resetKey={turnstileResetKey}
               onToken={setTurnstileToken}
